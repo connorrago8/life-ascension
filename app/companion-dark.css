@@ -3,10 +3,11 @@
   --neon: #ff2bd6;
   --cyan: #00f0ff;
   --gold: #c9a227;
-  --glass: rgba(16, 18, 24, 0.92);
-  --border: #2c313a;
-  background: #0c0e12;
-  color: #e8eaed;
+  --glass: var(--la-ink, #07080a);
+  --border: var(--la-hairline, #23252a);
+  background: var(--la-canvas, #040506);
+  color: var(--la-paper, #ffffff);
+  font-family: var(--la-font, Inter, system-ui, sans-serif);
 }
 
 .companion-page .cq-hero-card,
@@ -15,8 +16,8 @@
 .companion-page .cq-pass {
   background: var(--glass);
   border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255,255,255,0.04);
+  border-radius: 12px;
+  box-shadow: var(--la-key, none);
   backdrop-filter: blur(8px);
 }
 
@@ -30,8 +31,8 @@
 .companion-page .cq-xpbar span {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--cyan), var(--neon));
-  box-shadow: 0 0 8px var(--cyan);
+  background: var(--la-mist, #d0d6e0);
+  box-shadow: none;
 }
 
 .companion-page .cq-score-chip {
@@ -46,11 +47,11 @@
 }
 
 .companion-page .btn {
-  background: var(--neon);
-  color: #0c0e12;
-  font-weight: 650;
-  border-radius: 12px;
-  box-shadow: 0 0 12px rgba(255, 43, 214, 0.35);
+  background: var(--la-mist, #d0d6e0);
+  color: var(--la-iron, #454647);
+  font-weight: 510;
+  border-radius: 6px;
+  box-shadow: var(--la-elevate-button, none);
 }
 .companion-page .btn.ghost {
   background: transparent;

@@ -1,9 +1,25 @@
 import type { Viewport } from 'next';
+import { Inter, JetBrains_Mono } from 'next/font/google';
+import './design-tokens.css';
 import './style.css';
 import './companion-dark.css';
 import './adventurer-dark.css';
 import './polish.css';
 import './quest-workspace.css';
+import './refero.css';
+
+const inter = Inter({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-inter',
+});
+
+const mono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: '400',
+  display: 'swap',
+  variable: '--font-mono',
+});
 
 export const metadata = {
   title: 'LIFE ASCENSION',
@@ -27,9 +43,9 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#0c0e12',
+  themeColor: '#040506',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="en"><body>{children}</body></html>;
+  return <html lang="en" className={`${inter.variable} ${mono.variable}`}><body>{children}</body></html>;
 }

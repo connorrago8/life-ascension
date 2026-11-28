@@ -7,10 +7,7 @@
 }
 
 .couple-page {
-  background:
-    radial-gradient(1200px 420px at 10% -10%, rgba(255, 43, 214, 0.16), transparent 55%),
-    radial-gradient(900px 380px at 100% 0%, rgba(0, 240, 255, 0.1), transparent 50%),
-    #12141a;
+  background: var(--la-canvas, #040506);
 }
 
 .couple-kicker {
@@ -22,10 +19,10 @@
 }
 
 .couple-card {
-  background: rgba(18, 20, 28, 0.72);
-  border: 1px solid rgba(0, 240, 255, 0.28);
-  box-shadow: inset 0 0 0 1px rgba(255, 43, 214, 0.12);
-  border-radius: 16px;
+  background: var(--la-ink, #07080a);
+  border: 0.5px solid var(--la-hairline, #23252a);
+  box-shadow: var(--la-key, none);
+  border-radius: 12px;
   padding: 16px;
   margin: 14px 0;
 }
@@ -42,8 +39,8 @@
 .couple-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
 .couple-page .btn {
-  background: #ff2bd6;
-  color: #140814;
+  background: var(--la-mist, #d0d6e0);
+  color: var(--la-iron, #454647);
 }
 
 .couple-page .btn.ghost {

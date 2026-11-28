@@ -1,0 +1,503 @@
+/* Compliance layer for docs/DESIGN.md. Loaded after the feature stylesheets.
+   Crypt combat frames are intentionally not restyled here. */
+
+html {
+  font-family: var(--la-font);
+  font-synthesis: none;
+  font-feature-settings: "cv01" on, "ss03" on, "zero" on;
+  background: var(--la-canvas);
+  color: var(--la-paper);
+}
+
+body {
+  font-family: var(--la-font);
+  font-weight: var(--la-weight-body);
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  background: var(--la-canvas);
+  color: var(--la-paper);
+}
+
+html body h1,
+html body .hub-name,
+html body .char-name,
+html body .workspace-heading h1,
+html body .companion-shell .companion-page h1 {
+  font-weight: var(--la-weight-title);
+  letter-spacing: var(--la-tracking-display);
+  color: var(--la-paper);
+}
+
+html body .workspace-heading h1 {
+  font-size: var(--la-text-page);
+  line-height: 1.15;
+}
+
+html body h2,
+html body .board-section h3 {
+  font-weight: var(--la-weight-title);
+  letter-spacing: var(--la-tracking-title);
+}
+
+html body a {
+  color: var(--la-mist);
+}
+
+html body .eyebrow,
+html body .page-brand,
+html body .workspace-heading .eyebrow,
+html body .nav-brand,
+html body .nav-section {
+  color: var(--la-ash);
+  font-family: var(--la-mono);
+  font-weight: var(--la-weight-body);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+html body .app-nav {
+  background: var(--la-glass);
+  backdrop-filter: blur(48px);
+  -webkit-backdrop-filter: blur(48px);
+  border-color: var(--la-hairline);
+}
+
+html body .nav-link {
+  color: var(--la-fog);
+  font-weight: var(--la-weight-body);
+  border-radius: var(--la-radius-button);
+}
+
+html body .nav-link[aria-current="page"],
+html body .companion-shell .nav-link[aria-current="page"],
+html body .app-nav .nav-link[aria-current="page"] {
+  color: var(--la-paper);
+  background: transparent;
+  box-shadow: inset 0 0 0 0.5px var(--la-hairline-strong);
+}
+
+html body .nav-play-orb {
+  background: var(--la-ink);
+  color: var(--la-paper);
+  box-shadow: var(--la-key);
+}
+
+html body .nav-play-orb svg {
+  stroke: var(--la-paper);
+}
+
+html body .nav-play[aria-current="page"] .nav-play-orb {
+  box-shadow: var(--la-key);
+}
+
+html body .btn,
+html body .companion-page .btn,
+html body .couple-page .btn,
+html body .adventurer-track .btn,
+html body .companion-shell .companion-create,
+html body .sheet-action,
+html body .quest-add {
+  background: var(--la-mist);
+  color: var(--la-iron);
+  border: 0;
+  border-radius: var(--la-radius-button);
+  font-weight: var(--la-weight-title);
+  letter-spacing: var(--la-tracking-title);
+  box-shadow: var(--la-elevate-button);
+}
+
+html body .btn.ghost,
+html body .companion-page .btn.ghost,
+html body .couple-page .btn.ghost,
+html body .adventurer-track .btn.ghost,
+html body .companion-shell .btn.ghost,
+html body .sheet-ghost {
+  background: transparent;
+  color: var(--la-mist);
+  border: 0.5px solid var(--la-hairline);
+  box-shadow: none;
+}
+
+html body .btn.confirm-armed {
+  background: var(--la-gold);
+  color: #101114;
+  box-shadow: none;
+}
+
+html body .field,
+html body textarea.field,
+html body select.field,
+html body .companion-shell .field {
+  background: var(--la-recessed);
+  color: var(--la-paper);
+  border: 0.5px solid var(--la-hairline);
+  border-radius: var(--la-radius-input);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+html body .panel,
+html body .hub-card,
+html body .quest-sheet,
+html body .more-sheet,
+html body .couple-card,
+html body .companion-page .cq-hero-card,
+html body .companion-page .companion-card,
+html body .companion-page .cq-card,
+html body .companion-page .cq-pass,
+html body .companion-shell .companion-card,
+html body .companion-shell .cq-notebook,
+html body .companion-shell .cq-hero-card,
+html body .companion-shell .cq-bubble,
+html body .ascension-track,
+html body .ascension-banner,
+html body .adventurer-track {
+  background: var(--la-ink);
+  border: 0.5px solid var(--la-hairline);
+  border-radius: var(--la-radius-card);
+  box-shadow: var(--la-key);
+}
+
+html body .more-list {
+  gap: 0;
+}
+
+html body .more-list a {
+  display: grid;
+  gap: 2px;
+  min-height: 52px;
+  padding: 6px 0 6px 8px;
+  border: 0;
+  border-bottom: 0.5px solid var(--la-hairline);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--la-paper);
+}
+
+html body .more-list a strong {
+  font-size: var(--la-text-title);
+  font-weight: var(--la-weight-title);
+  letter-spacing: var(--la-tracking-title);
+}
+
+html body .more-list small,
+html body .log-meta,
+html body .quest-row-meta,
+html body .hub-lifetime {
+  font-family: var(--la-mono);
+  font-size: var(--la-text-meta);
+  color: var(--la-ash);
+}
+
+html body .log-row,
+html body .quest-row,
+html body .ascension-row {
+  min-height: var(--la-row);
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+html body .log-row.quest-row {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+}
+
+html body .log-row.quest-row .btn {
+  width: auto;
+  justify-self: end;
+}
+
+html body .log-main {
+  position: relative;
+  min-height: var(--la-tap);
+  align-content: center;
+  gap: 0;
+}
+
+html body .log-title {
+  min-height: 0;
+}
+
+html body .log-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+html body .log-title,
+html body .quest-row-title,
+html body .ascension-row strong,
+html body .companion-shell .cq-title {
+  font-size: var(--la-text-title);
+  font-weight: var(--la-weight-title);
+  letter-spacing: var(--la-tracking-title);
+  color: var(--la-paper);
+}
+
+html body .log-mark,
+html body .quest-mark {
+  font-family: var(--la-mono);
+  font-weight: var(--la-weight-body);
+  color: var(--la-fog);
+}
+
+html body .log-row.accent-magenta,
+html body .ascension-section[data-accent="magenta"] .ascension-row {
+  border-left-color: var(--la-magenta);
+}
+
+html body .log-row.accent-cyan,
+html body .ascension-section[data-accent="cyan"] .ascension-row {
+  border-left-color: var(--la-cyan);
+}
+
+html body .log-row.accent-gold,
+html body .ascension-section[data-accent="gold"] .ascension-row {
+  border-left-color: var(--la-gold);
+}
+
+html body .log-row.accent-muted,
+html body .ascension-section[data-accent="muted"] .ascension-row {
+  border-left-color: var(--la-gold-muted);
+}
+
+html body .log-meta.is-magenta { color: var(--la-magenta); }
+html body .log-meta.is-cyan { color: var(--la-cyan); }
+html body .log-meta.is-gold { color: var(--la-gold); }
+html body .log-meta.is-muted { color: var(--la-gold-muted); }
+
+html body .board-section-toggle,
+html body .ascension-section summary,
+html body .completed-toggle {
+  min-height: var(--la-tap);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--la-ash);
+  font-family: var(--la-mono);
+  font-size: var(--la-text-section);
+  font-weight: var(--la-weight-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+html body .board-section[aria-label="Today"] .board-section-toggle,
+html body .ascension-section[data-accent="magenta"] summary,
+html body .ascension-section[data-accent="magenta"] summary a,
+html body .hub-today-label {
+  color: var(--la-magenta);
+}
+
+html body .board-section[aria-label="This Week"] .board-section-toggle,
+html body .ascension-section[data-accent="gold"] summary,
+html body .ascension-section[data-accent="gold"] summary a {
+  color: var(--la-gold);
+}
+
+html body .board-section.from-partner .board-section-toggle,
+html body .ascension-section[data-accent="cyan"] summary,
+html body .ascension-section[data-accent="cyan"] summary a {
+  color: var(--la-cyan);
+}
+
+html body .ascension-section[data-accent="muted"] summary,
+html body .ascension-section[data-accent="muted"] summary a {
+  color: var(--la-gold-muted);
+}
+
+html body .ascension-section {
+  background: transparent;
+  border: 0;
+  border-top: 0.5px solid var(--la-hairline);
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+}
+
+html body .ascension-section summary a {
+  color: inherit;
+  font-weight: var(--la-weight-body);
+  text-decoration: none;
+}
+
+html body .quest-chip {
+  min-height: var(--la-tap);
+  padding: 0 12px;
+  border-radius: var(--la-radius-pill);
+  border: 0.5px solid var(--la-hairline);
+  background: transparent;
+  color: var(--la-mist);
+  font-weight: var(--la-weight-body);
+  font-size: 13px;
+}
+
+html body .quest-chip.is-on {
+  background: var(--la-mist);
+  color: var(--la-iron);
+  border-color: transparent;
+}
+
+html body .unseen-badge,
+html body .chip-badge {
+  background: var(--la-graphite);
+  color: var(--la-paper);
+  font-weight: var(--la-weight-body);
+}
+
+html body .hub-xp-fill,
+html body .xp-fill,
+html body .companion-shell .cq-xpbar span,
+html body .companion-page .cq-xpbar span,
+html body .progress span {
+  background: var(--la-mist);
+  box-shadow: none;
+}
+
+html body .hub-level-badge,
+html body .hub-stat-value,
+html body .hub-stat-label,
+html body .hub-today-value,
+html body .cq-level-line,
+html body .companion-shell .cq-level-line {
+  font-weight: var(--la-weight-title);
+}
+
+html body .hub-next,
+html body .hub-stat-label,
+html body .hub-gear-label {
+  color: var(--la-ash);
+  font-family: var(--la-mono);
+  font-weight: var(--la-weight-body);
+}
+
+html body .hub-stat {
+  background: var(--la-recessed);
+  border-radius: var(--la-radius-button);
+}
+
+html body .empty-state,
+html body .workspace-empty,
+html body .board-section > .muted,
+html body .ascension-section > .muted {
+  margin: 0;
+  padding: 0 0 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  text-align: left;
+  font-family: var(--la-mono);
+  font-size: var(--la-text-meta);
+  line-height: 1.4;
+  color: var(--la-ash);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html body .engage-pill {
+  min-height: var(--la-tap);
+  min-width: var(--la-tap);
+  padding: 4px;
+  border-radius: var(--la-radius-pill);
+  background: var(--la-glass);
+  backdrop-filter: blur(48px);
+  -webkit-backdrop-filter: blur(48px);
+  border: 0.5px solid var(--la-hairline);
+  box-shadow: var(--la-key);
+  color: var(--la-mist);
+}
+
+html body .engage-ring circle {
+  stroke: var(--la-hairline-strong);
+}
+
+html body .engage-ring circle:last-child {
+  stroke: var(--la-magenta);
+}
+
+html body .engage-dim,
+html body .engage-pill-quests,
+html body .engage-pill-streak,
+html body .engage-pill-xp {
+  font-family: var(--la-mono);
+  font-weight: var(--la-weight-body);
+  color: var(--la-ash);
+}
+
+html body .character-loadout-stage {
+  background: var(--la-ink);
+  border: 0.5px solid var(--la-hairline);
+  border-radius: var(--la-radius-card);
+  box-shadow: var(--la-key);
+}
+
+html body .character-gear-slot,
+html body .character-stats span {
+  background: var(--la-recessed);
+  border: 0.5px solid var(--la-hairline);
+  border-radius: var(--la-radius-button);
+}
+
+html body .couple-page {
+  background: var(--la-canvas);
+}
+
+html body .companion-shell,
+html body .companion-shell .shell-main,
+html body .companion-page {
+  background: var(--la-canvas);
+  color: var(--la-paper);
+  font-family: var(--la-font);
+}
+
+html body .companion-shell .cq-card {
+  background: transparent;
+  border: 0;
+  border-bottom: 0.5px solid var(--la-hairline);
+  border-left: 2px solid var(--la-magenta);
+  border-radius: 0;
+  box-shadow: none;
+  min-height: var(--la-row);
+}
+
+html body .companion-shell .cq-card.is-done {
+  border-left-color: var(--la-gold);
+}
+
+html body .preview-nav {
+  background: var(--la-glass);
+  backdrop-filter: blur(48px);
+  -webkit-backdrop-filter: blur(48px);
+  border-top: 0.5px solid var(--la-hairline);
+}
+
+html body .preview-tab {
+  color: var(--la-fog);
+  font-weight: var(--la-weight-body);
+}
+
+html body .preview-tab[aria-current="page"] {
+  color: var(--la-paper);
+}
+
+@media (max-width: 719px) {
+  html body .app-nav .nav-link {
+    font-size: 11px;
+    font-weight: var(--la-weight-body);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html body .app-nav,
+  html body .engage-pill,
+  html body .log-mark.is-drawn,
+  html body .quest-row.is-awarded .quest-row-title,
+  html body .btn,
+  html body .hub-xp-fill {
+    animation: none;
+    transition: none;
+  }
+}

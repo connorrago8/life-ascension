@@ -4,6 +4,7 @@ import {RecentQuestStrip} from '../../../components/ascension/RecentQuestStrip';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import '../../preview/preview.css';
+import '../../refero.css';
 import { AdventurerCosmeticTrack } from '../../../components/AdventurerCosmeticTrack';
 import { COSMETIC_LOOK_LEVEL, COSMETIC_LOOK_WORN } from '../../../lib/adventurerCosmetics';
 import { CharacterScreen } from '../../../components/preview/CharacterScreen';
