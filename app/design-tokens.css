@@ -1,0 +1,78 @@
+/* LIFE ASCENSION tokens.
+   Linear density, hairlines, and type. Raycast surfaces, key elevation, and glass.
+   Identity accents stay role-coded. See docs/DESIGN.md. */
+
+:root {
+  /* Surfaces — Raycast void stack */
+  --la-canvas: #040506;
+  --la-ink: #07080a;
+  --la-recessed: #111214;
+  --la-graphite: #1b1c1e;
+  --la-glass: rgba(4, 5, 6, 0.72);
+
+  /* Hairlines — Linear */
+  --la-hairline: #23252a;
+  --la-hairline-strong: #383b3f;
+
+  /* Type neutrals */
+  --la-paper: #ffffff;
+  --la-mist: #d0d6e0;
+  --la-fog: #8a8f98;
+  --la-ash: #62666d;
+  --la-iron: #454647;
+
+  /* Identity accents. Roles, not decoration. */
+  --la-magenta: #ff2bd6;
+  --la-cyan: #00f0ff;
+  --la-gold: #c9a227;
+  --la-gold-muted: #c4b48a;
+
+  /* Type */
+  --la-font: var(--font-inter, Inter), Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --la-mono: var(--font-mono, "JetBrains Mono"), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --la-weight-body: 400;
+  --la-weight-title: 510;
+  --la-weight-strong: 590;
+  --la-tracking-title: -0.011em;
+  --la-tracking-display: -0.012em;
+  --la-text-title: 16px;
+  --la-text-title-sm: 15px;
+  --la-text-page: 24px;
+  --la-text-meta: 12px;
+  --la-text-section: 12px;
+
+  /* 4px rhythm. Phone rows stay in the 48–52px band. */
+  --la-space-1: 4px;
+  --la-space-2: 8px;
+  --la-space-3: 12px;
+  --la-space-4: 16px;
+  --la-space-5: 24px;
+  --la-row: 50px;
+  --la-tap: 44px;
+
+  /* Linear radii. Pill is the only full radius. */
+  --la-radius-small: 2px;
+  --la-radius-badge: 4px;
+  --la-radius-button: 6px;
+  --la-radius-input: 6px;
+  --la-radius-card: 12px;
+  --la-radius-pill: 9999px;
+
+  /* Raycast keyboard-key elevation. No outer drop shadow. */
+  --la-key: rgba(255, 255, 255, 0.05) 0 1px 0 0 inset,
+    rgba(255, 255, 255, 0.25) 0 0 0 1px,
+    rgba(0, 0, 0, 0.2) 0 -1px 0 0 inset;
+  --la-elevate-button: rgba(0, 0, 0, 0.03) 0 7px 3px 0,
+    rgba(0, 0, 0, 0.25) 0 4px 4px 0;
+
+  /* Legacy aliases so existing rules sit on the same stack. */
+  --bg: var(--la-canvas);
+  --panel: var(--la-ink);
+  --border: var(--la-hairline);
+  --text: var(--la-paper);
+  --muted: var(--la-fog);
+  --magenta: var(--la-magenta);
+  --cyan: var(--la-cyan);
+  --gold: var(--la-gold);
+  --track: var(--la-graphite);
+}

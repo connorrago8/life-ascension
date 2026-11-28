@@ -76,9 +76,10 @@
 }
 
 .adventurer-track .btn {
-  background: var(--neon);
-  color: #0c0e12;
-  border-radius: 12px;
+  background: var(--la-mist, #d0d6e0);
+  color: var(--la-iron, #454647);
+  border-radius: 6px;
+  font-weight: 510;
 }
 
 .adventurer-track .btn.ghost {

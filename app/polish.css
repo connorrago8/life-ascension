@@ -15,12 +15,17 @@
 
 .companion-shell .empty-state,
 .companion-page .empty-state {
-  background: rgba(16, 18, 24, 0.92);
-  border: 1px solid #2c313a;
-  border-radius: 14px;
-  padding: 16px;
-  text-align: center;
-  color: #9aa3ae;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0 0 8px;
+  text-align: left;
+  color: var(--la-ash, #62666d);
+  font-family: var(--la-mono, ui-monospace, monospace);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .companion-shell .unlock-banner,
