@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { nutritionDiaryWindow, nutritionToday } from '../../lib/nutrition/dates';
+import { draftsAfterConfirm, forgetIdempotencyKey, idempotencyKeyFor, sessionIdempotencyStore } from '../../lib/nutrition/idempotency';
 import { parseMealText, scaleItem } from '../../lib/nutrition/parseFood';
-import { overview, rollupHistory, type DiaryRow } from '../../lib/nutrition/summary';
+import { itemsToLine, overview, rollupHistory, sumLines, type DiaryRow } from '../../lib/nutrition/summary';
 import { sourceBadge, type DraftItem, type DraftMeal, type HistoryMeal, type MemoryMeal, type PortionMemory } from '../../lib/nutrition/types';
 import { supabase } from '../../lib/supabase';
 
@@ -48,7 +49,7 @@ export function NutritionDiary() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [alias, setAlias] = useState('');
   const [brand, setBrand] = useState('');
-  const keys = useRef(new Map<string, string>());
+  const keys = useRef(sessionIdempotencyStore());
 
   const load = useCallback(async () => {
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return;
@@ -84,10 +85,10 @@ export function NutritionDiary() {
         name: String(item.name),
         quantity: Number(item.quantity),
         unit: String(item.unit),
-        calories: Number(item.calories),
-        proteinG: Number(item.protein_g),
-        carbsG: Number(item.carbs_g),
-        fatG: Number(item.fat_g),
+        calories: item.calories == null ? null : Number(item.calories),
+        proteinG: item.protein_g == null ? null : Number(item.protein_g),
+        carbsG: item.carbs_g == null ? null : Number(item.carbs_g),
+        fatG: item.fat_g == null ? null : Number(item.fat_g),
         fiberG: item.fiber_g == null ? null : Number(item.fiber_g),
         fluidOz: item.fluid_oz == null ? null : Number(item.fluid_oz),
       })),
@@ -131,12 +132,7 @@ export function NutritionDiary() {
   const rows = useMemo<DiaryRow[]>(() => entries.map((entry) => ({
     diaryDate: entry.diaryDate,
     mealLabel: entry.mealLabel,
-    calories: sum(entry.items, 'calories'),
-    proteinG: sum(entry.items, 'proteinG'),
-    carbsG: sum(entry.items, 'carbsG'),
-    fatG: sum(entry.items, 'fatG'),
-    fiberG: entry.items.every((item) => item.fiberG === null) ? null : sum(entry.items, 'fiberG'),
-    fluidOz: entry.items.reduce((total, item) => total + (item.fluidOz ?? 0), 0),
+    ...itemsToLine(entry.items),
   })), [entries]);
   const dayRows = rows.filter((row) => row.diaryDate === diaryDate);
   const snap = overview(dayRows);
@@ -149,9 +145,11 @@ export function NutritionDiary() {
   async function review() {
     markStart();
     const local = parseMealText(text, { now: new Date(), memory, history, portions });
-    const requestId = crypto.randomUUID();
-    keys.current.set('parse', requestId);
-    setDrafts(local.meals.map((meal) => ({ ...meal, diaryDate: meal.kind === 'log' && !/yesterday|last night/i.test(text) ? diaryDate : meal.diaryDate })));
+    const shown = local.meals.map((meal) => ({ ...meal, diaryDate: meal.kind === 'log' && !/yesterday|last night/i.test(text) ? diaryDate : meal.diaryDate }));
+    const store = keys.current;
+    const requestId = store ? idempotencyKeyFor(store, `parse:${text.trim().toLowerCase()}`, () => crypto.randomUUID()) : crypto.randomUUID();
+    if (store) shown.forEach((meal, index) => idempotencyKeyFor(store, draftSlot(text, meal, index), () => crypto.randomUUID()));
+    setDrafts(shown);
     setEditingId(null);
     setMessage('');
     try {
@@ -205,9 +203,9 @@ export function NutritionDiary() {
       return;
     }
     setBusy(true);
-    const keyName = editingId ?? `draft:${index}:${meal.mealLabel}`;
-    const idempotencyKey = keys.current.get(keyName) ?? crypto.randomUUID();
-    keys.current.set(keyName, idempotencyKey);
+    const keyName = editingId ?? draftSlot(text, meal, index);
+    const store = keys.current;
+    const idempotencyKey = store ? idempotencyKeyFor(store, keyName, () => crypto.randomUUID()) : crypto.randomUUID();
     try {
       const client = supabase();
       const payload = {
@@ -223,16 +221,19 @@ export function NutritionDiary() {
           p_idempotency_key: idempotencyKey,
           p_source_text: text,
           p_log_started_at: startedAt,
-          p_parse_request_id: keys.current.get('parse') ?? null,
+          p_parse_request_id: store ? idempotencyKeyFor(store, `parse:${text.trim().toLowerCase()}`, () => crypto.randomUUID()) : null,
           p_origin: 'text',
         });
       if (error) { setMessage(error.message); return; }
-      keys.current.delete(keyName);
-      setDrafts(null);
-      setText('');
+      if (store && !editingId) forgetIdempotencyKey(store, keyName);
+      const remaining = draftsAfterConfirm(drafts ?? [], index);
+      setDrafts(remaining.length ? remaining : null);
+      if (remaining.length === 0) {
+        setText('');
+        setStartedAt(null);
+      }
       setEditingId(null);
       setBrand('');
-      setStartedAt(null);
       setMessage(COPY.saved);
       await load();
     } finally {
@@ -243,8 +244,9 @@ export function NutritionDiary() {
   async function repeat(favorite: Favorite) {
     if (busy) return;
     setBusy(true);
-    const idempotencyKey = keys.current.get(`fav:${favorite.id}`) ?? crypto.randomUUID();
-    keys.current.set(`fav:${favorite.id}`, idempotencyKey);
+    const favoriteSlot = `favorite:${favorite.id}:${diaryDate}`;
+    const store = keys.current;
+    const idempotencyKey = store ? idempotencyKeyFor(store, favoriteSlot, () => crypto.randomUUID()) : crypto.randomUUID();
     try {
       const { error } = await supabase().rpc('log_saved_meal', {
         p_saved_meal_id: favorite.id,
@@ -253,7 +255,7 @@ export function NutritionDiary() {
         p_log_started_at: new Date().toISOString(),
       });
       if (error) { setMessage(error.message); return; }
-      keys.current.delete(`fav:${favorite.id}`);
+      if (store) forgetIdempotencyKey(store, favoriteSlot);
       setMessage(COPY.saved);
       await load();
     } finally {
@@ -294,11 +296,12 @@ export function NutritionDiary() {
     <section className="nutrition-diary" aria-label={COPY.overview}>
       <h2>{COPY.overview}</h2>
       <p className="muted">Logging a meal awards 0 XP. Only you can read this diary.</p>
-      <p>{snap.meals} meals · {snap.proteinG} g protein · {snap.fluidOz} fl oz drinks</p>
+      <p>{snap.meals} meals · {snap.proteinG == null ? 'unknown' : `${snap.proteinG} g protein`} · {snap.fluidOz} fl oz drinks</p>
+      {snap.incomplete && <p className="muted">Unknown foods are not in the totals.</p>}
       {dayRows.length === 0 && <p>{COPY.empty}</p>}
       <details>
         <summary>Calories, carbs, fat, and fiber</summary>
-        <p>{dayRows.reduce((sum, row) => sum + row.calories, 0)} kcal · {dayRows.reduce((sum, row) => sum + row.carbsG, 0)} g carbs · {dayRows.reduce((sum, row) => sum + row.fatG, 0)} g fat · {dayRows.every((row) => row.fiberG === null) ? '—' : `${dayRows.reduce((sum, row) => sum + (row.fiberG ?? 0), 0)} g fiber`}</p>
+        <DayDetails rows={dayRows} />
       </details>
 
       <label>Diary date
@@ -344,12 +347,13 @@ export function NutritionDiary() {
                 <input className="field" inputMode="decimal" value={item.quantity} onChange={(event) => updateItem(mealIndex, itemIndex, { quantity: Number(event.target.value) })} />
               </label>
               <div className="nutrition-grid">
-                <label>kcal<input className="field" inputMode="decimal" value={item.calories} onChange={(event) => updateItem(mealIndex, itemIndex, { calories: Number(event.target.value) })} /></label>
-                <label>protein<input className="field" inputMode="decimal" value={item.proteinG} onChange={(event) => updateItem(mealIndex, itemIndex, { proteinG: Number(event.target.value) })} /></label>
-                <label>carbs<input className="field" inputMode="decimal" value={item.carbsG} onChange={(event) => updateItem(mealIndex, itemIndex, { carbsG: Number(event.target.value) })} /></label>
-                <label>fat<input className="field" inputMode="decimal" value={item.fatG} onChange={(event) => updateItem(mealIndex, itemIndex, { fatG: Number(event.target.value) })} /></label>
+                <label>kcal<input className="field" inputMode="decimal" value={item.calories ?? ''} placeholder="unknown" onChange={(event) => updateItem(mealIndex, itemIndex, { calories: numberOrNull(event.target.value) })} /></label>
+                <label>protein<input className="field" inputMode="decimal" value={item.proteinG ?? ''} placeholder="unknown" onChange={(event) => updateItem(mealIndex, itemIndex, { proteinG: numberOrNull(event.target.value) })} /></label>
+                <label>carbs<input className="field" inputMode="decimal" value={item.carbsG ?? ''} placeholder="unknown" onChange={(event) => updateItem(mealIndex, itemIndex, { carbsG: numberOrNull(event.target.value) })} /></label>
+                <label>fat<input className="field" inputMode="decimal" value={item.fatG ?? ''} placeholder="unknown" onChange={(event) => updateItem(mealIndex, itemIndex, { fatG: numberOrNull(event.target.value) })} /></label>
               </div>
-              {(item.source === 'personal' || item.source === 'user_edited') && (
+              {item.calories == null && <p>unknown</p>}
+              {(item.source === 'personal' || item.source === 'user_edited') && item.calories != null && (
                 <button type="button" className="btn ghost" onClick={() => { void remember(item); }}>{COPY.remember}</button>
               )}
             </div>
@@ -367,13 +371,13 @@ export function NutritionDiary() {
       ))}
 
       <h3>History</h3>
-      <p className="muted">This week {rollup.week.meals} meals · {rollup.week.proteinG} g protein. This month {rollup.month.meals} meals · {rollup.month.proteinG} g protein.</p>
+      <p className="muted">This week {rollup.week.meals} meals · {rollup.week.proteinG == null ? 'unknown' : `${rollup.week.proteinG} g protein`}. This month {rollup.month.meals} meals · {rollup.month.proteinG == null ? 'unknown' : `${rollup.month.proteinG} g protein`}.</p>
       {entries.length === 0 && <p>{COPY.empty}</p>}
       {entries.map((entry) => (
         <article key={entry.id} className="nutrition-item">
           <p><strong>{entry.diaryDate}</strong> · {entry.mealLabel}{entry.logDurationMs != null ? ` · ${Math.round(entry.logDurationMs / 100) / 10}s` : ''}</p>
           {entry.items.map((item) => (
-            <p key={item.id}>{item.name} · {item.quantity} {item.unit} · {item.calories} kcal · <span className="nutrition-badge">{item.source === 'generic' || item.source === 'convention' ? COPY.estimate : sourceBadge(item.source)}</span></p>
+            <p key={item.id}>{item.name} · {item.quantity} {item.unit} · {item.calories == null ? 'unknown' : `${item.calories} kcal`} · <span className="nutrition-badge">{item.source === 'generic' || item.source === 'convention' ? COPY.estimate : sourceBadge(item.source)}</span></p>
           ))}
           <button type="button" className="btn ghost" onClick={() => { setEditingId(entry.id); setDrafts([{ kind: 'log', mealLabel: entry.mealLabel, diaryDate: entry.diaryDate, items: entry.items, note: entry.note, clarification: null, assumptions: [], factor: null, setQuantity: null, foodHint: null }]); }}>Edit</button>
           <button type="button" className="btn ghost" onClick={() => { void saveFavorite(entry.id, entry.mealLabel); }}>{COPY.favorite}</button>
@@ -396,10 +400,10 @@ function toDraft(row: Row): EntryItem {
     name: String(row.name),
     quantity: Number(row.quantity),
     unit: String(row.unit),
-    calories: Number(row.calories),
-    proteinG: Number(row.protein_g),
-    carbsG: Number(row.carbs_g),
-    fatG: Number(row.fat_g),
+    calories: row.calories == null ? null : Number(row.calories),
+    proteinG: row.protein_g == null ? null : Number(row.protein_g),
+    carbsG: row.carbs_g == null ? null : Number(row.carbs_g),
+    fatG: row.fat_g == null ? null : Number(row.fat_g),
     fiberG: row.fiber_g == null ? null : Number(row.fiber_g),
     fluidOz: row.fluid_oz == null ? null : Number(row.fluid_oz),
     source: row.source as DraftItem['source'],
@@ -443,6 +447,17 @@ function rpcItem(item: DraftItem) {
   };
 }
 
-function sum(items: EntryItem[], key: 'calories' | 'proteinG' | 'carbsG' | 'fatG' | 'fiberG'): number {
-  return Math.round(items.reduce((total, item) => total + Number(item[key] ?? 0), 0) * 10) / 10;
+function draftSlot(source: string, meal: DraftMeal, index: number): string {
+  return `confirm:${meal.diaryDate}:${index}:${meal.mealLabel}:${source.trim().toLowerCase()}`;
+}
+
+function numberOrNull(value: string): number | null {
+  if (value.trim() === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function DayDetails({ rows }: { rows: DiaryRow[] }) {
+  const summed = sumLines(rows);
+  return <p>{summed.calories == null ? 'unknown' : `${summed.calories} kcal`} · {summed.carbsG == null ? 'unknown' : `${summed.carbsG} g carbs`} · {summed.fatG == null ? 'unknown' : `${summed.fatG} g fat`} · {summed.fiberG == null ? '—' : `${summed.fiberG} g fiber`}{summed.incomplete ? ' Unknown foods are not in the totals.' : ''}</p>;
 }

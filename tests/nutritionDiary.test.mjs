@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { nutritionRequestGate, externalNutritionEnabled } from '../lib/nutrition/access.ts';
 import { applyFdcFood, clearFdcMatch } from '../lib/nutrition/fdc.ts';
+import { draftsAfterConfirm, idempotencyKeyFor, NUTRITION_IDEMPOTENCY_STORAGE_KEY } from '../lib/nutrition/idempotency.ts';
+import { itemsToLine } from '../lib/nutrition/summary.ts';
 import { matchPortion } from '../lib/nutrition/portions.ts';
 import { paidAiEnabled, photoExperimentEnabled, monthlyCostFlag } from '../lib/nutrition/config.ts';
 import { measuredDeterministicCost, estimateUsd } from '../lib/nutrition/cost.ts';
@@ -314,6 +317,88 @@ test('diary date uses the 5 AM Chicago game day', () => {
   assert.equal(nutritionToday(midnight), healthGameDay(midnight));
   assert.notEqual(nutritionToday(midnight), nutritionToday(new Date('2026-11-26T11:00:00Z')));
   assert.equal(estimateUsd(0, 0), 0);
+});
+
+test('unknown foods stay unknown and known foods keep typical values', () => {
+  const mystery = meal('a bowl of zarf')[0].items[0];
+  assert.equal(mystery.calories, null);
+  assert.equal(mystery.proteinG, null);
+  assert.equal(mystery.carbsG, null);
+  assert.equal(mystery.fatG, null);
+  assert.match(mystery.assumption, /unknown/i);
+  const eggs = meal('2 eggs')[0].items[0];
+  assert.ok(eggs.calories > 0);
+  const shake = meal('One protein shake, no idea which brand')[0].items[0];
+  assert.ok(shake.calories > 0);
+  const line = itemsToLine([mystery, eggs]);
+  assert.equal(line.incomplete, true);
+  assert.equal(line.calories, eggs.calories);
+  assert.doesNotMatch(read('lib/nutrition/parseFood.ts'), /calories: 100/);
+});
+
+test('USDA volume uses the food portion gram weight and does not invent a cup weight', () => {
+  const nutrients = [
+    { nutrientId: 1008, value: 143 },
+    { nutrientId: 1003, value: 12.6 },
+    { nutrientId: 1005, value: 0.7 },
+    { nutrientId: 1004, value: 9.5 },
+  ];
+  const cup = {
+    name: 'Egg', quantity: 1, unit: 'cup', calories: 72, proteinG: 6, carbsG: 0, fatG: 5,
+    fiberG: 0, fluidOz: null, source: 'generic', confidence: 'typical', fdcId: null, fdcDescription: null, assumption: null,
+  };
+  const food = { fdcId: 171287, description: 'Egg, whole, raw, fresh', foodNutrients: nutrients };
+  const unconverted = applyFdcFood(cup, food);
+  assert.notEqual(unconverted.source, 'usda_fdc');
+  assert.equal(unconverted.fdcId, null);
+  assert.match(unconverted.assumption, /not converted/i);
+  assert.equal(unconverted.calories, 72);
+  const converted = applyFdcFood(cup, { ...food, foodPortions: [{ amount: 1, gramWeight: 243, measureUnit: { name: 'cup' } }] });
+  assert.equal(converted.source, 'usda_fdc');
+  assert.equal(converted.calories, 347.5);
+  assert.doesNotMatch(read('lib/nutrition/fdc.ts'), /cup: 240/);
+});
+
+test('confirming one draft keeps the others, and idempotency keys survive a reload', () => {
+  assert.deepEqual(draftsAfterConfirm(['lunch', 'dinner'], 0), ['dinner']);
+  assert.deepEqual(draftsAfterConfirm(['only'], 0), []);
+  const memory = new Map();
+  const store = {
+    getItem: (key) => memory.get(key) ?? null,
+    setItem: (key, value) => memory.set(key, value),
+  };
+  const slot = 'confirm:2026-11-26:0:Breakfast:2 eggs';
+  const first = idempotencyKeyFor(store, slot, () => '11111111-1111-4111-8111-111111111111');
+  const raw = store.getItem(NUTRITION_IDEMPOTENCY_STORAGE_KEY);
+  const reloaded = new Map([[NUTRITION_IDEMPOTENCY_STORAGE_KEY, raw]]);
+  const again = idempotencyKeyFor({
+    getItem: (key) => reloaded.get(key) ?? null,
+    setItem: (key, value) => reloaded.set(key, value),
+  }, slot, () => '22222222-2222-4222-8222-222222222222');
+  assert.equal(again, first);
+  assert.equal(again, '11111111-1111-4111-8111-111111111111');
+});
+
+test('paid AI and external nutrition access stay disabled by default', () => {
+  assert.equal(externalNutritionEnabled({}), false);
+  assert.equal(paidAiEnabled({}), false);
+  assert.deepEqual(nutritionRequestGate({ userId: null, budgetAllowed: true, paidAi: true }), { status: 401, fdc: false, ai: false });
+  assert.deepEqual(nutritionRequestGate({ userId: 'user', budgetAllowed: null, paidAi: true }), { status: 503, fdc: false, ai: false });
+  assert.deepEqual(nutritionRequestGate({ userId: 'user', budgetAllowed: false, paidAi: true }), { status: 429, fdc: false, ai: false });
+  assert.deepEqual(nutritionRequestGate({ userId: 'user', budgetAllowed: true, paidAi: paidAiEnabled({}) }), { status: 200, fdc: true, ai: false });
+  const route = read('app/api/nutrition/parse/route.ts');
+  const authAt = route.indexOf('if (!session.user)');
+  const budgetAt = route.indexOf('await readParseBudget');
+  const aiAt = route.indexOf('if (gate.ai && needsModel)');
+  const fdcAt = route.indexOf('if (gate.fdc && fdcKey)');
+  assert.ok(authAt >= 0 && budgetAt > authAt && aiAt > budgetAt && fdcAt > aiAt);
+  assert.match(route, /nutrition_parse_budget/);
+  assert.match(route, /if \(!paidAiEnabled\(\)\) return null/);
+  assert.match(read('app/api/nutrition/config/route.ts'), /Sign-in required/);
+  assert.match(read('lib/apiKeyAuth.ts'), /ALLOWED_SCOPES = new Set\(\['quests:read', 'quests:write'\]\)/);
+  assert.match(read('supabase/migrations/202611280010_nutrition_diary.sql'), /revoke all on function public\.read_nutrition_for_grant\(text, date\) from public, anon, authenticated, service_role/);
+  assert.match(read('app/api/mcp/route.ts'), /nutrition:read is disabled/);
+  assert.doesNotMatch(read('app/api/mcp/route.ts'), /name: 'read_nutrition'/);
 });
 
 test('schema, copy, and existing health behavior stay isolated', () => {

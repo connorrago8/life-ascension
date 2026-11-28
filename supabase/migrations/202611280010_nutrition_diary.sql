@@ -46,10 +46,10 @@ create table public.nutrition_items (
   name text not null check (char_length(pg_catalog.btrim(name)) between 1 and 120),
   quantity numeric(10, 3) not null check (quantity > 0 and quantity <= 10000),
   unit text not null check (char_length(pg_catalog.btrim(unit)) between 1 and 24),
-  calories numeric(8, 2) not null check (calories >= 0 and calories <= 20000),
-  protein_g numeric(8, 2) not null check (protein_g >= 0 and protein_g <= 1000),
-  carbs_g numeric(8, 2) not null check (carbs_g >= 0 and carbs_g <= 1000),
-  fat_g numeric(8, 2) not null check (fat_g >= 0 and fat_g <= 1000),
+  calories numeric(8, 2) check (calories is null or (calories >= 0 and calories <= 20000)),
+  protein_g numeric(8, 2) check (protein_g is null or (protein_g >= 0 and protein_g <= 1000)),
+  carbs_g numeric(8, 2) check (carbs_g is null or (carbs_g >= 0 and carbs_g <= 1000)),
+  fat_g numeric(8, 2) check (fat_g is null or (fat_g >= 0 and fat_g <= 1000)),
   fiber_g numeric(8, 2) check (fiber_g is null or (fiber_g >= 0 and fiber_g <= 1000)),
   fluid_oz numeric(8, 2) check (fluid_oz is null or (fluid_oz >= 0 and fluid_oz <= 500)),
   source text not null check (source in ('usda_fdc', 'ai_text', 'ai_photo', 'user_edited', 'generic', 'personal', 'convention')),
@@ -88,10 +88,10 @@ create table public.saved_meal_items (
   name text not null check (char_length(pg_catalog.btrim(name)) between 1 and 120),
   quantity numeric(10, 3) not null check (quantity > 0 and quantity <= 10000),
   unit text not null check (char_length(pg_catalog.btrim(unit)) between 1 and 24),
-  calories numeric(8, 2) not null check (calories >= 0 and calories <= 20000),
-  protein_g numeric(8, 2) not null check (protein_g >= 0 and protein_g <= 1000),
-  carbs_g numeric(8, 2) not null check (carbs_g >= 0 and carbs_g <= 1000),
-  fat_g numeric(8, 2) not null check (fat_g >= 0 and fat_g <= 1000),
+  calories numeric(8, 2) check (calories is null or (calories >= 0 and calories <= 20000)),
+  protein_g numeric(8, 2) check (protein_g is null or (protein_g >= 0 and protein_g <= 1000)),
+  carbs_g numeric(8, 2) check (carbs_g is null or (carbs_g >= 0 and carbs_g <= 1000)),
+  fat_g numeric(8, 2) check (fat_g is null or (fat_g >= 0 and fat_g <= 1000)),
   fiber_g numeric(8, 2) check (fiber_g is null or (fiber_g >= 0 and fiber_g <= 1000)),
   fluid_oz numeric(8, 2) check (fluid_oz is null or (fluid_oz >= 0 and fluid_oz <= 500)),
   source text not null check (source in ('usda_fdc', 'ai_text', 'ai_photo', 'user_edited', 'generic', 'personal', 'convention')),
@@ -533,6 +533,30 @@ begin
 end $$;
 revoke all on function public.remember_nutrition_portion(text, numeric, text, numeric, numeric, numeric, numeric, numeric, numeric) from public, anon;
 grant execute on function public.remember_nutrition_portion(text, numeric, text, numeric, numeric, numeric, numeric, numeric, numeric) to authenticated;
+
+create or replace function public.nutrition_parse_budget()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_owner uuid := auth.uid();
+  v_count integer;
+  v_limit integer := 30;
+begin
+  if v_owner is null then raise exception 'Sign-in required'; end if;
+  select count(*) into v_count from public.nutrition_parse_events
+    where owner_id = v_owner and created_at >= pg_catalog.now() - interval '1 hour';
+  return pg_catalog.jsonb_build_object(
+    'allowed', v_count < v_limit,
+    'remaining', greatest(v_limit - v_count, 0),
+    'limit', v_limit
+  );
+end $$;
+revoke all on function public.nutrition_parse_budget() from public, anon;
+grant execute on function public.nutrition_parse_budget() to authenticated;
 
 create or replace function public.record_nutrition_parse(
   p_request_id uuid, p_channel text, p_provider text, p_model text,
