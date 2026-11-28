@@ -4,6 +4,7 @@
 drop function if exists public.read_nutrition_for_grant(text, date);
 drop function if exists public.revoke_nutrition_ai_grant(uuid);
 drop function if exists public.record_nutrition_parse(uuid, text, text, text, integer, integer, numeric, integer);
+drop function if exists public.nutrition_parse_budget();
 drop function if exists public.remember_nutrition_portion(text, numeric, text, numeric, numeric, numeric, numeric, numeric, numeric);
 drop function if exists public.log_saved_meal(uuid, date, uuid, timestamptz);
 drop function if exists public.save_nutrition_favorite(uuid, text, text);

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { applyPendingCookies, readSessionUser } from '../../../../lib/supabaseServer';
+import { nutritionRequestGate } from '../../../../lib/nutrition/access';
 import { measuredDeterministicCost } from '../../../../lib/nutrition/cost';
 import { paidAiEnabled, photoExperimentEnabled } from '../../../../lib/nutrition/config';
 import { applyFdcFood, searchFdc } from '../../../../lib/nutrition/fdc';
@@ -21,10 +22,21 @@ const MAX_PHOTO_BYTES = 4_000_000;
 export async function POST(request: NextRequest) {
   const started = Date.now();
   const session = await readSessionUser(request);
+  if (!session.user) {
+    return applyPendingCookies(NextResponse.json({ error: 'Sign-in required' }, { status: 401 }), session.pendingCookies);
+  }
+  const budgetAllowed = await readParseBudget(request);
+  const gate = nutritionRequestGate({ userId: session.user.id, budgetAllowed, paidAi: paidAiEnabled() });
   const contentType = request.headers.get('content-type') ?? '';
 
   if (contentType.includes('multipart/form-data')) {
-    return photoResponse(request, session.pendingCookies, started);
+    if (!photoExperimentEnabled()) {
+      return applyPendingCookies(NextResponse.json({ error: 'Photo logging is off.' }, { status: 403 }), session.pendingCookies);
+    }
+    if (gate.status !== 200) {
+      return applyPendingCookies(NextResponse.json({ error: gate.status === 429 ? 'Nutrition parse limit reached' : 'Nutrition limits could not be checked. Nothing was sent out.' }, { status: gate.status }), session.pendingCookies);
+    }
+    return photoResponse(request, session.pendingCookies, started, gate.ai);
   }
 
   let text = '';
@@ -55,9 +67,17 @@ export async function POST(request: NextRequest) {
   const parsed = parseMealText(text, { now: new Date(), memory, history, portions });
   let meals = parsed.meals;
   let provider: 'deterministic' | 'fdc' | 'gateway' = 'deterministic';
-  const usage = { inputTokens: 0, outputTokens: 0, estimatedUsd: 0, paidAi: false as boolean };
-  const needsModel = meals.some((meal) => meal.items.some((item) => item.source === 'convention'));
-  if (paidAiEnabled() && needsModel) {
+  const usage = { inputTokens: 0, outputTokens: 0, estimatedUsd: 0, paidAi: false };
+  if (gate.status !== 200) {
+    return applyPendingCookies(NextResponse.json({
+      error: gate.status === 429 ? 'Nutrition parse limit reached' : 'Nutrition limits could not be checked. Nothing was sent out.',
+      meals,
+      usage: measuredDeterministicCost(),
+      durationMs: Date.now() - started,
+    }, { status: gate.status }), session.pendingCookies);
+  }
+  const needsModel = meals.some((meal) => meal.items.some((item) => item.calories === null));
+  if (gate.ai && needsModel) {
     const modeled = await paidTextEstimate(text);
     if (modeled) {
       provider = 'gateway';
@@ -69,7 +89,7 @@ export async function POST(request: NextRequest) {
   }
 
   const fdcKey = process.env.USDA_FDC_API_KEY;
-  if (fdcKey) {
+  if (gate.fdc && fdcKey) {
     meals = await enrichMeals(meals, fdcKey);
     if (meals.some((meal) => meal.items.some((item) => item.source === 'usda_fdc'))) provider = 'fdc';
   }
@@ -87,10 +107,12 @@ export async function POST(request: NextRequest) {
   }), session.pendingCookies);
 }
 
-async function photoResponse(request: NextRequest, pendingCookies: Awaited<ReturnType<typeof readSessionUser>>['pendingCookies'], started: number) {
-  if (!photoExperimentEnabled()) {
-    return applyPendingCookies(NextResponse.json({ error: 'Photo logging is off.' }, { status: 403 }), pendingCookies);
-  }
+async function photoResponse(
+  request: NextRequest,
+  pendingCookies: Awaited<ReturnType<typeof readSessionUser>>['pendingCookies'],
+  started: number,
+  aiAllowed: boolean,
+) {
   const form = await request.formData();
   const photo = form.get('photo');
   if (!(photo instanceof File)) {
@@ -103,7 +125,7 @@ async function photoResponse(request: NextRequest, pendingCookies: Awaited<Retur
   if (!imageMediaType(bytes)) {
     return applyPendingCookies(NextResponse.json({ error: 'Use a JPEG, PNG, or WebP photo.' }, { status: 400 }), pendingCookies);
   }
-  if (!paidAiEnabled()) {
+  if (!aiAllowed || !paidAiEnabled()) {
     return applyPendingCookies(NextResponse.json({
       meals: [],
       blocked: 'paid-ai-off',
@@ -142,6 +164,25 @@ async function enrichMeals(meals: DraftMeal[], apiKey: string): Promise<DraftMea
   return next;
 }
 
+async function readParseBudget(request: NextRequest): Promise<boolean | null> {
+  const client = await sessionClient(request);
+  if (!client) return null;
+  const { data, error } = await client.rpc('nutrition_parse_budget');
+  if (error || !data || typeof data !== 'object') return null;
+  const allowed = (data as { allowed?: unknown }).allowed;
+  return typeof allowed === 'boolean' ? allowed : null;
+}
+
+async function sessionClient(request: NextRequest) {
+  const { createServerClient } = await import('@supabase/ssr');
+  const { readServerSupabaseConfig } = await import('../../../../lib/supabaseRuntimeConfig');
+  const config = await readServerSupabaseConfig();
+  if (!config) return null;
+  return createServerClient(config.url, config.key, {
+    cookies: { getAll: () => request.cookies.getAll(), setAll: () => undefined },
+  });
+}
+
 async function recordParse(
   request: NextRequest,
   userId: string | undefined,
@@ -152,13 +193,8 @@ async function recordParse(
   durationMs: number,
 ): Promise<boolean> {
   if (!userId || !/^[0-9a-f-]{36}$/i.test(requestId)) return false;
-  const { createServerClient } = await import('@supabase/ssr');
-  const { readServerSupabaseConfig } = await import('../../../../lib/supabaseRuntimeConfig');
-  const config = await readServerSupabaseConfig();
-  if (!config) return false;
-  const client = createServerClient(config.url, config.key, {
-    cookies: { getAll: () => request.cookies.getAll(), setAll: () => undefined },
-  });
+  const client = await sessionClient(request);
+  if (!client) return false;
   const { error } = await client.rpc('record_nutrition_parse', {
     p_request_id: requestId,
     p_channel: channel,

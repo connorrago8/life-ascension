@@ -1,7 +1,13 @@
 import type { DraftItem } from './types.ts';
 
 export type FdcNutrient = { nutrientId?: number; nutrientName?: string; value?: number; amount?: number; nutrient?: { id?: number; name?: string } };
-export type FdcPortion = { gramWeight?: number; modifier?: string; portionDescription?: string; measureUnit?: { name?: string } };
+export type FdcPortion = {
+  gramWeight?: number;
+  amount?: number;
+  modifier?: string;
+  portionDescription?: string;
+  measureUnit?: { name?: string };
+};
 export type FdcFood = { fdcId: number; description: string; foodNutrients?: FdcNutrient[]; foodPortions?: FdcPortion[] };
 
 const ENERGY = [1008, 2047, 2048];
@@ -10,16 +16,15 @@ const CARBS = [1005];
 const FAT = [1004];
 const FIBER = [1079];
 
-const GRAMS: Record<string, number> = {
+/** Mass units only. Volume and household measures come from this food's portions. */
+const MASS_GRAMS: Record<string, number> = {
   g: 1, gram: 1, grams: 1,
+  kg: 1000,
   oz: 28.3495, ounce: 28.3495, ounces: 28.3495,
-  lb: 453.592, lbs: 453.592, pound: 453.592,
-  tbsp: 15, tablespoon: 15,
-  tsp: 5, teaspoon: 5,
-  'fl oz': 29.5735,
-  cup: 240,
-  large: 50,
+  lb: 453.592, lbs: 453.592, pound: 453.592, pounds: 453.592,
 };
+
+const UNCONVERTED = 'USDA record found. Amount not converted: no matching gram weight.';
 
 export function clearFdcMatch(query: string, description: string): boolean {
   const skip = new Set(['with', 'and', 'the', 'from', 'food', 'raw', 'cooked']);
@@ -30,7 +35,11 @@ export function clearFdcMatch(query: string, description: string): boolean {
   return hits.length >= 1 && hits.length / words.length >= 0.5;
 }
 
-/** Use USDA per-100 g values when the portion converts cleanly. Otherwise keep the labeled estimate. */
+/**
+ * Scale per-100 g USDA values by a mass unit or by this food's own portion
+ * gram weight. A cup, tablespoon, or "large" with no matching foodPortions
+ * entry stays unconverted.
+ */
 export function applyFdcFood(item: DraftItem, food: FdcFood): DraftItem | null {
   if (!clearFdcMatch(item.name, food.description)) return null;
   const per100 = {
@@ -42,7 +51,15 @@ export function applyFdcFood(item: DraftItem, food: FdcFood): DraftItem | null {
   };
   if (per100.calories === null || per100.proteinG === null || per100.carbsG === null || per100.fatG === null) return null;
   const grams = gramsFor(item, food.foodPortions ?? []);
-  if (grams === null) return null;
+  if (grams === null) {
+    return {
+      ...item,
+      source: item.source === 'usda_fdc' ? 'generic' : item.source,
+      fdcId: null,
+      fdcDescription: null,
+      assumption: joinAssumption(item.assumption, UNCONVERTED),
+    };
+  }
   const factor = grams / 100;
   return {
     ...item,
@@ -92,17 +109,25 @@ function nutrient(food: FdcFood, ids: number[]): number | null {
 }
 
 function gramsFor(item: DraftItem, portions: FdcPortion[]): number | null {
-  const unit = item.unit.toLowerCase();
-  if (GRAMS[unit]) return item.quantity * GRAMS[unit];
-  const portion = portions.find((row) => {
+  const unit = item.unit.toLowerCase().trim();
+  if (MASS_GRAMS[unit]) return item.quantity * MASS_GRAMS[unit];
+  const perUnit = portionGramWeight(unit, portions);
+  if (perUnit === null) return null;
+  return item.quantity * perUnit;
+}
+
+function portionGramWeight(unit: string, portions: FdcPortion[]): number | null {
+  const hit = portions.find((row) => {
     const label = `${row.modifier ?? ''} ${row.portionDescription ?? ''} ${row.measureUnit?.name ?? ''}`.toLowerCase();
-    return label.includes(unit) && typeof row.gramWeight === 'number';
+    return label.includes(unit) && typeof row.gramWeight === 'number' && row.gramWeight > 0;
   });
-  if (portion?.gramWeight) return item.quantity * portion.gramWeight;
-  if ((unit === 'piece' || unit === 'large' || unit === 'serving') && portions.length === 1 && portions[0].gramWeight) {
-    return item.quantity * portions[0].gramWeight;
-  }
-  return null;
+  if (!hit?.gramWeight) return null;
+  const basis = typeof hit.amount === 'number' && hit.amount > 0 ? hit.amount : 1;
+  return hit.gramWeight / basis;
+}
+
+function joinAssumption(current: string | null, next: string): string {
+  return [current, next].filter(Boolean).join(' ');
 }
 
 function round1(value: number): number {

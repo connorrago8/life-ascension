@@ -14,10 +14,11 @@ export type DraftItem = {
   name: string;
   quantity: number;
   unit: string;
-  calories: number;
-  proteinG: number;
-  carbsG: number;
-  fatG: number;
+  /** Null until a known food, a USDA conversion, or the user supplies a number. */
+  calories: number | null;
+  proteinG: number | null;
+  carbsG: number | null;
+  fatG: number | null;
   fiberG: number | null;
   fluidOz: number | null;
   source: ItemSource;
@@ -48,10 +49,10 @@ export type MemoryItem = {
   name: string;
   quantity: number;
   unit: string;
-  calories: number;
-  proteinG: number;
-  carbsG: number;
-  fatG: number;
+  calories: number | null;
+  proteinG: number | null;
+  carbsG: number | null;
+  fatG: number | null;
   fiberG: number | null;
   fluidOz: number | null;
 };

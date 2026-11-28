@@ -54,10 +54,10 @@ export function scaleItem(item: DraftItem, quantity: number): DraftItem {
   return {
     ...item,
     quantity,
-    calories: round1(item.calories * factor),
-    proteinG: round1(item.proteinG * factor),
-    carbsG: round1(item.carbsG * factor),
-    fatG: round1(item.fatG * factor),
+    calories: scaleNullable(item.calories, factor),
+    proteinG: scaleNullable(item.proteinG, factor),
+    carbsG: scaleNullable(item.carbsG, factor),
+    fatG: scaleNullable(item.fatG, factor),
     fiberG: item.fiberG === null ? null : round1(item.fiberG * factor),
     fluidOz: item.fluidOz === null ? null : round1(item.fluidOz * factor),
     source: item.source === 'personal' || item.source === 'usda_fdc' ? item.source : 'user_edited',
@@ -185,8 +185,8 @@ function mealFromChunk(
   if (excluded.has('bun')) {
     for (const item of items) {
       if (/burger/.test(item.name)) {
-        item.calories = Math.max(0, round1(item.calories - 120));
-        item.carbsG = Math.max(0, round1(item.carbsG - 25));
+        if (item.calories !== null) item.calories = Math.max(0, round1(item.calories - 120));
+        if (item.carbsG !== null) item.carbsG = Math.max(0, round1(item.carbsG - 25));
         item.assumption = 'Bun left out.';
         item.confidence = 'typical';
       }
@@ -408,18 +408,22 @@ function unknownItem(name: string, quantity: number, unit: string, confidence: C
     name: name || 'Food',
     quantity,
     unit,
-    calories: 100,
-    proteinG: 5,
-    carbsG: 10,
-    fatG: 3,
+    calories: null,
+    proteinG: null,
+    carbsG: null,
+    fatG: null,
     fiberG: null,
     fluidOz: null,
     source: 'convention',
     confidence,
     fdcId: null,
     fdcDescription: null,
-    assumption,
+    assumption: [assumption, 'Nutrition is unknown until you enter it.'].filter(Boolean).join(' '),
   };
+}
+
+function scaleNullable(value: number | null, factor: number): number | null {
+  return value === null ? null : round1(value * factor);
 }
 
 function fromMemory(itemRow: MemoryItem, assumption: string): DraftItem {

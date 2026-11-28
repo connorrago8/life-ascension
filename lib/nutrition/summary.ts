@@ -3,12 +3,14 @@ import { weekStart } from '../questStreak.ts';
 import type { DraftItem } from './types.ts';
 
 export type NutrientLine = {
-  calories: number;
-  proteinG: number;
-  carbsG: number;
-  fatG: number;
+  /** Null when every contributing value was unknown. Unknowns are not added as zero. */
+  calories: number | null;
+  proteinG: number | null;
+  carbsG: number | null;
+  fatG: number | null;
   fiberG: number | null;
   fluidOz: number;
+  incomplete: boolean;
 };
 
 export type DiaryRow = NutrientLine & {
@@ -16,21 +18,34 @@ export type DiaryRow = NutrientLine & {
   mealLabel: string;
 };
 
-export function sumLines(rows: readonly NutrientLine[]): NutrientLine {
-  let fiberKnown = false;
-  const total = rows.reduce<NutrientLine>((sum, row) => {
-    if (row.fiberG !== null) fiberKnown = true;
-    return {
-      calories: round1(sum.calories + row.calories),
-      proteinG: round1(sum.proteinG + row.proteinG),
-      carbsG: round1(sum.carbsG + row.carbsG),
-      fatG: round1(sum.fatG + row.fatG),
-      fiberG: round1((sum.fiberG ?? 0) + (row.fiberG ?? 0)),
-      fluidOz: round1(sum.fluidOz + row.fluidOz),
-    };
-  }, { calories: 0, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0, fluidOz: 0 });
-  if (!fiberKnown) total.fiberG = null;
-  return total;
+type Addend = {
+  calories: number | null;
+  proteinG: number | null;
+  carbsG: number | null;
+  fatG: number | null;
+  fiberG: number | null;
+  fluidOz: number | null;
+  incomplete?: boolean;
+};
+
+export function sumLines(rows: readonly Addend[]): NutrientLine {
+  let calories: number | null = null;
+  let proteinG: number | null = null;
+  let carbsG: number | null = null;
+  let fatG: number | null = null;
+  let fiberG: number | null = null;
+  let fluidOz = 0;
+  let incomplete = false;
+  for (const row of rows) {
+    if (row.incomplete || row.calories === null || row.proteinG === null || row.carbsG === null || row.fatG === null) incomplete = true;
+    calories = addKnown(calories, row.calories);
+    proteinG = addKnown(proteinG, row.proteinG);
+    carbsG = addKnown(carbsG, row.carbsG);
+    fatG = addKnown(fatG, row.fatG);
+    fiberG = addKnown(fiberG, row.fiberG);
+    fluidOz = round1(fluidOz + (row.fluidOz ?? 0));
+  }
+  return { calories, proteinG, carbsG, fatG, fiberG, fluidOz, incomplete };
 }
 
 export function itemsToLine(items: readonly Pick<DraftItem, 'calories' | 'proteinG' | 'carbsG' | 'fatG' | 'fiberG' | 'fluidOz'>[]): NutrientLine {
@@ -40,20 +55,17 @@ export function itemsToLine(items: readonly Pick<DraftItem, 'calories' | 'protei
     carbsG: item.carbsG,
     fatG: item.fatG,
     fiberG: item.fiberG,
-    fluidOz: item.fluidOz ?? 0,
+    fluidOz: item.fluidOz,
   })));
 }
 
-export function overview(rows: readonly DiaryRow[]): { meals: number; proteinG: number; fluidOz: number } {
-  return {
-    meals: rows.length,
-    proteinG: round1(rows.reduce((sum, row) => sum + row.proteinG, 0)),
-    fluidOz: round1(rows.reduce((sum, row) => sum + row.fluidOz, 0)),
-  };
+export function overview(rows: readonly DiaryRow[]): { meals: number; proteinG: number | null; fluidOz: number; incomplete: boolean } {
+  const line = sumLines(rows);
+  return { meals: rows.length, proteinG: line.proteinG, fluidOz: line.fluidOz, incomplete: line.incomplete || rows.some((row) => row.incomplete) };
 }
 
 export type HistoryRollup = {
-  days: { diaryDate: string; meals: number; proteinG: number; fluidOz: number; calories: number }[];
+  days: { diaryDate: string; meals: number; proteinG: number | null; fluidOz: number; calories: number | null }[];
   week: NutrientLine & { meals: number };
   month: NutrientLine & { meals: number };
 };
@@ -80,6 +92,11 @@ export function rollupHistory(rows: readonly DiaryRow[], today: string): History
     week: { meals: weekRows.length, ...sumLines(weekRows) },
     month: { meals: monthRows.length, ...sumLines(monthRows) },
   };
+}
+
+function addKnown(sum: number | null, value: number | null): number | null {
+  if (value === null) return sum;
+  return round1((sum ?? 0) + value);
 }
 
 function round1(value: number): number {
