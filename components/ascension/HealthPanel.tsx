@@ -8,9 +8,12 @@ import {
   LIGHTS_OUT_TITLE,
 } from '../../lib/ascension/config';
 import { lightsOutReceipt } from '../../lib/ascension/appleHealth';
+import { classifyDay } from '../../lib/ascension/dayEvidence';
 import { healthGameDay, healthRecordWindow, lightsOutWeekLabel, rollingLightsOutCount } from '../../lib/ascension/lightsOut';
 import { BLANK_MEAL, mealIsLogged, type MealFlags } from '../../lib/ascension/meals';
 import { supabase } from '../../lib/supabase';
+import { useCompanionRole } from '../useCompanionRole';
+import { NoDataPrompt } from './NoDataPrompt';
 import { NutritionDiary } from './NutritionDiary';
 
 type FlagKey = keyof MealFlags;
@@ -35,6 +38,9 @@ export function HealthPanel() {
   const windowDays = healthRecordWindow(today);
   const [night, setNight] = useState(today);
   const [recorded, setRecorded] = useState<string[]>([]);
+  const [missed, setMissed] = useState<string[]>([]);
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const role = useCompanionRole();
   const [meal, setMeal] = useState<MealFlags>(BLANK_MEAL);
   const [sleep, setSleep] = useState('');
   const [recovery, setRecovery] = useState('');
@@ -49,15 +55,22 @@ export function HealthPanel() {
     const client = supabase();
     const { data: auth } = await client.auth.getUser();
     if (!auth.user) { setMessage('Sign in to record health.'); return; }
-    const [nights, meals, notes, sleepRows, nutritionRows] = await Promise.all([
+    const [nights, meals, notes, sleepRows, nutritionRows, ingestRows] = await Promise.all([
       client.from('health_lights_out').select('game_day').eq('owner_id', auth.user.id),
       client.from('health_meals').select('game_day,balanced,protein,produce,delivery').eq('owner_id', auth.user.id).eq('game_day', night).maybeSingle(),
       client.from('health_notes').select('sleep_note,recovery_note').eq('owner_id', auth.user.id).eq('game_day', night).maybeSingle(),
       client.from('health_sleep_ingest').select('credited,source_name').eq('owner_id', auth.user.id).eq('game_day', night).maybeSingle(),
       client.from('health_nutrition_days').select('energy_kcal,protein_g,carbs_g,fat_g,read_status').eq('owner_id', auth.user.id).eq('game_day', night).maybeSingle(),
+      client.from('health_sleep_ingest').select('game_day,credited').eq('owner_id', auth.user.id).in('game_day', windowDays),
     ]);
     if (nights.error) { setMessage('Health could not load. Nothing was changed.'); return; }
-    setRecorded((nights.data ?? []).map((row) => String((row as { game_day: string }).game_day)));
+    const recordedNights = (nights.data ?? []).map((row) => String((row as { game_day: string }).game_day));
+    setRecorded(recordedNights);
+    const recordedSet = new Set(recordedNights);
+    setMissed((ingestRows.data ?? [])
+      .map((row) => row as { game_day: string; credited?: boolean })
+      .filter((row) => row.credited === false && !recordedSet.has(String(row.game_day)))
+      .map((row) => String(row.game_day)));
     const sleep = sleepRows.data as { credited?: boolean; source_name?: string | null } | null;
     setAutoReceipt(sleep?.credited ? lightsOutReceipt(sleep.source_name) : null);
     setNutrition(nutritionRows.data ? nutritionRows.data as NutritionRow : null);
@@ -71,7 +84,7 @@ export function HealthPanel() {
     const noteRow = notes.data as { sleep_note: string | null; recovery_note: string | null } | null;
     setSleep(noteRow?.sleep_note ?? '');
     setRecovery(noteRow?.recovery_note ?? '');
-  }, [night]);
+  }, [night, today]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -83,12 +96,12 @@ export function HealthPanel() {
     return created;
   }
 
-  async function recordNight() {
+  async function recordNight(target = night) {
     if (busy || inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     try {
-      const { data, error } = await supabase().rpc('record_lights_out', { p_game_day: night, p_request_id: requestId(`lights:${night}`) });
+      const { data, error } = await supabase().rpc('record_lights_out', { p_game_day: target, p_request_id: requestId(`lights:${target}`) });
       if (error) { setMessage(error.message); return; }
       const payload = data as { already?: boolean; xp_awarded?: number };
       setMessage(payload.already ? 'Already recorded for that night. No additional XP.' : `${LIGHTS_OUT_TITLE} recorded. +${payload.xp_awarded ?? 0} XP.`);
@@ -136,6 +149,11 @@ export function HealthPanel() {
   }
 
   const loggedTonight = recorded.includes(night);
+  const recordedSet = new Set(recorded);
+  const missedSet = new Set(missed);
+  const unknownNights = role.status === 'ready' && role.mode === 'adventurer'
+    ? windowDays.filter((day) => classifyDay(recordedSet.has(day), missedSet.has(day)) === 'unknown' && !dismissed.includes(`lights_out:${day}`))
+    : [];
   return (
     <div className="ascension-track">
       <p className="eyebrow">HEALTH</p>
@@ -149,6 +167,16 @@ export function HealthPanel() {
         </select>
       </label>
       <button type="button" className="btn" disabled={busy || loggedTonight} onClick={() => { void recordNight(); }}>{loggedTonight ? 'Recorded' : 'Record lights out'}</button>
+      {unknownNights.map((day) => (
+        <NoDataPrompt
+          key={day}
+          role={role.mode}
+          day={day}
+          busy={busy}
+          onAdd={() => { void recordNight(day); }}
+          onDismiss={() => setDismissed((current) => current.includes(`lights_out:${day}`) ? current : [...current, `lights_out:${day}`])}
+        />
+      ))}
       {autoReceipt && <p role="status">{autoReceipt}</p>}
       <p className="muted"><a href="/settings/apple-health">Connect Apple Health</a> to record this from last night's sleep. Manual entry still works. Whichever arrives first is the one that counts.</p>
       {nutrition && (

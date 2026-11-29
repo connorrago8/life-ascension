@@ -1,12 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { nutritionDayEvidence } from '../../lib/ascension/dayEvidence';
 import { nutritionDiaryWindow, nutritionToday } from '../../lib/nutrition/dates';
 import { draftsAfterConfirm, forgetIdempotencyKey, idempotencyKeyFor, sessionIdempotencyStore } from '../../lib/nutrition/idempotency';
 import { parseMealText, scaleItem } from '../../lib/nutrition/parseFood';
 import { itemsToLine, overview, rollupHistory, sumLines, type DiaryRow } from '../../lib/nutrition/summary';
 import { sourceBadge, type DraftItem, type DraftMeal, type HistoryMeal, type MemoryMeal, type PortionMemory } from '../../lib/nutrition/types';
 import { supabase } from '../../lib/supabase';
+import { useCompanionRole } from '../useCompanionRole';
+import { NoDataPrompt } from './NoDataPrompt';
 
 type EntryItem = DraftItem & { id: string };
 type Entry = {
@@ -46,6 +49,10 @@ export function NutritionDiary() {
   const [photoOn, setPhotoOn] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [covered, setCovered] = useState<string[]>([]);
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const role = useCompanionRole();
+  const logRef = useRef<HTMLTextAreaElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [alias, setAlias] = useState('');
   const [brand, setBrand] = useState('');
@@ -66,6 +73,10 @@ export function NutritionDiary() {
       client.from('saved_meal_items').select('saved_meal_id,position,name,quantity,unit,calories,protein_g,carbs_g,fat_g,fiber_g,fluid_oz').eq('owner_id', auth.user.id),
     ]);
     if (entryRes.error) return;
+    const macroRes = await client.from('health_nutrition_days').select('game_day,energy_kcal,protein_g,carbs_g,fat_g').eq('owner_id', auth.user.id).gte('game_day', start);
+    if (!macroRes.error) {
+      setCovered(((macroRes.data ?? []) as Row[]).filter((row) => [row.energy_kcal, row.protein_g, row.carbs_g, row.fat_g].some((value) => value != null)).map((row) => String(row.game_day)));
+    }
     const items = (itemRes.data ?? []) as Row[];
     setEntries(((entryRes.data ?? []) as Row[]).map((row) => ({
       id: String(row.id),
@@ -304,13 +315,23 @@ export function NutritionDiary() {
         <DayDetails rows={dayRows} />
       </details>
 
+      {role.status === 'ready' && role.mode === 'adventurer' && days.filter((day) => !dismissed.includes(`nutrition:${day}`) && nutritionDayEvidence(entries.some((entry) => entry.diaryDate === day) ? 1 : 0, covered.includes(day) ? [0] : [null]) === 'unknown').map((day) => (
+        <NoDataPrompt
+          key={day}
+          role={role.mode}
+          day={day}
+          busy={busy}
+          onAdd={() => { setDiaryDate(day); logRef.current?.focus(); }}
+          onDismiss={() => setDismissed((current) => current.includes(`nutrition:${day}`) ? current : [...current, `nutrition:${day}`])}
+        />
+      ))}
       <label>Diary date
         <select className="field" value={diaryDate} onChange={(event) => setDiaryDate(event.target.value)}>
           {days.map((day) => <option key={day} value={day}>{day === today ? `${day} · this game day` : day}</option>)}
         </select>
       </label>
       <label>{COPY.log}
-        <textarea className="field" maxLength={1000} value={text} placeholder="2 eggs and toast" onChange={(event) => { markStart(); setText(event.target.value); }} />
+        <textarea ref={logRef} className="field" maxLength={1000} value={text} placeholder="2 eggs and toast" onChange={(event) => { markStart(); setText(event.target.value); }} />
       </label>
       <button type="button" className="btn" disabled={busy || text.trim().length === 0} onClick={() => { void review(); }}>{COPY.review}</button>
       {photoAllowed && (

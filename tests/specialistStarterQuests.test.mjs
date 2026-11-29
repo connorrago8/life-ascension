@@ -44,7 +44,7 @@ test('finance: a missed payday gets one catch-up (replace, not pile up) with no 
   assert.equal(catchUps.length, 1);
   assert.equal(catchUps[0].gameDay, '2026-12-31');
   assert.equal(run.evaluation.action, 'catch_up');
-  assert.equal(run.evaluation.suggestedSize, 'small');
+  assert.equal(run.evaluation.suggestedSize, 'normal');
   const done = financeSpecialist({ gameDay: '2026-12-04', checks: [{ payday: '2026-12-03', decision: 'review_needed' }] });
   assert.equal(done.assignments.filter((a) => a.ruleId === 'finance.payday_catch_up.v1').length, 0);
 });
@@ -119,15 +119,22 @@ test('health: stages from nights and finished goal weeks; the stage never regres
   assert.equal(stageFor(40, 4), 'independence');
   assert.equal(stageFor(60, 8), 'mastery');
   assert.equal(stageFor(90, 12), 'maintenance');
-  // Two good weeks (6 of 7), then three missed days: still Consistency, and the next step gets smaller.
+  // Two good weeks (6 of 7). Three following nights with no sync are unknown: still Consistency, and the step does not shrink.
   const good = [...nights(MONDAY, 6), ...nights(shiftDate(MONDAY, 7), 6)];
   assert.equal(longestMetWeekRun(good, '2026-11-16'), 2);
-  const run = healthSpecialist({ gameDay: '2026-11-19', recordedNights: good });
-  assert.equal(run.evaluation.stage, 'consistency');
-  assert.equal(run.evaluation.action, 'simplify');
-  assert.equal(run.evaluation.suggestedSize, 'small');
-  assert.equal(run.assignments[0].purpose.whyCode, 'recovery_small_step');
-  const guess = run.memoryProposals.find((m) => m.key === 'size_hint');
+  const quiet = healthSpecialist({ gameDay: '2026-11-19', recordedNights: good });
+  assert.equal(quiet.evaluation.stage, 'consistency');
+  assert.equal(quiet.evaluation.action, 'keep');
+  assert.equal(quiet.evaluation.suggestedSize, 'normal');
+  assert.equal(quiet.assignments[0].purpose.whyCode, 'building_habit');
+  assert.equal(quiet.memoryProposals.find((m) => m.key === 'size_hint'), undefined);
+  // The same three nights, observed as misses, still keep the stage and shrink the next step.
+  const missed = healthSpecialist({ gameDay: '2026-11-19', recordedNights: good, missedNights: ['2026-11-16', '2026-11-17', '2026-11-18'] });
+  assert.equal(missed.evaluation.stage, 'consistency');
+  assert.equal(missed.evaluation.action, 'simplify');
+  assert.equal(missed.evaluation.suggestedSize, 'small');
+  assert.equal(missed.assignments[0].purpose.whyCode, 'recovery_small_step');
+  const guess = missed.memoryProposals.find((m) => m.key === 'size_hint');
   assert.equal(guess.epistemic, 'interpretation');
 });
 
@@ -143,8 +150,17 @@ test('health: mastery retires the daily quest to a weekly check, and a slip reac
   assert.equal(mastery.epistemic, 'verified');
   const onSunday = healthSpecialist({ gameDay: shiftDate(monday, 13), recordedNights: eightWeeks });
   assert.equal(onSunday.assignments.find((a) => a.ruleId === 'health.lights_out.v1').source, 'mastery');
-  // A slip: the mastered fact is in memory and fewer than 4 of the last 7 nights are recorded.
-  const slipped = healthSpecialist({ gameDay: shiftDate(monday, 25), recordedNights: eightWeeks, memory: [mastery] });
+  // Unsynced nights after mastery are unknown. The weekly check stays.
+  const quietGap = healthSpecialist({ gameDay: shiftDate(monday, 25), recordedNights: eightWeeks, memory: [mastery] });
+  assert.equal(quietGap.evaluation.action, 'retire_from_daily');
+  assert.equal(quietGap.evaluation.presence, 'weekly_check');
+  // A slip is observed misses on the Sunday checks, with fewer than 4 known hits in the last week.
+  const slipped = healthSpecialist({
+    gameDay: shiftDate(monday, 25),
+    recordedNights: eightWeeks,
+    missedNights: nights(shiftDate(monday, 1), 24),
+    memory: [mastery],
+  });
   assert.equal(slipped.evaluation.action, 'reactivate');
   assert.equal(slipped.evaluation.presence, 'daily');
   assert.equal(slipped.evaluation.stage, 'building');
