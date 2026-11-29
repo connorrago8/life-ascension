@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { prioritizeQuests, questCategory, type BoardStatus } from '../../lib/ascension/board';
+import { placeOccurrence, showsCompleteButton, type QuestCadence } from '../../lib/ascension/missedBoard';
+import { weekStart } from '../../lib/questStreak';
 import {
   FINANCE_DECISIONS,
   FINANCE_DECISION_LABEL,
@@ -23,9 +25,12 @@ type Row = {
   due: string | null;
   status: BoardStatus;
   instanceId: string | null;
+  questId: string | null;
   couple: boolean;
   kind: 'quest' | 'lights_out' | 'payday';
   category: QuestCategoryId;
+  cadence: QuestCadence | null;
+  place: 'current' | 'upcoming' | 'missed' | 'history';
 };
 
 function dueLabel(due: string | null, today: string, status: BoardStatus): string {
@@ -42,6 +47,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
   const [message, setMessage] = useState('');
   const [busyKey, setBusyKey] = useState('');
   const [decision, setDecision] = useState<FinanceDecision>('minimum_only');
+  const [missedDate, setMissedDate] = useState<Record<string, string>>({});
   const requests = useRef(new Map<string, string>());
   const inFlight = useRef(false);
 
@@ -57,7 +63,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
       return;
     }
     const [questsResult, instancesResult, nightsResult, checksResult, coupleResult] = await Promise.all([
-      client.from('quests').select('id,title,domain,active').eq('owner_id', user.id).eq('active', true).limit(1000),
+      client.from('quests').select('id,title,domain,active,cadence,quest_type').eq('owner_id', user.id).eq('active', true).limit(1000),
       client.from('quest_instances').select('id,quest_id,due_date,status').eq('owner_id', user.id).limit(1000),
       client.from('health_lights_out').select('game_day').eq('owner_id', user.id).limit(100),
       client.from('finance_payday_checks').select('payday').eq('owner_id', user.id).limit(100),
@@ -69,22 +75,35 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     }
     const nights = new Set((nightsResult.data ?? []).map((row) => String((row as { game_day: string }).game_day)));
     const checks = new Set((checksResult.data ?? []).map((row) => String((row as { payday: string }).payday)));
-    const instances = (instancesResult.data ?? []) as { id: string; quest_id: string; due_date: string; status: BoardStatus }[];
+    const instances = (instancesResult.data ?? []) as { id: string; quest_id: string; due_date: string; status: BoardStatus | 'dismissed' }[];
     const next: Row[] = [];
-    for (const quest of (questsResult.data ?? []) as { id: string; title: string; domain: string }[]) {
-      const own = instances.filter((instance) => instance.quest_id === quest.id);
-      const open = own.find((instance) => instance.status === 'available') ?? own[0];
-      const status = open?.status ?? 'available';
-      const due = open?.due_date ?? null;
+    const week = weekStart(gameDay);
+    for (const quest of (questsResult.data ?? []) as { id: string; title: string; domain: string; cadence?: string; quest_type?: string }[]) {
+      const cadence: QuestCadence = quest.cadence === 'daily' || quest.cadence === 'weekly' ? quest.cadence : 'once';
+      const own = instances.filter((instance) => instance.quest_id === quest.id && instance.status !== 'dismissed');
+      const currentDue = cadence === 'daily' ? gameDay : cadence === 'weekly' ? week : null;
+      const open = cadence === 'once'
+        ? own.find((instance) => instance.status === 'available' || instance.status === 'deferred') ?? null
+        : own.find((instance) => instance.due_date === currentDue && instance.status !== 'completed') ?? null;
+      if (cadence !== 'once' && open?.status === 'completed') continue;
+      const due = cadence === 'once' ? (open?.due_date ?? null) : currentDue;
+      if (cadence === 'once' && !open) continue;
+      const status: BoardStatus = open?.status === 'completed' || open?.status === 'deferred' ? open.status : 'available';
+      let place = placeOccurrence({ cadence, due, today: gameDay, status });
+      if (quest.quest_type === 'goal' && due && due > gameDay && status === 'available') place = 'current';
+      if (place === 'history') continue;
       next.push({
         key: `quest:${quest.id}`,
         title: quest.title,
         due,
         status,
         instanceId: open?.id ?? null,
+        questId: quest.id,
         couple: false,
         kind: 'quest',
         category: questCategory({ title: quest.title, domain: quest.domain }),
+        cadence,
+        place,
       });
     }
     const couplePayload = coupleResult.data as { quests?: unknown[] } | null;
@@ -99,9 +118,12 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         due: quest.dueAt ? quest.dueAt.slice(0, 10) : null,
         status: quest.myDone ? 'completed' : 'available',
         instanceId: quest.id,
+        questId: null,
         couple: true,
         kind: 'quest',
         category: 'companionship',
+        cadence: null,
+        place: 'current',
       });
     }
     for (const day of healthRecordWindow(gameDay)) {
@@ -112,9 +134,12 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         due: day,
         status: 'available',
         instanceId: null,
+        questId: null,
         couple: false,
         kind: 'lights_out',
         category: 'health',
+        cadence: null,
+        place: 'current',
       });
     }
     const recordedPayday = checks;
@@ -127,9 +152,12 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         due: day,
         status: 'available',
         instanceId: null,
+        questId: null,
         couple: false,
         kind: 'payday',
         category: 'finance',
+        cadence: null,
+        place: 'current',
       });
     }
     if (openPaydays.length === 0 && nextPayday && isPayday(nextPayday)) {
@@ -139,9 +167,12 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         due: nextPayday,
         status: 'available',
         instanceId: null,
+        questId: null,
         couple: false,
         kind: 'payday',
         category: 'finance',
+        cadence: null,
+        place: 'current',
       });
     }
     setRows(next);
@@ -187,6 +218,18 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         const { error } = await client.rpc('couple_quest_mark', { p_quest: row.instanceId });
         if (error) { setMessage(error.message); return; }
         setMessage('Your part is recorded.');
+      } else if (row.kind === 'quest' && row.place !== 'current') {
+        setMessage('This quest is outside the completion window.');
+        return;
+      } else if (row.questId && row.due && !row.instanceId) {
+        const ensured = await client.rpc('ensure_quest_instance', { p_quest_id: row.questId, p_date: row.due });
+        if (ensured.error || !ensured.data) { setMessage(ensured.error?.message ?? 'This occurrence is not open.'); return; }
+        const { data, error } = await client.rpc('set_quest_instance_status_v2', { p_instance_id: ensured.data, p_action: 'complete' });
+        if (error) { setMessage(error.message); return; }
+        const payload = data as { reward_status?: string; xp_awarded?: number };
+        setMessage(payload.reward_status === 'already_awarded' || payload.xp_awarded === 0
+          ? 'Already recorded. No additional XP.'
+          : `Quest complete. +${payload.xp_awarded ?? 0} XP.`);
       } else if (row.instanceId) {
         const { data, error } = await client.rpc('set_quest_instance_status_v2', { p_instance_id: row.instanceId, p_action: 'complete' });
         if (error) { setMessage(error.message); return; }
@@ -207,13 +250,51 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     }
   }
 
+  async function reschedule(row: Row) {
+    if (!row.instanceId || inFlight.current) return;
+    inFlight.current = true;
+    setBusyKey(row.key);
+    setMessage('');
+    try {
+      const date = missedDate[row.key] || today;
+      const { error } = await supabase().rpc('reschedule_missed_quest', { p_instance: row.instanceId, p_date: date });
+      if (error) { setMessage(error.message); return; }
+      setMessage('Rescheduled. Completing it awards XP once.');
+      await load();
+    } catch {
+      setMessage('Reschedule was not confirmed. Nothing was deleted.');
+    } finally {
+      inFlight.current = false;
+      setBusyKey('');
+    }
+  }
+
+  async function dismiss(row: Row) {
+    if (!row.instanceId || inFlight.current) return;
+    inFlight.current = true;
+    setBusyKey(row.key);
+    setMessage('');
+    try {
+      const { error } = await supabase().rpc('dismiss_missed_quest', { p_instance: row.instanceId });
+      if (error) { setMessage(error.message); return; }
+      setMessage('Dismissed. The quest stays in your history. No XP was removed.');
+      await load();
+    } catch {
+      setMessage('Dismiss was not confirmed. Nothing was deleted.');
+    } finally {
+      inFlight.current = false;
+      setBusyKey('');
+    }
+  }
+
   const categories = QUEST_CATEGORIES.filter((category) => !only || category.id === only);
+  const missed = rows.filter((row) => row.place === 'missed' && (!only || row.category === only));
   return (
     <div className="ascension-board">
       {!only && <header className="workspace-heading"><div><p className="eyebrow">QUESTS</p><h1>Your board</h1></div></header>}
       {only && <header className="workspace-heading"><div><p className="eyebrow">{categories[0]?.label.toUpperCase()}</p><h1>{categories[0]?.label}</h1></div></header>}
       {categories.map((category) => {
-        const items = prioritizeQuests(rows.filter((row) => row.category === category.id), today, limit);
+        const items = prioritizeQuests(rows.filter((row) => row.category === category.id && row.place !== 'missed'), today, limit);
         const accent = category.id === 'health' ? 'magenta' : category.id === 'finance' ? 'gold' : category.id === 'companionship' ? 'cyan' : 'muted';
         return (
           <details key={category.id} className="ascension-section" data-accent={accent} open>
@@ -235,15 +316,36 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
                       </select>
                     </label>
                   )}
-                  <button type="button" className="btn" disabled={busyKey === row.key || (row.kind === 'payday' && !!row.due && row.due > today)} onClick={() => { void complete(row); }}>
-                    {busyKey === row.key ? 'Saving…' : row.kind === 'payday' && row.due && row.due > today ? 'Not open yet' : 'Complete'}
-                  </button>
+                  {showsCompleteButton(row.place, row.status) || row.kind !== 'quest' ? (
+                    <button type="button" className="btn" disabled={busyKey === row.key || (row.kind === 'payday' && !!row.due && row.due > today)} onClick={() => { void complete(row); }}>
+                      {busyKey === row.key ? 'Saving…' : row.kind === 'payday' && row.due && row.due > today ? 'Not open yet' : 'Complete'}
+                    </button>
+                  ) : null}
                 </li>
               ))}
             </ul>
           </details>
         );
       })}
+      <details className="ascension-section" data-accent="muted">
+        <summary>Missed ({missed.length})</summary>
+        {missed.length === 0 && <p className="muted">No missed one-off quests.</p>}
+        <ul className="ascension-rows">
+          {missed.map((row) => (
+            <li key={row.key} className="ascension-row">
+              <div>
+                <strong>{row.title}</strong>
+                <span className="muted">Missed · {row.due}</span>
+              </div>
+              <label>Reschedule
+                <input className="field" type="date" value={missedDate[row.key] || today} onChange={(event) => setMissedDate((current) => ({ ...current, [row.key]: event.target.value }))} />
+              </label>
+              <button type="button" className="btn" disabled={busyKey === row.key} onClick={() => { void reschedule(row); }}>Reschedule</button>
+              <button type="button" className="btn ghost" disabled={busyKey === row.key} onClick={() => { void dismiss(row); }}>Dismiss</button>
+            </li>
+          ))}
+        </ul>
+      </details>
       {message && <p className="message" role="status">{message}</p>}
     </div>
   );
