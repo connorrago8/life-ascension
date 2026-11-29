@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { gameDayParts } from '../../lib/questStreak';
 import { supabase } from '../../lib/supabase';
-import { CLAIM_MESSAGE, classifyQuestJournalClaim } from '../../lib/specialists/journalClaim';
+import { CLAIM_MESSAGE, classifyQuestJournalClaim, matchJournalActivities, type JournalCandidate } from '../../lib/specialists/journalClaim';
 import { memoryTextAllowed, purposeLines, stageLabel, type QuestPurposeRow } from '../../lib/specialists/purpose';
 
 type Auth = { specialist_id: string; enabled: boolean; max_active: number };
@@ -27,6 +28,9 @@ export function SpecialistHub() {
   const [memory, setMemory] = useState<Memory[]>([]);
   const [corrections, setCorrections] = useState<Correction[]>([]);
   const [journal, setJournal] = useState<Record<string, string>>({});
+  const [dailyJournal, setDailyJournal] = useState('');
+  const [matches, setMatches] = useState<JournalCandidate[]>([]);
+  const [journalReviewed, setJournalReviewed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -103,6 +107,32 @@ export function SpecialistHub() {
   }
 
   const active = quests.filter((q) => q.state === 'active');
+  function reviewDailyJournal() {
+    const today = gameDayParts(new Date()).date;
+    setMatches(matchJournalActivities(dailyJournal, active.filter(q => q.game_day === today && q.status !== 'completed').map(q => ({ id: q.instance_id, title: q.title }))));
+    setJournalReviewed(true);
+  }
+
+  async function confirmDailyJournal() {
+    if (busy || !matches.length) return;
+    setBusy(true);
+    const failed: JournalCandidate[] = [];
+    let completed = 0;
+    try {
+      for (const match of matches) {
+        try {
+          const { data, error } = await supabase().rpc('complete_assigned_quest_from_claim', { p_instance: match.id, p_claim: 'completed', p_request_id: rid(`journal:${match.id}:completed`) });
+          if (error || !data?.ok) failed.push(match);
+          else completed++;
+        } catch { failed.push(match); }
+      }
+      setMatches(failed);
+      setMessage(`Journal: ${completed} quest receipt(s) recorded.${failed.length ? ' Some could not be saved; retry the remaining matches.' : ''}`);
+      if (!failed.length) { setDailyJournal(''); setJournalReviewed(false); }
+      await load();
+    } finally { setBusy(false); }
+  }
+
   const history = quests.filter((q) => q.state !== 'active');
 
   return (
@@ -130,6 +160,25 @@ export function SpecialistHub() {
           </div>
         );
       })}
+
+      <h2>Life Journal</h2>
+      <div className="card">
+        <label>Tell me about your day
+          <textarea rows={4} maxLength={2000} value={dailyJournal} disabled={busy}
+            placeholder="What happened today? Describe completed activities in separate sentences."
+            onChange={e => { setDailyJournal(e.target.value); setMatches([]); setJournalReviewed(false); }} />
+        </label>
+        <small className="muted">Your words stay on this device. Only confirmed quest receipts are saved.</small>
+        <div className="row-actions">
+          <button type="button" disabled={busy || !dailyJournal.trim()} onClick={reviewDailyJournal}>Review activities</button>
+        </div>
+        {journalReviewed && <div>
+          <p>{matches.length ? 'Here’s what I picked up. Confirm the activities that happened.' : 'No clear matches for today’s assigned quests. Nothing has been completed.'}</p>
+          {matches.map(m => <label key={m.id}><input type="checkbox" checked disabled={busy}
+            onChange={() => setMatches(list => list.filter(x => x.id !== m.id))} /> {m.title}</label>)}
+          {matches.length > 0 && <button type="button" disabled={busy} onClick={() => void confirmDailyJournal()}>Confirm {matches.length} activities</button>}
+        </div>}
+      </div>
 
       <h2>Assigned quests</h2>
       {active.length === 0 && <p className="muted">Nothing assigned right now.</p>}
