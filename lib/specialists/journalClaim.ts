@@ -34,3 +34,20 @@ export const CLAIM_MESSAGE: Record<JournalClaim, string> = {
   uncertain: 'That sounds unsure. Tap Mark complete if it really happened.',
   none: "I couldn't tell whether it happened. Nothing was completed.",
 };
+
+/** The selected quest provides context, but an unrelated past action must not
+ * silently complete it. Ambiguous wording stays available for manual confirmation. */
+export function classifyQuestJournalClaim(raw: string, title: string): JournalClaim {
+  const claim = classifyJournalClaim(raw);
+  if (claim !== 'completed') return claim;
+  const text = raw.toLowerCase().trim();
+  if (/^(?:done|finished|completed)[.!]?$/.test(text) ||
+      /^(?:i|we) (?:did|finished|completed) (?:it|this|that)(?:[.!]|$)/.test(text)) return 'completed';
+  const stop = new Set(['complete', 'my', 'the', 'your', 'this', 'that', 'today', 'check', 'one', 'with', 'for', 'and', 'leave']);
+  const words = (title.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter(word => !stop.has(word));
+  const tokens = new Set(text.match(/[a-z]{3,}/g) ?? []);
+  const matching = words.filter(word => tokens.has(word));
+  const explicitAction = /\b(did|finished|completed|reviewed|checked|cleaned|washed|prepared|called|paid|picked up|put away|went|made|took care of|handled)\b/.test(text);
+  if (explicitAction && words.length > 0 && matching.length === words.length) return 'completed';
+  return 'uncertain';
+}

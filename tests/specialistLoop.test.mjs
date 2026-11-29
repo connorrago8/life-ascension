@@ -71,3 +71,12 @@ test('all new tables have RLS and the rollback drops them', () => {
     assert.match(down, new RegExp(`drop table if exists public\\.${t}`), t);
   }
 });
+
+test('selected quest journal requires relevant evidence', async () => {
+  const { classifyQuestJournalClaim } = await import('../lib/specialists/journalClaim.ts');
+  assert.equal(classifyQuestJournalClaim('I reviewed my payday money check', 'Complete my payday money check'), 'completed');
+  assert.equal(classifyQuestJournalClaim('I cleaned the kitchen', 'Complete my payday money check'), 'uncertain');
+  assert.equal(classifyQuestJournalClaim('I need to do my payday money check', 'Complete my payday money check'), 'intention');
+  assert.equal(classifyQuestJournalClaim('I talked about my payday money check', 'Complete my payday money check'), 'uncertain');
+  assert.equal(classifyQuestJournalClaim('done', 'Complete my payday money check'), 'completed');
+});

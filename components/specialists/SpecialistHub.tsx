@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import { CLAIM_MESSAGE, classifyJournalClaim } from '../../lib/specialists/journalClaim';
+import { CLAIM_MESSAGE, classifyQuestJournalClaim } from '../../lib/specialists/journalClaim';
 import { memoryTextAllowed, purposeLines, stageLabel, type QuestPurposeRow } from '../../lib/specialists/purpose';
 
 type Auth = { specialist_id: string; enabled: boolean; max_active: number };
@@ -12,6 +12,7 @@ type Correction = { id: string; instance_id: string; kind: string; signed_delta:
 
 const SPECIALISTS = [
   { id: 'companionship', label: 'Izzy (Companionship)', note: 'Izzy can give you quests with no approval step.' },
+  { id: 'health', label: 'Health Director', note: 'Supports your bedtime routine and sustainable health habits.' },
   { id: 'finance', label: 'Finance Director', note: 'Creates the payday money check on scheduled paydays. No amounts.' },
 ] as const;
 
@@ -89,10 +90,16 @@ export function SpecialistHub() {
 
   function submitJournal(instance: string) {
     const text = journal[instance] ?? '';
-    const claim = classifyJournalClaim(text);
-    setJournal((j) => ({ ...j, [instance]: '' }));
+    const quest = quests.find((q) => q.instance_id === instance);
+    const claim = classifyQuestJournalClaim(text, quest?.title ?? '');
     void call('complete_assigned_quest_from_claim', { p_instance: instance, p_claim: claim, p_request_id: rid(`journal:${instance}:${claim}`) },
-      (d) => (d.ok ? `${CLAIM_MESSAGE.completed} +${Number(d.xp_awarded ?? 0)} XP${d.restored ? ' (restored)' : ''}` : CLAIM_MESSAGE[claim]));
+      (d) => {
+        if (d.ok && claim === 'completed') {
+          setJournal((j) => ({ ...j, [instance]: '' }));
+          return `${CLAIM_MESSAGE.completed} +${Number(d.xp_awarded ?? 0)} XP${d.restored ? ' (restored)' : ''}`;
+        }
+        return CLAIM_MESSAGE[claim];
+      });
   }
 
   const active = quests.filter((q) => q.state === 'active');
@@ -197,7 +204,7 @@ export function SpecialistHub() {
           () => { setDraft({ ...draft, key: '', body: '' }); return 'Memory saved.'; });
       }}>
         <select value={draft.specialist} onChange={(e) => setDraft({ ...draft, specialist: e.target.value })}>
-          <option value="companionship">Izzy (Companionship)</option><option value="finance">Finance</option>
+          <option value="companionship">Izzy (Companionship)</option><option value="finance">Finance</option><option value="health">Health</option>
         </select>
         <select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value })}>
           {['preference', 'routine', 'strategy', 'habit', 'context'].map((k) => <option key={k} value={k}>{k}</option>)}
