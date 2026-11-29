@@ -61,6 +61,19 @@ export default function CompanionAssignmentsPanel() {
     try {
       for (const draft of drafts) {
         if (!draft.title.trim()) continue;
+        // Purpose-carrying assignment when Connor has authorized Izzy; otherwise the original send.
+        const assigned = await supabase().rpc('assign_companion_quest_with_purpose', {
+          p_title: draft.title,
+          p_description: draft.note,
+          p_due: null,
+          p_reward: '',
+          p_cadence: draft.cadence,
+          p_supports: 'general',
+          p_priority: 2,
+        });
+        const outcome = assigned.data as { ok?: boolean; reason?: string } | null;
+        if (!assigned.error && outcome?.ok) continue;
+        if (!assigned.error && outcome?.reason === 'capacity_full') throw new Error('His board already has enough from you right now. Try again after one is done.');
         const { error } = await supabase().rpc('companion_send_quest', {
           p_title: draft.title,
           p_description: draft.note,

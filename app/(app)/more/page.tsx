@@ -7,6 +7,7 @@ import { useCompanionRole } from '../../../components/useCompanionRole';
 import { StreakShieldNote } from '../../../components/couple/StreakShieldNote';
 
 const LINKS = [
+  { href: '/specialists', label: 'Specialists', note: 'Assigned quests, journal, memory and corrections' },
   { href: '/izzy', label: 'Relationship & invitations', note: 'Bond, invites, and partner settings' },
   { href: '/more/history', label: 'Activity history', note: 'Your logged activities' },
   { href: '/more/rewards', label: 'Reward notes', note: 'A personal note. Nothing here is redeemed.' },
