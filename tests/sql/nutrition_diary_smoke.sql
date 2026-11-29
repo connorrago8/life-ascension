@@ -1,5 +1,5 @@
 -- Rolled-back smoke for the nutrition diary. The caller must ROLLBACK.
--- Requires public.quest_game_day and the nutrition migration. Does not keep rows.
+-- Requires public.quest_today and the nutrition migration. Does not keep rows.
 begin;
 
 insert into auth.users (id) values
@@ -21,7 +21,7 @@ set local role authenticated;
 
 do $$
 declare
-  v_today date := public.quest_game_day(pg_catalog.now(), 'America/Chicago');
+  v_today date := public.quest_today();
   v_first jsonb;
   v_second jsonb;
   v_rows int;
