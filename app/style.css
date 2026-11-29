@@ -1632,3 +1632,7 @@ html[data-delve-run='live'] vercel-live-feedback { display: none !important; }
 .ascension-summary { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
 .ascension-summary li { display: flex; justify-content: space-between; gap: 12px; }
 .ascension-token { word-break: break-all; }
+.specialist-purpose { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 8px 0 0; }
+.specialist-purpose dt { font-weight: 600; }
+.specialist-purpose dd { margin: 0; }
+.specialist-memory { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }

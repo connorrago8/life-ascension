@@ -26,6 +26,7 @@ export function completionDecision(input: {
     return { action: 'none', pays: false, reason: `This rule does not accept ${input.evidence} evidence.` };
   }
   if (input.evidence === 'verified') return { action: 'auto_complete', pays: true, reason: 'Verified data.' };
+  if (input.evidence === 'assigner_confirmed') return { action: 'auto_complete', pays: true, reason: 'Confirmed by the assigner.' };
   if (input.evidence === 'self_reported' && input.explicit) {
     return { action: 'auto_complete', pays: true, reason: 'Explicit self-report.' };
   }
