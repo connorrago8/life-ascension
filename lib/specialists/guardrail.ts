@@ -6,6 +6,11 @@ export const TIER_RANK: Record<QuestTier, number> = { required: 0, routine: 1, o
 /** Default capacity for open specialist-generated quests on one game day. */
 export const SPECIALIST_BOARD_CAPACITY = 5;
 
+/** quest_purpose.priority is 1 (highest) to 3. */
+export function tierToPriority(tier: QuestTier): 1 | 2 | 3 {
+  return tier === 'required' ? 1 : tier === 'suggestion' ? 3 : 2;
+}
+
 export type OpenBoardItem = {
   id: string;
   tier: QuestTier;
