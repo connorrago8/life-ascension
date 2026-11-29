@@ -57,8 +57,9 @@ export function evaluateFinance(ctx: FinanceContext): Evaluation {
   const reminder = reminderFor(stage);
   const open = openPaydays(ctx.gameDay, ctx.checks);
   const missed = open.filter((day) => day < ctx.gameDay);
+  // An unsubmitted payday is an open check, not an auto-sync failure. It does not shrink the next step.
   const action = missed.length > 0 ? 'catch_up' : reminder !== 'full' ? 'reduce_reminders' : 'keep';
-  return { stage, reminder, presence: 'on_due_day', suggestedSize: missed.length >= 2 ? 'small' : 'normal', action };
+  return { stage, reminder, presence: 'on_due_day', suggestedSize: 'normal', action };
 }
 
 export function financeSpecialist(ctx: FinanceContext): SpecialistRun {
