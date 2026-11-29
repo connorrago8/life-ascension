@@ -15,6 +15,9 @@
 -- when that day or request id is already stored.
 -- Specialist evaluate: an expired unfinished assignment has no evidence, so
 -- it is left out of the setback count. The stage is not simplified for it.
+-- Health still evaluates from recorded Lights Out nights (the playable
+-- dispatcher). Three nights with no row and no non-credited sleep ingest
+-- are unknown and do not simplify. Three observed misses still do.
 --
 -- Reverse with supabase/rollbacks/202611290010_unknown_days_neutral_down.sql.
 
@@ -214,6 +217,69 @@ $$;
 revoke all on function public.record_no_spend_manual(date, uuid) from public, anon;
 grant execute on function public.record_no_spend_manual(date, uuid) to authenticated;
 
+create or replace function public._st_evaluate_health(p_owner uuid)
+returns jsonb language plpgsql security definer set search_path = ''
+as $$
+declare
+  st public.specialist_habit_state%rowtype;
+  v_today date := public.quest_today();
+  v_total integer; v_last7 integer; v_through timestamptz;
+  v_stages text[] := array['awareness','foundation','building','consistency','independence','mastery','maintenance'];
+  v_idx integer; v_cand integer; v_stage text; v_size text; v_remind text; v_outcome text; v_adapt text := 'none';
+  v_misses integer := 0;
+  v_cursor date;
+begin
+  st := public._st_state(p_owner, 'health');
+  select count(*), count(*) filter (where game_day between v_today - 6 and v_today), max(created_at)
+    into v_total, v_last7, v_through
+    from public.health_lights_out where owner_id = p_owner;
+  if v_total = 0 then
+    return jsonb_build_object('ok', true, 'outcome', 'insufficient', 'stage', st.stage, 'resolved', 0);
+  end if;
+  -- Walk back from yesterday. A recorded night stops a miss run. A night with
+  -- no row and no non-credited ingest is unknown and is skipped. Only three
+  -- observed misses in a row simplify the next step.
+  v_cursor := v_today - 1;
+  while v_cursor >= v_today - 400 and v_misses < 3 loop
+    if exists (select 1 from public.health_lights_out where owner_id = p_owner and game_day = v_cursor) then
+      exit;
+    elsif exists (
+      select 1 from public.health_sleep_ingest
+      where owner_id = p_owner and game_day = v_cursor and credited = false
+    ) then
+      v_misses := v_misses + 1;
+    end if;
+    v_cursor := v_cursor - 1;
+  end loop;
+  v_cand := case when v_total < 7 then 2 when v_total >= 14 and v_last7 >= 6 then 4 else 3 end;
+  v_idx := greatest(array_position(v_stages, st.stage), v_cand);
+  v_stage := v_stages[v_idx];
+  v_size := case when v_misses >= 3 then 'small' else 'normal' end;
+  v_remind := case when v_idx <= 4 then 'full' when v_idx = 5 then 'light' else 'none' end;
+  v_outcome := case when v_size = 'small' then 'simplify' when v_idx > array_position(v_stages, st.stage) then 'advance' else 'holding' end;
+  v_adapt := case when v_size = 'small' then 'smaller_next_step' when v_remind <> st.reminder_level and v_remind <> 'full' then 'fewer_reminders' else 'none' end;
+  if exists (select 1 from public.specialist_evaluations
+             where owner_id = p_owner and specialist_id = 'health' and habit_key = 'lights_out' and evidence_through = v_through) then
+    return jsonb_build_object('ok', true, 'already', true, 'outcome', 'unchanged', 'stage', st.stage, 'suggested_size', st.suggested_size);
+  end if;
+  insert into public.specialist_evaluations
+    (owner_id, specialist_id, habit_key, evidence_through, resolved_count, completed_count, outcome, stage_before, stage_after, adaptation_code)
+    values (p_owner, 'health', 'lights_out', v_through, 7, v_last7, v_outcome, st.stage, v_stage, v_adapt);
+  update public.specialist_habit_state
+     set stage = v_stage, suggested_size = v_size, reminder_level = v_remind,
+         consecutive_completed = v_last7, last_evaluated_at = pg_catalog.now()
+   where owner_id = p_owner and specialist_id = 'health' and habit_key = 'lights_out';
+  perform public._st_memory_system(p_owner, 'health', 'recent_follow_through', 'habit', 'verified', 'high',
+    'Lights Out recorded on ' || v_last7 || ' of the last 7 nights.');
+  if v_size = 'small' then
+    perform public._st_memory_system(p_owner, 'health', 'size_hint', 'strategy', 'interpretation', 'low',
+      'A smaller step, like setting a wind-down cue, may fit better right now. This is a guess, not a fact.');
+  end if;
+  return jsonb_build_object('ok', true, 'outcome', v_outcome, 'stage', v_stage, 'adaptation', v_adapt,
+    'last7', v_last7, 'suggested_size', v_size, 'reminder_level', v_remind);
+end $$;
+revoke all on function public._st_evaluate_health(uuid) from public, anon, authenticated;
+
 create or replace function public.specialist_evaluate(p_specialist text default 'companionship')
 returns jsonb language plpgsql security definer set search_path = ''
 as $$
@@ -228,6 +294,7 @@ declare
 begin
   if u is null then raise exception 'Sign-in required'; end if;
   if v_habit is null then raise exception 'Unsupported specialist'; end if;
+  if p_specialist = 'health' then return public._st_evaluate_health(u); end if;
   perform public._st_sweep(u);
   st := public._st_state(u, p_specialist);
   -- Expired unfinished rows have no completion evidence. They are unknown and
