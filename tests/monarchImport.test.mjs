@@ -57,7 +57,9 @@ test('payment posted matches a payment or a negative transfer and ignores a miss
   assert.equal(paymentPostedState(pending, ...week), 'needs_review');
   assert.equal(paymentPostedState(payment, ...week), 'matched');
   assert.equal(isPostedPayment(transfer[0]), true);
-  assert.equal(paymentPostedState([], ...week), 'unchanged');
+  assert.equal(paymentPostedState([], ...week), 'unknown');
+  assert.equal(noSpendState([], '2026-11-25'), 'unknown');
+  assert.equal(weekSpendingState([], ...week, true), 'unknown');
   assert.equal(noSpendState([{ date: '2026-11-25', category: 'Paycheck', amount: 100 }], '2026-11-25'), 'matched');
   assert.equal(noSpendState(miss, '2026-11-25'), 'needs_review');
   assert.equal(weekSpendingState(miss, ...week, false), 'waiting');
