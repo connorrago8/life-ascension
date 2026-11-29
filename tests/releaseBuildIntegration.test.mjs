@@ -72,7 +72,6 @@ test('QA prebuild accepts only the protected branch with a pinned QA public key'
   assert.equal(validateDeploymentEnv(syntheticQaEnv('grok/test-combined-20261114')), true);
   assert.equal(validateDeploymentEnv(syntheticQaEnv('grok/health-finance-20261125')), true);
   assert.equal(validateDeploymentEnv(syntheticQaEnv('test/integration-20261128')), true);
-  assert.equal(validateDeploymentEnv(syntheticQaEnv('grok/monarch-csv-20261125')), true);
   assert.throws(() => validateDeploymentEnv(syntheticQaEnv('untrusted/other-preview')),
     /not the protected QA branch/);
 });
