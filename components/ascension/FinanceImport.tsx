@@ -163,7 +163,7 @@ export function FinanceImport({ role }: { role?: SessionRole }) {
   }
 
   return (
-    <section className="ascension-track" aria-label="Finance import">
+    <section id="finance-import" className="ascension-track" aria-label="Finance import">
       <h2>Import</h2>
       <p className="muted">Upload a Monarch transactions CSV, or send a daily pull to the owner import endpoint. Amounts stay on this page.</p>
       <label>Monarch CSV
