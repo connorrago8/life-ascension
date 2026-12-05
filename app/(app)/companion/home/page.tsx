@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CompanionHero } from '../../../../components/companion/CompanionHero';
 import { useCompanionWardrobe } from '../../../../components/companion/CompanionWardrobe';
+import { SundayRecapCard } from '../../../../components/couple/SundayRecapCard';
 import { CosmeticLevelUp } from '../../../../components/CosmeticLevelUp';
 import { IzzyStoryTutorial } from '../../../../components/companion/IzzyStoryTutorial';
 import { COMPANION_LOG_RECEIPT_KEY, IZZY_TUTORIAL_STORAGE_KEY, activityReceiptMessage, izzyTutorialAlreadySeen, type ActivityReceipt } from '../../../../lib/companionAccess';
@@ -106,6 +107,7 @@ export default function CompanionModeHome() {
           )}
         </div>
       </section>
+      <SundayRecapCard viewer="companion" />
       {receipt && <p className="message" role="status">{receipt}</p>}
       <Link className="btn companion-create" href="/log">Log activity</Link>
       <p className="cq-level-line">{todayCount} logged today</p>

@@ -1,6 +1,9 @@
+import { dueDayKey } from '../dueDayKey.ts';
 import { weekStart } from '../questStreak.ts';
 import { questCategory, type BoardStatus } from './board.ts';
 import { placeOccurrence, type BoardPlace, type QuestCadence } from './missedBoard.ts';
+
+export { dueDayKey };
 
 export type CategoryQuestInput = {
   id: string;
@@ -30,13 +33,6 @@ export type CategoryQuestRow = {
   cadence: QuestCadence;
   place: BoardPlace;
 };
-
-/** Date columns sometimes arrive as ISO timestamps. Compare the calendar day only. */
-export function dueDayKey(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const key = value.slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(key) ? key : null;
-}
 
 export function confirmedRowToken(key: string, due: string | null): string {
   return `${key}|${due ?? ''}`;

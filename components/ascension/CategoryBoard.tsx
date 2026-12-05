@@ -18,6 +18,7 @@ import {
 } from '../../lib/ascension/config';
 import { healthRecordWindow } from '../../lib/ascension/lightsOut';
 import { isPayday, paydayDates } from '../../lib/ascension/payday';
+import { coupleBoardPlace, parseCoupleQuest } from '../../lib/coupleQuestView';
 import { companionTrackVisible } from '../../lib/companionAccess';
 import { useCompanionRole } from '../useCompanionRole';
 import { supabase } from '../../lib/supabase';
@@ -123,21 +124,21 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     const couplePayload = coupleResult.data as { quests?: unknown[] } | null;
     const coupleRows = Array.isArray(couplePayload?.quests) ? couplePayload.quests : [];
     for (const raw of coupleRows) {
-      if (!raw || typeof raw !== 'object') continue;
-      const quest = raw as { id?: string; title?: string; dueAt?: string | null; myDone?: boolean };
-      if (!quest.id || !quest.title) continue;
+      const quest = parseCoupleQuest(raw);
+      if (!quest) continue;
+      const placed = coupleBoardPlace(quest);
       next.push({
         key: `couple:${quest.id}`,
         title: quest.title,
         due: quest.dueAt ? quest.dueAt.slice(0, 10) : null,
-        status: quest.myDone ? 'completed' : 'available',
+        status: placed.status,
         instanceId: quest.id,
         questId: null,
         couple: true,
         kind: 'quest',
         category: 'companionship',
         cadence: null,
-        place: 'current',
+        place: placed.place,
       });
     }
     const day = gameDay;

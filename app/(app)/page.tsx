@@ -20,6 +20,7 @@ import { starterSlots } from '../../lib/starterLook';
 import { CharacterPlaceholder } from '../../components/ascension/CharacterPlaceholder';
 import { QuestScheduleBanner } from '../../components/ascension/QuestScheduleBanner';
 import { FinanceBriefing } from '../../components/ascension/FinanceBriefing';
+import { SundayRecapCard } from '../../components/couple/SundayRecapCard';
 import { ReturnBanner } from '../../components/home/ReturnBanner';
 import { StreakShieldNote } from '../../components/couple/StreakShieldNote';
 import { useCompanionRole } from '../../components/useCompanionRole';
@@ -223,6 +224,7 @@ function AdventurerHome() {
           <span className="hub-today-chevron" aria-hidden="true">›</span>
         </Link>
       )}
+      <SundayRecapCard viewer="owner" />
       <StreakShieldNote />
     </main>
   );

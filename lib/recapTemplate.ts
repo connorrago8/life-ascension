@@ -20,11 +20,11 @@ export const RECAP_SCHEDULE_PROPOSAL = 'sunday_chicago_5am_previous_7';
 export type RecapFacts = {
   weekStart: string;
   weekEnd: string;
-  connorXp: number;
-  connorLevel: number;
-  izzyXp: number;
-  izzyLevel: number;
-  coupleQuestsCompleted: number;
+  connorXp: number | null;
+  connorLevel: number | null;
+  izzyXp: number | null;
+  izzyLevel: number | null;
+  coupleQuestsCompleted: number | null;
   bestMomentTitle: string | null;
   coupleQuestTitle: string | null;
   unlockNames: readonly string[];
@@ -48,14 +48,41 @@ export function recapHeadline(seed: string): string {
   return RECAP_HEADLINES[hash(seed) % RECAP_HEADLINES.length];
 }
 
+export type RecapViewer = 'owner' | 'companion';
+
+function shownCount(value: number | null | undefined): string {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return 'unknown';
+  return String(Math.floor(value));
+}
+
+/** Home recap. Izzy does not see Connor's numbers. Missing values stay unknown. */
+export function homeRecapLines(facts: RecapFacts & {
+  ownStreak?: number | null;
+  ownQuestsDone?: number | null;
+}, viewer: RecapViewer): string[] {
+  const week = facts.weekStart && facts.weekEnd
+    ? `Your week in Life Ascension · ${prettyDate(facts.weekStart)}–${prettyDate(facts.weekEnd)}`
+    : 'Your week in Life Ascension · unknown';
+  const lines = [recapHeadline(facts.seed || 'unknown'), week];
+  if (viewer === 'owner') {
+    lines.push(`Connor: +${shownCount(facts.connorXp)} XP · Level ${shownCount(facts.connorLevel)}`);
+  }
+  lines.push(`Izzy: +${shownCount(facts.izzyXp)} XP · Level ${shownCount(facts.izzyLevel)}`);
+  lines.push(`Quests completed: ${shownCount(facts.ownQuestsDone)}`);
+  lines.push(`Streak: ${shownCount(facts.ownStreak)}`);
+  lines.push(`Together: ${shownCount(facts.coupleQuestsCompleted)} couple quests`);
+  lines.push(facts.coupleQuestTitle ? `Together this week: ${facts.coupleQuestTitle.replace(/\.+$/, '')}.` : 'Together this week: unknown');
+  return lines;
+}
+
 export function recapLines(facts: RecapFacts): string[] {
-  const couple = Math.max(0, Math.floor(facts.coupleQuestsCompleted));
+  const couple = Math.max(0, Math.floor(facts.coupleQuestsCompleted ?? 0));
   const unlocks = facts.unlockNames.map((name) => name.trim()).filter((name) => name.length > 0);
   return [
     recapHeadline(facts.seed),
     `Your week in Life Ascension · ${prettyDate(facts.weekStart)}–${prettyDate(facts.weekEnd)}`,
-    `Connor: +${Math.max(0, Math.floor(facts.connorXp))} XP · Level ${Math.max(1, Math.floor(facts.connorLevel))}`,
-    `Izzy: +${Math.max(0, Math.floor(facts.izzyXp))} XP · Level ${Math.max(1, Math.floor(facts.izzyLevel))}`,
+    `Connor: +${Math.max(0, Math.floor(facts.connorXp ?? 0))} XP · Level ${Math.max(1, Math.floor(facts.connorLevel ?? 1))}`,
+    `Izzy: +${Math.max(0, Math.floor(facts.izzyXp ?? 0))} XP · Level ${Math.max(1, Math.floor(facts.izzyLevel ?? 1))}`,
     `Together: ${couple} couple quest${couple === 1 ? '' : 's'} completed`,
     facts.bestMomentTitle
       ? `Moment worth remembering: ${facts.bestMomentTitle.replace(/\.+$/, '')}.`
