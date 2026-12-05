@@ -407,3 +407,42 @@ test('a sleep 400 reports the request id type and length without the value', asy
   assert.deepEqual(payload.debug, { request_id_type: 'string', request_id_length: id.length });
   assert.equal(JSON.stringify(payload).includes(id.trim()), false);
 });
+
+test('a Shortcut list of two nights keeps the latest night', () => {
+  const now = new Date('2026-12-05T18:00:00Z');
+  const thursday = '2026-12-04T00:03:59-06:00';
+  const thursdayEnd = '2026-12-04T06:50:00-06:00';
+  const friday = '2026-12-04T22:15:00-06:00';
+  const saturday = '2026-12-05T07:00:00-06:00';
+  const joined = parseHealthIngest({
+    source: 'apple_health',
+    request_id: REQUEST,
+    sleep_start: `${thursday}\n${friday}\n`,
+    sleep_end: `${thursdayEnd}\n${saturday}`,
+  }, now);
+  assert.equal(joined.ok, true);
+  assert.equal(joined.value.sleep.gameDay, '2026-12-04');
+  assert.equal(joined.value.sleep.start.toISOString(), '2026-12-05T04:15:00.000Z');
+  assert.equal(joined.value.sleep.end.toISOString(), '2026-12-05T13:00:00.000Z');
+  const listed = parseHealthIngest({
+    source: 'apple_health',
+    request_id: REQUEST,
+    sleep_start: [thursday, `\u200b${friday}`],
+    sleep_end: [thursdayEnd, saturday],
+  }, now);
+  assert.equal(listed.ok, true);
+  assert.equal(listed.value.sleep.gameDay, joined.value.sleep.gameDay);
+  assert.equal(listed.value.sleep.start.toISOString(), joined.value.sleep.start.toISOString());
+  const mismatch = parseHealthIngest({
+    source: 'apple_health',
+    request_id: REQUEST,
+    sleep_start: [thursday, friday],
+    sleep_end: [thursdayEnd],
+  }, now);
+  assert.equal(mismatch.ok, false);
+  assert.equal(mismatch.error, 'sleep_start and sleep_end must list the same number of times');
+  const single = parseHealthIngest(sleepBody(friday, saturday), now);
+  assert.equal(single.ok, true);
+  assert.equal(single.value.sleep.gameDay, '2026-12-04');
+  assert.equal(single.value.sleep.start.toISOString(), '2026-12-05T04:15:00.000Z');
+});

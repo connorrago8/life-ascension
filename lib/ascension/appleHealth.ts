@@ -13,6 +13,7 @@ export const LIGHTS_OUT_RECEIPT = 'Auto from Apple Health';
 export const HEALTH_INGEST_HOURLY_LIMIT = 30;
 export const HEALTH_INGEST_MAX_BODY_BYTES = 16_384;
 export const HEALTH_INGEST_MAX_SAMPLES = 64;
+export const HEALTH_INGEST_MAX_BOUND_PAIRS = 200;
 const MAX_SLEEP_MS = 20 * 60 * 60 * 1000;
 const SOURCE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 .()+&-]{0,39}$/;
 const ISO_OFFSET = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:\d{2})$/;
@@ -191,22 +192,10 @@ export type SampleChoice = {
   sourceName: string | null;
 };
 
-/** Earliest asleep start on the latest night in the payload. In-bed and awake samples are dropped. */
-export function chooseSleepSamples(samples: readonly Record<string, unknown>[]): { ok: true; value: SampleChoice | null } | { ok: false; error: string } {
-  if (samples.length > HEALTH_INGEST_MAX_SAMPLES) return { ok: false, error: `Send at most ${HEALTH_INGEST_MAX_SAMPLES} sleep samples` };
-  const asleep: { start: Date; end: Date; sourceName: string | null; decision: SleepDecision }[] = [];
-  for (const sample of samples) {
-    const stage = sample.value ?? sample.stage ?? sample.label;
-    if (isIgnoredSleepStage(stage)) continue;
-    const start = parseOffsetTimestamp(sample.start, 'sample start');
-    if (!start.ok) return start;
-    const end = parseOffsetTimestamp(sample.end, 'sample end');
-    if (!end.ok) return end;
-    if (end.date.getTime() <= start.date.getTime()) return { ok: false, error: 'sample end must be after sample start' };
-    const sourceName = cleanSourceName(sample.source_name);
-    if (!sourceName.ok) return sourceName;
-    asleep.push({ start: start.date, end: end.date, sourceName: sourceName.name, decision: sleepDecision(start.date) });
-  }
+type AsleepInterval = { start: Date; end: Date; sourceName: string | null; decision: SleepDecision };
+
+/** Earliest start and latest end on the latest in-night game day. */
+function chooseNight(asleep: readonly AsleepInterval[]): { ok: true; value: SampleChoice | null } | { ok: false; error: string } {
   const inNight = asleep.filter((sample) => sample.decision.inNight);
   if (inNight.length === 0) return { ok: true, value: null };
   const gameDay = inNight.map((sample) => sample.decision.gameDay).sort().at(-1) ?? inNight[0].decision.gameDay;
@@ -227,7 +216,56 @@ export function chooseSleepSamples(samples: readonly Record<string, unknown>[]):
   };
 }
 
+/** Earliest asleep start on the latest night in the payload. In-bed and awake samples are dropped. */
+export function chooseSleepSamples(samples: readonly Record<string, unknown>[]): { ok: true; value: SampleChoice | null } | { ok: false; error: string } {
+  if (samples.length > HEALTH_INGEST_MAX_SAMPLES) return { ok: false, error: `Send at most ${HEALTH_INGEST_MAX_SAMPLES} sleep samples` };
+  const asleep: AsleepInterval[] = [];
+  for (const sample of samples) {
+    const stage = sample.value ?? sample.stage ?? sample.label;
+    if (isIgnoredSleepStage(stage)) continue;
+    const start = parseOffsetTimestamp(sample.start, 'sample start');
+    if (!start.ok) return start;
+    const end = parseOffsetTimestamp(sample.end, 'sample end');
+    if (!end.ok) return end;
+    if (end.date.getTime() <= start.date.getTime()) return { ok: false, error: 'sample end must be after sample start' };
+    const sourceName = cleanSourceName(sample.source_name);
+    if (!sourceName.ok) return sourceName;
+    asleep.push({ start: start.date, end: end.date, sourceName: sourceName.name, decision: sleepDecision(start.date) });
+  }
+  return chooseNight(asleep);
+}
+
 export type ResolvedSleep = SampleChoice;
+
+function boundItems(value: unknown, label: string): { ok: true; items: string[] } | { ok: false; error: string } {
+  if (typeof value !== 'string' && !Array.isArray(value)) {
+    return { ok: false, error: `${label} must be an ISO-8601 time with a timezone offset` };
+  }
+  const pieces = Array.isArray(value) ? value : value.split(/\r?\n/);
+  if (pieces.some((item) => typeof item !== 'string')) {
+    return { ok: false, error: `${label} must be ISO-8601 times` };
+  }
+  const items = (pieces as string[]).map((item) => cleanIngestText(item)).filter((item) => item.length > 0);
+  if (items.length === 0) return { ok: false, error: `${label} must be an ISO-8601 time with a timezone offset` };
+  if (items.length > HEALTH_INGEST_MAX_BOUND_PAIRS) {
+    return { ok: false, error: `Send at most ${HEALTH_INGEST_MAX_BOUND_PAIRS} sleep intervals` };
+  }
+  return { ok: true, items };
+}
+
+function sleepFromPairs(starts: readonly string[], ends: readonly string[]): { ok: true; value: ResolvedSleep | null } | { ok: false; error: string } {
+  if (starts.length !== ends.length) return { ok: false, error: 'sleep_start and sleep_end must list the same number of times' };
+  const asleep: AsleepInterval[] = [];
+  for (let index = 0; index < starts.length; index += 1) {
+    const start = parseOffsetTimestamp(starts[index], 'sleep_start');
+    if (!start.ok) return start;
+    const end = parseOffsetTimestamp(ends[index], 'sleep_end');
+    if (!end.ok) return end;
+    if (end.date.getTime() <= start.date.getTime()) return { ok: false, error: 'sleep_end must be after sleep_start' };
+    asleep.push({ start: start.date, end: end.date, sourceName: null, decision: sleepDecision(start.date) });
+  }
+  return chooseNight(asleep);
+}
 
 function sleepFromBounds(startRaw: unknown, endRaw: unknown, sourceName: string | null): { ok: true; value: ResolvedSleep } | { ok: false; error: string } {
   const start = parseOffsetTimestamp(startRaw, 'sleep_start');
@@ -368,9 +406,22 @@ export function parseHealthIngest(body: unknown, _now: Date): { ok: true; value:
     // Samples are authoritative. In-bed and awake rows do not fall back to sleep_start.
     sleep = chosen.value;
   } else if (hasBounds) {
-    const parsed = sleepFromBounds(record.sleep_start, record.sleep_end, null);
-    if (!parsed.ok) return parsed;
-    sleep = parsed.value;
+    const starts = boundItems(record.sleep_start, 'sleep_start');
+    if (!starts.ok) return starts;
+    const ends = boundItems(record.sleep_end, 'sleep_end');
+    if (!ends.ok) return ends;
+    if (starts.items.length !== ends.items.length) {
+      return { ok: false, error: 'sleep_start and sleep_end must list the same number of times' };
+    }
+    if (starts.items.length === 1) {
+      const parsed = sleepFromBounds(starts.items[0], ends.items[0], null);
+      if (!parsed.ok) return parsed;
+      sleep = parsed.value;
+    } else {
+      const parsed = sleepFromPairs(starts.items, ends.items);
+      if (!parsed.ok) return parsed;
+      sleep = parsed.value;
+    }
   }
   const sleepAttempted = hasSamples || hasBounds;
   if (sleepAttempted && record.source !== APPLE_HEALTH_SOURCE) {
