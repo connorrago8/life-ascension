@@ -54,7 +54,8 @@ test('saving a log sends her home with the confirmed XP and leaves Connor on his
   assert.match(log, /COMPANION_LOG_RECEIPT_KEY/);
   assert.doesNotMatch(log, /router\.push\('\/more\/history'\)/);
   assert.match(home, /activityReceiptMessage/);
-  assert.match(home, /CosmeticLevelUp/);
+  assert.doesNotMatch(home, /CosmeticLevelUp/);
+  assert.match(read('app/components/AppShell.tsx'), /<LevelUpReveal \/>/);
   assert.doesNotMatch(home, /equip_|set_equipped|auto-equip/);
   assert.match(read('components/CosmeticLevelUp.tsx'), /Nothing equips itself|onClose/);
 });

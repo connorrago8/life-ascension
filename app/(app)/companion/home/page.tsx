@@ -5,10 +5,8 @@ import { useEffect, useState } from 'react';
 import { CompanionHero } from '../../../../components/companion/CompanionHero';
 import { useCompanionWardrobe } from '../../../../components/companion/CompanionWardrobe';
 import { SundayRecapCard } from '../../../../components/couple/SundayRecapCard';
-import { CosmeticLevelUp } from '../../../../components/CosmeticLevelUp';
 import { IzzyStoryTutorial } from '../../../../components/companion/IzzyStoryTutorial';
 import { COMPANION_LOG_RECEIPT_KEY, IZZY_TUTORIAL_STORAGE_KEY, activityReceiptMessage, izzyTutorialAlreadySeen, type ActivityReceipt } from '../../../../lib/companionAccess';
-import { PASS_TIERS } from '../../../../lib/companionPass';
 import { cosmeticTitle } from '../../../../lib/levelTitles';
 import { nextEvenUnlock } from '../../../../lib/levelUpCopy';
 import { levelProgress } from '../../../../lib/level';
@@ -20,7 +18,6 @@ export default function CompanionModeHome() {
   const { board, ready, message, reload } = useCompanionBoard();
   const { wardrobe, banner } = useCompanionWardrobe();
   const [openQuests, setOpenQuests] = useState<number | null>(null);
-  const [levelUp, setLevelUp] = useState<{ level: number; item: { id: string; label: string } | null } | null>(null);
   const [receipt, setReceipt] = useState<string | null>(null);
   const [showTutorial, setShowTutorial] = useState(false);
   useEffect(() => {
@@ -58,24 +55,6 @@ export default function CompanionModeHome() {
       });
     return () => { cancel = true; };
   }, [board]);
-  useEffect(() => {
-    if (!wardrobe || typeof window === 'undefined') return;
-    const key = 'la.cosmetic-level.izzy';
-    const stored = window.sessionStorage.getItem(key);
-    const previous = stored == null ? null : Number(stored);
-    if (previous == null || !Number.isFinite(previous)) {
-      window.sessionStorage.setItem(key, String(wardrobe.level));
-      return;
-    }
-    if (wardrobe.level > previous) {
-      const unlocked = PASS_TIERS.find((item) => item.grantKind === 'level' && item.unlockLevel === wardrobe.level);
-      setLevelUp({
-        level: wardrobe.level,
-        item: unlocked ? { id: unlocked.id, label: unlocked.label } : null,
-      });
-      window.sessionStorage.setItem(key, String(wardrobe.level));
-    }
-  }, [wardrobe]);
   if (!ready) return <main className="wrap companion-page"><p className="role-loading" role="status">Gathering your story…</p></main>;
   const name = board?.identity?.displayName || 'Izzy';
   const title = board?.identity?.title;
@@ -124,15 +103,6 @@ export default function CompanionModeHome() {
       )}
       {banner.length > 0 && (
         <p className="companion-fanfare" role="status">New gear unlocked: {banner.join(', ')}.</p>
-      )}
-      {levelUp && (
-        <CosmeticLevelUp
-          who="izzy"
-          level={levelUp.level}
-          item={levelUp.item}
-          characterHref="/character"
-          onClose={() => setLevelUp(null)}
-        />
       )}
       {showTutorial && board && (
         <IzzyStoryTutorial

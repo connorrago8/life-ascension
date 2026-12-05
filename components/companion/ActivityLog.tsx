@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import { examplesForTier } from '../../lib/activityGuide';
 import { adjustTierForDuration, scoreActivity, xpForTier, type XpTier } from '../../lib/activityScorer';
 import { companionGameDay } from '../../lib/companionGameDay';
+import { announceProgress } from '../../lib/progressEvents';
 import { supabase } from '../../lib/supabase';
 
 function shiftDay(day: string, days: number): string {
@@ -64,6 +65,7 @@ export function ActivityLog({ onLogged, onCancel }: { onLogged?: (receipt: { xpA
     requestRef.current = null;
     const receipt = { xpAwarded: awarded, already: row?.already === true };
     setMessage(row?.already ? 'Already logged for this game day.' : `This activity earned ${awarded} XP.`);
+    if (!row?.already && awarded > 0) announceProgress();
     onLogged?.(receipt);
   }
 
