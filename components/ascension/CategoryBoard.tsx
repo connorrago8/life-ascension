@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { prioritizeQuests, questCategory, type BoardStatus } from '../../lib/ascension/board';
-import { placeOccurrence, showsCompleteButton, type QuestCadence } from '../../lib/ascension/missedBoard';
+import { prioritizeQuests, type BoardStatus } from '../../lib/ascension/board';
+import { buildCategoryRows, confirmedRowToken, dropConfirmedRows, type CategoryInstanceInput } from '../../lib/ascension/boardRows';
+import { showsCompleteButton, type QuestCadence } from '../../lib/ascension/missedBoard';
 import { gameDayParts, weekStart } from '../../lib/questStreak';
 import { lightsOutReceipt } from '../../lib/ascension/appleHealth';
 import {
@@ -59,6 +60,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
   const requests = useRef(new Map<string, string>());
   const inFlight = useRef(false);
   const loadSequence = useRef(0);
+  const confirmedRows = useRef(new Set<string>());
 
   const load = useCallback(async () => {
     const sequence = ++loadSequence.current;
@@ -76,9 +78,15 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
       return;
     }
     const nights = healthRecordWindow(gameDay);
-    const [questsResult, instancesResult, coupleResult, nightResults, checksResult, paymentResult] = await Promise.all([
+    const week = weekStart(gameDay);
+    const instanceSelect = 'id,quest_id,due_date,status';
+    const [questsResult, dayResult, weekResult, openResult, coupleResult, nightResults, checksResult, paymentResult] = await Promise.all([
       client.from('quests').select('id,title,domain,active,cadence,quest_type').eq('owner_id', user.id).eq('active', true).limit(1000),
-      client.from('quest_instances').select('id,quest_id,due_date,status').eq('owner_id', user.id).limit(1000),
+      client.from('quest_instances').select(instanceSelect).eq('owner_id', user.id).eq('due_date', gameDay),
+      week === gameDay
+        ? Promise.resolve({ data: [] as CategoryInstanceInput[], error: null })
+        : client.from('quest_instances').select(instanceSelect).eq('owner_id', user.id).eq('due_date', week),
+      client.from('quest_instances').select(instanceSelect).eq('owner_id', user.id).in('status', ['available', 'deferred']).order('due_date', { ascending: true }),
       client.rpc('couple_board'),
       owner && only !== 'finance' ? Promise.all([
         client.from('health_lights_out').select('game_day').eq('owner_id', user.id).in('game_day', nights),
@@ -93,7 +101,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         : null,
     ]);
     if (sequence !== loadSequence.current) return;
-    if (questsResult.error || instancesResult.error) {
+    if (questsResult.error || dayResult.error || weekResult.error || openResult.error) {
       setMessage('Quests could not load. Your progress is unchanged.');
       return;
     }
@@ -103,37 +111,15 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     setSleepReceipt(synced ? `${lightsOutReceipt(synced.source_name)} · ${synced.game_day}` : null);
     setPaymentComplete(paymentResult && !paymentResult.error ? paymentResult.data?.status === 'complete' : null);
     const checks = new Set((checksResult?.data ?? []).map((row) => row.payday));
-    const instances = (instancesResult.data ?? []) as { id: string; quest_id: string; due_date: string; status: BoardStatus | 'dismissed' }[];
-    const next: Row[] = [];
-    const week = weekStart(gameDay);
-    for (const quest of (questsResult.data ?? []) as { id: string; title: string; domain: string; cadence?: string; quest_type?: string }[]) {
-      const cadence: QuestCadence = quest.cadence === 'daily' || quest.cadence === 'weekly' ? quest.cadence : 'once';
-      const own = instances.filter((instance) => instance.quest_id === quest.id && instance.status !== 'dismissed');
-      const currentDue = cadence === 'daily' ? gameDay : cadence === 'weekly' ? week : null;
-      const open = cadence === 'once'
-        ? own.find((instance) => instance.status === 'available' || instance.status === 'deferred') ?? null
-        : own.find((instance) => instance.due_date === currentDue) ?? null;
-      if (cadence !== 'once' && open?.status === 'completed') continue;
-      const due = cadence === 'once' ? (open?.due_date ?? null) : currentDue;
-      if (cadence === 'once' && !open) continue;
-      const status: BoardStatus = open?.status === 'completed' || open?.status === 'deferred' ? open.status : 'available';
-      let place = placeOccurrence({ cadence, due, today: gameDay, status });
-      if (quest.quest_type === 'goal' && due && due > gameDay && status === 'available') place = 'current';
-      if (place === 'history') continue;
-      next.push({
-        key: `quest:${quest.id}`,
-        title: quest.title,
-        due,
-        status,
-        instanceId: open?.id ?? null,
-        questId: quest.id,
-        couple: false,
-        kind: 'quest',
-        category: questCategory({ title: quest.title, domain: quest.domain }),
-        cadence,
-        place,
-      });
+    const byId = new Map<string, CategoryInstanceInput>();
+    for (const instance of [...(dayResult.data ?? []), ...(weekResult.data ?? []), ...(openResult.data ?? [])]) {
+      if (instance?.id) byId.set(instance.id, instance);
     }
+    const next: Row[] = dropConfirmedRows(buildCategoryRows({
+      quests: (questsResult.data ?? []) as { id: string; title: string; domain: string; cadence?: string; quest_type?: string }[],
+      instances: [...byId.values()],
+      today: gameDay,
+    }), confirmedRows.current);
     const couplePayload = coupleResult.data as { quests?: unknown[] } | null;
     const coupleRows = Array.isArray(couplePayload?.quests) ? couplePayload.quests : [];
     for (const raw of coupleRows) {
@@ -231,6 +217,12 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     return created;
   }
 
+  function rememberCompletion(row: Row) {
+    const token = confirmedRowToken(row.key, row.due);
+    confirmedRows.current.add(token);
+    setRows((current) => current.filter((item) => confirmedRowToken(item.key, item.due) !== token));
+  }
+
   async function complete(row: Row) {
     if (inFlight.current || busyKey) return;
     if (row.kind === 'payday' && row.due && row.due > today) {
@@ -263,6 +255,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         if (ensured.error || !ensured.data) { setMessage(ensured.error?.message ?? 'This occurrence is not open.'); return; }
         const { data, error } = await client.rpc('set_quest_instance_status_v2', { p_instance_id: ensured.data, p_action: 'complete' });
         if (error) { setMessage(error.message); return; }
+        rememberCompletion(row);
         const payload = data as { reward_status?: string; xp_awarded?: number };
         setMessage(payload.reward_status === 'already_awarded' || payload.xp_awarded === 0
           ? 'Already recorded. No additional XP.'
@@ -270,6 +263,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
       } else if (row.instanceId) {
         const { data, error } = await client.rpc('set_quest_instance_status_v2', { p_instance_id: row.instanceId, p_action: 'complete' });
         if (error) { setMessage(error.message); return; }
+        rememberCompletion(row);
         const payload = data as { reward_status?: string; xp_awarded?: number };
         setMessage(payload.reward_status === 'already_awarded' || payload.xp_awarded === 0
           ? 'Already recorded. No additional XP.'
