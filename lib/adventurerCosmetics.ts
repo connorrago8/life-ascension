@@ -1,3 +1,5 @@
+import { WEAR_SLOT_BY_ID, WEAR_SLOT_LAYER, WEAR_SLOT_MAX } from './cosmeticLayers.ts';
+
 /** Adventurer (Connor) cosmetic track.
  * Matches Izzy's cadence (every 2 levels through L50) but different pieces.
  * Purely cosmetic. Does not touch Crypt XP or Ashen Hood.
@@ -69,16 +71,22 @@ export const COSMETIC_LOOK_WORN = [
   'rune-belt',
 ] as const;
 
-/** One worn id per slot. A higher unlock replaces a lower one in the same slot. */
+/** A max-1 wear slot keeps the higher unlock. Body tattoos stack. Paint order is layer, then level. */
 export function visibleCosmeticIds(wornIds: readonly string[]): string[] {
-  const bySlot = new Map<AdventurerSlot, { id: string; unlockLevel: number }>();
+  const grouped = new Map<string, { id: string; unlockLevel: number }[]>();
   for (const id of wornIds) {
-    const item = ADVENTURER_COSMETICS.find((cosmetic) => cosmetic.id === id);
-    if (!item) continue;
-    const current = bySlot.get(item.slot);
-    if (!current || item.unlockLevel > current.unlockLevel) {
-      bySlot.set(item.slot, { id: item.id, unlockLevel: item.unlockLevel });
-    }
+    const meta = WEAR_SLOT_BY_ID.adventurer[id];
+    if (!meta) continue;
+    const list = grouped.get(meta.wearSlot) ?? [];
+    list.push({ id, unlockLevel: meta.unlockLevel });
+    grouped.set(meta.wearSlot, list);
   }
-  return [...bySlot.values()].map((item) => item.id);
+  const kept: { id: string; unlockLevel: number; layer: number }[] = [];
+  for (const [slot, list] of grouped) {
+    const ranked = [...list].sort((a, b) => b.unlockLevel - a.unlockLevel || a.id.localeCompare(b.id));
+    const chosen = (WEAR_SLOT_MAX[slot] ?? 1) === 1 ? ranked.slice(0, 1) : ranked;
+    for (const item of chosen) kept.push({ ...item, layer: WEAR_SLOT_LAYER[slot] ?? 0 });
+  }
+  kept.sort((a, b) => a.layer - b.layer || a.unlockLevel - b.unlockLevel || a.id.localeCompare(b.id));
+  return kept.map((item) => item.id);
 }

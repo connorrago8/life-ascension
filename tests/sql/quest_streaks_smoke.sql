@@ -134,10 +134,10 @@ begin
   assert r->>'reward_status' = 'awarded' and (r->>'xp_awarded')::int = 10 and (r->>'first_of_day')::boolean and (r->>'streak_fire')::int = 12, r::text;
   s := public.get_quest_streak();
   assert (s->>'fire')::int = 12 and (s->>'done_today')::boolean, 'F fixed all day';
-  -- second (off the daily board): round(10 * 2.2) = 22
+  -- second (off the daily board): fire 12 is capped at +25%, so 13
   i := public.ensure_quest_instance(q2, today);
   r := public.set_quest_instance_status_v2(i, 'complete');
-  assert r->>'reward_status' = 'awarded' and (r->>'xp_awarded')::int = 22 and not (r->>'first_of_day')::boolean and (r->>'base_xp')::int = 10, r::text;
+  assert r->>'reward_status' = 'awarded' and (r->>'xp_awarded')::int = 13 and not (r->>'first_of_day')::boolean and (r->>'base_xp')::int = 10, r::text;
   -- double tap / retry: never a second award
   r := public.set_quest_instance_status_v2(i, 'complete');
   assert r->>'reward_status' = 'already_awarded' and (r->>'xp_awarded')::int = 0, r::text;
@@ -160,7 +160,7 @@ begin
   assert (r->>'xp_awarded')::int = 10 and (r->>'first_of_day')::boolean, r::text;
   q := public.create_scheduled_quest('F7 b', 'home', 'daily', today, 'scheduled');
   r := public.set_quest_instance_status_v2(public.ensure_quest_instance(q, today), 'complete');
-  assert (r->>'xp_awarded')::int = 17 and (r->>'streak_fire')::int = 7 and not (r->>'first_of_day')::boolean, '17 XP: ' || r::text;
+  assert (r->>'xp_awarded')::int = 13 and (r->>'streak_fire')::int = 7 and not (r->>'first_of_day')::boolean, '13 XP: ' || r::text;
 end $$;
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000e005', false);

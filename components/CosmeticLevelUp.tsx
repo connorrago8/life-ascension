@@ -15,6 +15,7 @@ export function CosmeticLevelUp({
   figure,
   step,
   offerWear = false,
+  replaces,
 }: {
   who: CosmeticBearer;
   level: number;
@@ -24,6 +25,7 @@ export function CosmeticLevelUp({
   figure?: ReactNode;
   step?: { n: number; of: number };
   offerWear?: boolean;
+  replaces?: string | null;
 }) {
   const copy = levelUpLines(who, level, item);
   const [note, setNote] = useState('');
@@ -35,7 +37,7 @@ export function CosmeticLevelUp({
       : supabase().rpc('adventurer_set_worn', { p_id: id, p_wear: true });
     const { error } = await call;
     if (error) {
-      setNote("Gear didn't save. Your previous outfit remains equipped.");
+      setNote("Outfit didn't save. Your previous gear is still on.");
       return;
     }
     window.dispatchEvent(new Event('la:wardrobe-changed'));
@@ -52,6 +54,7 @@ export function CosmeticLevelUp({
         {copy.reveal && <p>{copy.reveal}</p>}
         {copy.awaiting && <p>{copy.awaiting}</p>}
         {step && step.of > 1 && <p>{step.n} of {step.of}</p>}
+        {replaces && <p>Replaces {replaces}</p>}
         {figure}
         {note && <p role="status">{note}</p>}
         <div className="companion-actions">

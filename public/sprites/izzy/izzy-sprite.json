@@ -178,89 +178,197 @@
   }
  ],
  "cosmetics": {
-  "fingerless-gloves": [
-   "cos_gloves"
-  ],
-  "nose-ring": [
-   "cos_face"
-  ],
-  "cargo-pants": [
-   "cos_bottom"
-  ],
-  "crop-top": [
-   "cos_top"
-  ],
-  "leather-jacket": [
-   "cos_jacket"
-  ],
-  "wrist-tattoo": [
-   "cos_tattoo"
-  ],
-  "combat-boots": [
-   "cos_boots"
-  ],
-  "silver-circlet": [
-   "cos_head"
-  ],
-  "neon-hair-streak": [
-   "cos_hair"
-  ],
-  "arm-sleeve-tattoo": [
-   "cos_tattoo"
-  ],
-  "utility-belt": [
-   "cos_hip"
-  ],
-  "cyber-visor": [
-   "cos_face"
-  ],
-  "trench-coat": [
-   "cos_jacket"
-  ],
-  "neck-tattoo": [
-   "cos_tattoo"
-  ],
-  "nightcat-headset": [
-   "cos_head"
-  ],
-  "rune-lantern": [
-   "cos_back"
-  ],
-  "armored-corset": [
-   "cos_top"
-  ],
-  "hand-tattoos": [
-   "cos_tattoo"
-  ],
-  "hooded-cloak": [
-   "cos_rear",
-   "cos_jacket"
-  ],
-  "rune-drone": [
-   "cos_companion"
-  ],
-  "shoulder-pauldron": [
-   "cos_back"
-  ],
-  "back-tattoo": [
-   "cos_tattoo"
-  ],
-  "silver-neon-hair": [
-   "cos_hair_rear",
-   "cos_hair"
-  ],
-  "neon-aura": [
-   "cos_aura"
-  ],
-  "obsidian-gown": [
-   "cos_top"
-  ],
-  "neon-yoga-wrap": [
-   "cos_accessory"
-  ],
-  "rune-cleaning-drone": [
-   "cos_companion"
-  ]
+  "fingerless-gloves": {
+   "layers": [
+    "cos_gloves"
+   ],
+   "wear_slot": "hands",
+   "layer_role": "item"
+  },
+  "nose-ring": {
+   "layers": [
+    "cos_face"
+   ],
+   "wear_slot": "face_jewelry",
+   "layer_role": "item"
+  },
+  "cargo-pants": {
+   "layers": [
+    "cos_bottom"
+   ],
+   "wear_slot": "legs",
+   "layer_role": "item"
+  },
+  "crop-top": {
+   "layers": [
+    "cos_top"
+   ],
+   "wear_slot": "torso",
+   "layer_role": "item"
+  },
+  "leather-jacket": {
+   "layers": [
+    "cos_jacket"
+   ],
+   "wear_slot": "outerwear",
+   "layer_role": "item"
+  },
+  "wrist-tattoo": {
+   "layers": [
+    "cos_tattoo"
+   ],
+   "wear_slot": "body_tattoo",
+   "layer_role": "item"
+  },
+  "combat-boots": {
+   "layers": [
+    "cos_boots"
+   ],
+   "wear_slot": "feet",
+   "layer_role": "item"
+  },
+  "silver-circlet": {
+   "layers": [
+    "cos_head"
+   ],
+   "wear_slot": "headwear",
+   "layer_role": "item"
+  },
+  "neon-hair-streak": {
+   "layers": [
+    "cos_hair"
+   ],
+   "wear_slot": "hair",
+   "layer_role": "item"
+  },
+  "arm-sleeve-tattoo": {
+   "layers": [
+    "cos_tattoo"
+   ],
+   "wear_slot": "body_tattoo",
+   "layer_role": "item"
+  },
+  "utility-belt": {
+   "layers": [
+    "cos_hip"
+   ],
+   "wear_slot": "utility",
+   "layer_role": "item"
+  },
+  "cyber-visor": {
+   "layers": [
+    "cos_face"
+   ],
+   "wear_slot": "eyes",
+   "layer_role": "item"
+  },
+  "trench-coat": {
+   "layers": [
+    "cos_jacket"
+   ],
+   "wear_slot": "outerwear",
+   "layer_role": "item"
+  },
+  "neck-tattoo": {
+   "layers": [
+    "cos_tattoo"
+   ],
+   "wear_slot": "body_tattoo",
+   "layer_role": "item"
+  },
+  "nightcat-headset": {
+   "layers": [
+    "cos_head"
+   ],
+   "wear_slot": "headwear",
+   "layer_role": "item"
+  },
+  "rune-lantern": {
+   "layers": [
+    "cos_back"
+   ],
+   "wear_slot": "held",
+   "layer_role": "item"
+  },
+  "armored-corset": {
+   "layers": [
+    "cos_top"
+   ],
+   "wear_slot": "torso",
+   "layer_role": "item"
+  },
+  "hand-tattoos": {
+   "layers": [
+    "cos_tattoo"
+   ],
+   "wear_slot": "body_tattoo",
+   "layer_role": "item"
+  },
+  "hooded-cloak": {
+   "layers": [
+    "cos_rear",
+    "cos_jacket"
+   ],
+   "wear_slot": "back",
+   "layer_role": "item"
+  },
+  "rune-drone": {
+   "layers": [
+    "cos_companion"
+   ],
+   "wear_slot": "companion_effect",
+   "layer_role": "item"
+  },
+  "shoulder-pauldron": {
+   "layers": [
+    "cos_back"
+   ],
+   "wear_slot": "armor",
+   "layer_role": "item"
+  },
+  "back-tattoo": {
+   "layers": [
+    "cos_tattoo"
+   ],
+   "wear_slot": "body_tattoo",
+   "layer_role": "item"
+  },
+  "silver-neon-hair": {
+   "layers": [
+    "cos_hair_rear",
+    "cos_hair"
+   ],
+   "wear_slot": "hair",
+   "layer_role": "item"
+  },
+  "neon-aura": {
+   "layers": [
+    "cos_aura"
+   ],
+   "wear_slot": "aura",
+   "layer_role": "item"
+  },
+  "obsidian-gown": {
+   "layers": [
+    "cos_top"
+   ],
+   "wear_slot": "torso",
+   "layer_role": "full_outfit"
+  },
+  "neon-yoga-wrap": {
+   "layers": [
+    "cos_accessory"
+   ],
+   "wear_slot": "accessory",
+   "layer_role": "item"
+  },
+  "rune-cleaning-drone": {
+   "layers": [
+    "cos_companion"
+   ],
+   "wear_slot": "companion_effect",
+   "layer_role": "item"
+  }
  },
  "z_order": [
   "cos_aura",
@@ -277,8 +385,10 @@
   "cos_accessory",
   "cos_hip",
   "cos_jacket",
+  "cos_neck",
   "cos_back",
   "cos_gloves",
+  "cos_held",
   "base_front",
   "cos_hair",
   "cos_face",

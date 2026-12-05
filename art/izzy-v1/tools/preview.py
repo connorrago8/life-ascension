@@ -17,7 +17,9 @@ def frame(idx, worn=(), bg=None):
     im = Image.new('RGBA', (W, H), (0, 0, 0, 0) if bg is None else bg)
     zmap = {}
     for cid in worn:
-        for z in meta['cosmetics'][cid]: zmap.setdefault(z, []).append(cid)
+        entry = meta['cosmetics'][cid]
+        layers = entry['layers'] if isinstance(entry, dict) else entry
+        for z in layers: zmap.setdefault(z, []).append(cid)
     for z in Z:
         names = [z] if z.startswith(('base', 'fx')) else [f'{c}__{z}' for c in zmap.get(z, [])]
         for nm in names:

@@ -4,7 +4,7 @@ from cosmetics import *
 
 Z_ORDER = ['cos_aura', 'fx_rear', 'cos_rear', 'base_rear', 'cos_hair_rear', 'base_body', 'fx_under',
            'cos_bottom', 'cos_boots', 'cos_top', 'cos_tattoo', 'cos_accessory', 'cos_hip', 'cos_jacket',
-           'cos_back', 'cos_gloves', 'base_front', 'cos_hair', 'cos_face', 'cos_head', 'cos_companion', 'fx_over']
+           'cos_neck', 'cos_back', 'cos_gloves', 'cos_held', 'base_front', 'cos_hair', 'cos_face', 'cos_head', 'cos_companion', 'fx_over']
 
 def star(L, x, y, size, sil):
     pts = []
@@ -133,10 +133,15 @@ def main():
         write_strip(os.path.join(sprites, 'strips', f'{z}.svg'), fr, f'Izzy {z} strip ({n} frames)')
     for (cid, z), fr in cos_strips.items():
         write_strip(os.path.join(sprites, 'strips', f'{cid}__{z}.svg'), fr, f'{cid} {z} strip')
-        meta['cosmetics'].setdefault(cid, []).append(z)
+        entry = meta['cosmetics'].setdefault(cid, {'layers': [], 'wear_slot': None, 'layer_role': 'item'})
+        if z not in entry['layers']:
+            entry['layers'].append(z)
         # rest-frame single overlay
         single = os.path.join(root, 'overlays', f'{cid}.svg' if len([1 for (c2, _) in cos_strips if c2 == cid]) == 1 else f'{cid}__{z}.svg')
         write(single, svg_doc(svg_rects(fr[0]), title=f'{cid} ({z}) rest frame'))
+    from wear_map import WEAR
+    for cid, entry in meta['cosmetics'].items():
+        entry['wear_slot'], entry['layer_role'] = WEAR[cid]
     meta['z_order'] = Z_ORDER
     meta['frame_ms'] = {'idle': IDLE_MS, 'levelup': LEVELUP_MS}
     meta['palette'] = {k: {'hex': v[0], 'role': v[1], 'set': 'base'} for k, v in BASE_PAL.items()}

@@ -9,7 +9,7 @@ import { izzyRevealQueue, markSeenAfter } from '../lib/levelUpReveal';
 import { PROGRESS_EVENT } from '../lib/progressEvents';
 import { supabase } from '../lib/supabase';
 
-type FreshPiece = { id: string; label: string; unlockLevel: number };
+type FreshPiece = { id: string; label: string; unlockLevel: number; replaces?: string | null };
 
 /** One reveal mount. Izzy's queue is the fresh server wardrobe. Seen is marked after the last sheet. */
 export function LevelUpReveal() {
@@ -24,12 +24,17 @@ export function LevelUpReveal() {
     if (role.mode !== 'companion' || open) return;
     const { data, error } = await supabase().rpc('companion_wardrobe');
     if (error || !data || typeof data !== 'object') return;
-    const items = ((data as { items?: { id: string; label: string; unlockLevel: number; fresh?: boolean; worn?: boolean }[] }).items ?? []);
+    const items = ((data as { items?: { id: string; label: string; unlockLevel: number; fresh?: boolean; worn?: boolean; conflicts?: string[]; replaces?: string | null }[] }).items ?? []);
     const fresh = izzyRevealQueue(items.map((item) => ({
       id: item.id,
       unlockLevel: item.unlockLevel,
       fresh: item.fresh === true,
-    }))).map((id) => items.find((item) => item.id === id)).filter((item): item is FreshPiece => Boolean(item));
+    }))).map((id) => items.find((item) => item.id === id)).filter((item): item is NonNullable<typeof item> => Boolean(item)).map((item) => ({
+      id: item.id,
+      label: item.label,
+      unlockLevel: item.unlockLevel,
+      replaces: item.replaces ? items.find((row) => row.id === item.replaces)?.label ?? item.replaces : null,
+    }));
     setWorn(items.filter((item) => item.worn).map((item) => item.id));
     setQueue(fresh);
     setIndex(0);
@@ -69,6 +74,7 @@ export function LevelUpReveal() {
       level={item.unlockLevel}
       item={{ id: item.id, label: item.label }}
       offerWear
+      replaces={item.replaces}
       figure={<CompanionHero worn={[...worn.filter((id) => id !== item.id), item.id]} state="levelup" scale={2} />}
       step={{ n: index + 1, of: queue.length }}
       characterHref="/character"
