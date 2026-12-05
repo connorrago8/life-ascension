@@ -349,3 +349,50 @@ test('the Apple Health page and doc tell you how to build the Shortcut', () => {
   assert.match(read('components/ascension/HealthPanel.tsx'), /lightsOutReceipt/);
   assert.match(read('components/ascension/HealthPanel.tsx'), /health_nutrition_days/);
 });
+
+test('a Shortcut request id tolerates hidden characters and a missing id stays stable', () => {
+  const id = '3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c';
+  const start = '2026-11-25T22:45:00-06:00';
+  const end = '2026-11-26T06:30:00-06:00';
+  const now = new Date('2026-11-26T13:00:00Z');
+  const dirty = [
+    `${id}\n`,
+    `${id.slice(0, 8)}\u00a0${id.slice(8)}`,
+    `${id.slice(0, 4)}\u200b${id.slice(4)}`,
+    id.replace('-', '\u2013'),
+    id.toUpperCase(),
+  ];
+  for (const request_id of dirty) {
+    const parsed = parseHealthIngest(sleepBody(start, end, { request_id }), now);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.value.requestId, id);
+  }
+  const timed = parseHealthIngest(sleepBody(`${start.slice(0, 11)}\u200b${start.slice(11)}\n`, `${end}\u00a0`, { request_id: id }), now);
+  assert.equal(timed.ok, true);
+  assert.equal(timed.value.requestId, id);
+  const missingA = parseHealthIngest({ sleep_start: start, sleep_end: end, source: 'apple_health' }, now);
+  const missingB = parseHealthIngest({ sleep_start: start, sleep_end: end, source: 'apple_health' }, now);
+  assert.equal(missingA.ok, true);
+  assert.equal(missingA.value.requestId, missingB.value.requestId);
+  assert.match(missingA.value.requestId, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  const garbage = parseHealthIngest({ request_id: 'not-a-uuid', source: 'apple_health' }, now);
+  assert.equal(garbage.ok, false);
+  assert.equal(garbage.error, 'Send a sleep interval');
+});
+
+test('a sleep 400 reports the request id type and length without the value', async () => {
+  const id = `3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c\n`;
+  const response = await handleHealthIngestPost(new Request('http://local/api/health/sleep', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ request_id: id, source: 'apple_health' }),
+  }), {
+    now: () => new Date('2026-11-26T13:00:00Z'),
+    ingest: async () => ({ ok: true, status: 200, body: {} }),
+  });
+  assert.equal(response.status, 400);
+  const payload = await response.json();
+  assert.equal(payload.error, 'Send a sleep interval');
+  assert.deepEqual(payload.debug, { request_id_type: 'string', request_id_length: id.length });
+  assert.equal(JSON.stringify(payload).includes(id.trim()), false);
+});

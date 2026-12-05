@@ -23,6 +23,17 @@ export function healthIngestJson(body: unknown, status: number, extraHeaders: Re
   });
 }
 
+/** Length and type only. The id itself, the token, and headers stay out of the response. */
+export function requestIdDebug(body: unknown): { request_id_type: string; request_id_length: number | null } {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { request_id_type: Array.isArray(body) ? 'array' : body === null ? 'null' : typeof body, request_id_length: null };
+  }
+  const id = (body as { request_id?: unknown }).request_id;
+  if (id === undefined) return { request_id_type: 'missing', request_id_length: null };
+  if (typeof id === 'string') return { request_id_type: 'string', request_id_length: id.length };
+  return { request_id_type: typeof id, request_id_length: null };
+}
+
 function bearer(header: string | null): string | null {
   if (!header) return null;
   const match = /^Bearer\s+(\S+)$/i.exec(header.trim());
@@ -46,22 +57,24 @@ export async function handleHealthIngestPost(req: Request, deps: HealthIngestDep
   try {
     text = await req.text();
   } catch {
-    return healthIngestJson({ error: 'Could not read the request body' }, 400);
+    return healthIngestJson({ error: 'Could not read the request body', debug: requestIdDebug(undefined) }, 400);
   }
   if (text.length > HEALTH_INGEST_MAX_BODY_BYTES) return healthIngestJson({ error: 'Body too large' }, 413);
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
-    return healthIngestJson({ error: 'Body must be JSON' }, 400);
+    return healthIngestJson({ error: 'Body must be JSON', debug: requestIdDebug(undefined) }, 400);
   }
   const now = deps.now();
   const parsed = parseHealthIngest(json, now);
-  if (!parsed.ok) return healthIngestJson({ error: parsed.error }, 400);
+  if (!parsed.ok) return healthIngestJson({ error: parsed.error, debug: requestIdDebug(json) }, 400);
   const outcome = await deps.ingest(hashIngestToken(token), parsed.value, nutritionGameDay(now));
   if (!outcome.ok) {
     const headers: Record<string, string> = outcome.status === 401 ? { 'WWW-Authenticate': REALM } : {};
-    return healthIngestJson({ error: outcome.error, xp_awarded: 0 }, outcome.status, headers);
+    const payload: Record<string, unknown> = { error: outcome.error, xp_awarded: 0 };
+    if (outcome.status === 400) payload.debug = requestIdDebug(json);
+    return healthIngestJson(payload, outcome.status, headers);
   }
   return healthIngestJson(outcome.body, outcome.status);
 }
@@ -95,10 +108,7 @@ export async function handleNutritionPost(req: Request, deps: NutritionDeps): Pr
   }
   const parsed = parseNutrition(json);
   if (!parsed.ok) return healthIngestJson({ error: parsed.error, xp_awarded: 0 }, 400);
-  const requestId = typeof (json as { request_id?: unknown }).request_id === 'string'
-    ? (json as { request_id: string }).request_id.toLowerCase()
-    : '';
-  const outcome = await deps.record(hashIngestToken(token), parsed.value, requestId);
+  const outcome = await deps.record(hashIngestToken(token), parsed.value, parsed.value.requestId);
   if (!outcome.ok) {
     const headers: Record<string, string> = outcome.status === 401 ? { 'WWW-Authenticate': REALM } : {};
     return healthIngestJson({ error: outcome.error, xp_awarded: 0 }, outcome.status, headers);

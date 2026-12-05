@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   LIGHTS_OUT_DEADLINE,
   LIGHTS_OUT_NIGHT_START,
@@ -17,7 +18,30 @@ const MAX_SLEEP_MS = 20 * 60 * 60 * 1000;
 const SOURCE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 .()+&-]{0,39}$/;
 const ISO_OFFSET = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:\d{2})$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const INVISIBLE = /[\s\u200B-\u200D\uFEFF\u00A0]/g;
+const UNICODE_DASH = /[\u2010-\u2015\u2212]/g;
+
+/** Shortcut text fields can carry a newline, NBSP, zero-width mark, or a unicode dash. */
+export function cleanIngestText(value: string): string {
+  return value.replace(INVISIBLE, '').replace(UNICODE_DASH, '-');
+}
+
+export function normalizeRequestId(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const cleaned = cleanIngestText(value).toLowerCase();
+  return UUID_PATTERN.test(cleaned) ? cleaned : null;
+}
+
+/** Stable id when the shortcut omitted a UUID. Same bounds retry to the same id. */
+export function derivedRequestId(parts: readonly string[]): string {
+  const hex = createHash('sha256').update(parts.join('|'), 'utf8').digest('hex');
+  const chars = hex.slice(0, 32).split('');
+  chars[12] = '5';
+  chars[16] = ((Number.parseInt(chars[16], 16) & 0x3) | 0x8).toString(16);
+  const raw = chars.join('');
+  return `${raw.slice(0, 8)}-${raw.slice(8, 12)}-${raw.slice(12, 16)}-${raw.slice(16, 20)}-${raw.slice(20)}`;
+}
 const IGNORED_STAGE = /^(in[\s_-]?bed|awake|hkcategoryvaluesleepanalysisinbed|hkcategoryvaluesleepanalysisawake)$/i;
 const TOKEN_PATTERN = /^la_sleep_[A-Za-z0-9_-]{43}$/;
 
@@ -93,10 +117,14 @@ export function isIgnoredSleepStage(value: unknown): boolean {
 }
 
 function parseOffsetTimestamp(value: unknown, label: string): { ok: true; date: Date } | { ok: false; error: string } {
-  if (typeof value !== 'string' || !ISO_OFFSET.test(value.trim())) {
+  if (typeof value !== 'string') {
     return { ok: false, error: `${label} must be an ISO-8601 time with a timezone offset` };
   }
-  const date = new Date(value.trim());
+  const cleaned = cleanIngestText(value);
+  if (!ISO_OFFSET.test(cleaned)) {
+    return { ok: false, error: `${label} must be an ISO-8601 time with a timezone offset` };
+  }
+  const date = new Date(cleaned);
   if (Number.isNaN(date.getTime())) return { ok: false, error: `${label} is not a real time` };
   return { ok: true, date };
 }
@@ -176,6 +204,7 @@ export type NutritionReadStatus = 'complete' | 'partial' | 'failed';
 export type NutritionInput = {
   gameDay: string;
   observedAt: Date;
+  requestId: string;
   basis: NutritionBasis;
   readStatus: NutritionReadStatus;
   energyKcal: number | null;
@@ -217,10 +246,11 @@ export function parseNutrition(body: unknown): { ok: true; value: NutritionInput
   if (record.read_status !== 'complete' && record.read_status !== 'partial' && record.read_status !== 'failed') {
     return { ok: false, error: 'read_status must be complete, partial, or failed' };
   }
-  if (typeof record.game_date !== 'string' || !calendarDate(record.game_date.trim())) return { ok: false, error: 'game_date must be YYYY-MM-DD' };
-  if (typeof record.request_id !== 'string' || !UUID_PATTERN.test(record.request_id)) return { ok: false, error: 'request_id must be a UUID' };
+  if (typeof record.game_date !== 'string' || !calendarDate(cleanIngestText(record.game_date))) return { ok: false, error: 'game_date must be YYYY-MM-DD' };
   const observed = parseOffsetTimestamp(record.observed_at, 'observed_at');
   if (!observed.ok) return observed;
+  const requestId = normalizeRequestId(record.request_id)
+    ?? derivedRequestId([record.source, cleanIngestText(record.game_date), observed.date.toISOString()]);
 
   const energyField = record.energy_kcal !== undefined ? record.energy_kcal : record.dietary_energy_kcal;
   if (record.energy_kcal !== undefined && record.dietary_energy_kcal !== undefined && record.energy_kcal !== record.dietary_energy_kcal) {
@@ -239,8 +269,9 @@ export function parseNutrition(body: unknown): { ok: true; value: NutritionInput
   return {
     ok: true,
     value: {
-      gameDay: record.game_date.trim(),
+      gameDay: cleanIngestText(record.game_date),
       observedAt: observed.date,
+      requestId,
       basis: record.basis,
       readStatus: record.read_status,
       energyKcal: energy.value,
@@ -258,12 +289,22 @@ export type HealthIngestBody = {
   sleepAttempted: boolean;
 };
 
+function boundsFromSamples(samples: readonly Record<string, unknown>[]): { start: Date; end: Date } | null {
+  let start: Date | null = null;
+  let end: Date | null = null;
+  for (const sample of samples) {
+    const parsedStart = parseOffsetTimestamp(sample.start, 'sample start');
+    const parsedEnd = parseOffsetTimestamp(sample.end, 'sample end');
+    if (!parsedStart.ok || !parsedEnd.ok) continue;
+    if (!start || parsedStart.date.getTime() < start.getTime()) start = parsedStart.date;
+    if (!end || parsedEnd.date.getTime() > end.getTime()) end = parsedEnd.date;
+  }
+  return start && end ? { start, end } : null;
+}
+
 export function parseHealthIngest(body: unknown, _now: Date): { ok: true; value: HealthIngestBody } | { ok: false; error: string } {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { ok: false, error: 'Body must be a JSON object' };
   const record = body as Record<string, unknown>;
-  if (typeof record.request_id !== 'string' || !UUID_PATTERN.test(record.request_id)) {
-    return { ok: false, error: 'request_id must be a UUID' };
-  }
   if (record.source !== undefined && record.source !== APPLE_HEALTH_SOURCE) {
     return { ok: false, error: 'source must be apple_health' };
   }
@@ -290,7 +331,21 @@ export function parseHealthIngest(body: unknown, _now: Date): { ok: true; value:
     return { ok: false, error: 'source must be apple_health' };
   }
   if (!sleepAttempted) return { ok: false, error: 'Send a sleep interval' };
-  return { ok: true, value: { requestId: record.request_id.toLowerCase(), sleep, sleepAttempted } };
+  const resolved = sleep
+    ? { start: sleep.start, end: sleep.end }
+    : hasSamples
+      ? boundsFromSamples(samples as Record<string, unknown>[])
+      : null;
+  const requestId = normalizeRequestId(record.request_id)
+    ?? (resolved
+      ? derivedRequestId([
+        typeof record.source === 'string' ? record.source : APPLE_HEALTH_SOURCE,
+        resolved.start.toISOString(),
+        resolved.end.toISOString(),
+      ])
+      : null);
+  if (!requestId) return { ok: false, error: 'Send a sleep interval' };
+  return { ok: true, value: { requestId, sleep, sleepAttempted } };
 }
 
 export function ingestWindowAllows(gameDay: string, today: string): boolean {
