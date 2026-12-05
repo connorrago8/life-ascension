@@ -19,6 +19,7 @@ import { gameDayParts, parseStreak, type StreakState } from '../../lib/questStre
 import { starterSlots } from '../../lib/starterLook';
 import { CharacterPlaceholder } from '../../components/ascension/CharacterPlaceholder';
 import { QuestScheduleBanner } from '../../components/ascension/QuestScheduleBanner';
+import { FinanceBriefing } from '../../components/ascension/FinanceBriefing';
 import { ReturnBanner } from '../../components/home/ReturnBanner';
 import { StreakShieldNote } from '../../components/couple/StreakShieldNote';
 import { useCompanionRole } from '../../components/useCompanionRole';
@@ -193,6 +194,7 @@ function AdventurerHome() {
         <Link className="btn ghost hub-upgrades" href="/character">View upgrades & unlocks</Link>
       </section>
       <QuestScheduleBanner />
+      <FinanceBriefing companion={false} />
 
       <section className="hub-card hub-summary" aria-label="Adventurer summary">
         <ul className="hub-stats" aria-label="Stats">

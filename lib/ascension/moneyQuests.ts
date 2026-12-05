@@ -1,3 +1,5 @@
+import { isQualifyingIssuerPayment } from '../finance/intelligence.ts';
+
 export type MoneyRow = {
   date: string;
   category: string;
@@ -7,16 +9,32 @@ export type MoneyRow = {
 
 export type CheckState = 'matched' | 'needs_review' | 'unchanged' | 'waiting' | 'unknown';
 
-export function isPostedPayment(row: MoneyRow): boolean {
-  if (row.pending) return false;
-  if (/payment/i.test(row.category)) return true;
-  return /transfer/i.test(row.category) && row.amount < 0;
+export function isPostedPayment(row: MoneyRow & { merchant?: string; account?: string; issuer?: string; minimum?: number }): boolean {
+  if (row.pending || !row.account || !row.issuer || row.minimum == null) return false;
+  return isQualifyingIssuerPayment({
+    fingerprint: 'row',
+    date: row.date,
+    category: row.category,
+    merchant: row.merchant ?? '',
+    account: row.account,
+    amount: row.amount,
+    pending: row.pending,
+  }, [{
+    id: 'card',
+    issuer: row.issuer,
+    balance: null,
+    apr: 1,
+    minimum: row.minimum,
+    dueDay: 1,
+    dueVerified: true,
+  }]);
 }
 
 export function isSpend(row: MoneyRow): boolean {
   if (row.pending) return false;
-  if (/transfer/i.test(row.category)) return false;
-  return row.amount < 0;
+  if (/transfer|credit card payment|loan repayment|student loan|^rent$/i.test(row.category)) return false;
+  if (/gambling deposit/i.test(row.category)) return row.amount < 0;
+  return row.amount < 0 && !/paycheck|income|interest/i.test(row.category);
 }
 
 export function paymentPostedState(rows: readonly MoneyRow[], weekStart: string, weekEnd: string): CheckState {

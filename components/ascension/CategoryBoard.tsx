@@ -330,7 +330,8 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
       {!only && <header className="workspace-heading"><div><p className="eyebrow">QUESTS</p><h1>Your board</h1></div></header>}
       {only && <header className="workspace-heading"><div><p className="eyebrow">{categories[0]?.label.toUpperCase()}</p><h1>{categories[0]?.label}</h1></div></header>}
       {categories.map((category) => {
-        const items = prioritizeQuests(rows.filter((row) => row.category === category.id && row.place !== 'missed'), today, limit);
+        const ranked = prioritizeQuests(rows.filter((row) => row.category === category.id && row.place !== 'missed'), today, limit);
+        const items = category.id === 'finance' ? ranked.slice(0, 3) : ranked;
         const accent = category.id === 'health' ? 'magenta' : category.id === 'finance' ? 'gold' : category.id === 'companionship' ? 'cyan' : 'muted';
         return (
           <details key={category.id} className="ascension-section" data-accent={accent} open>

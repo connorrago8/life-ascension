@@ -41,8 +41,8 @@ begin
     'account_label', 'Checking', 'amount', 100, 'pending', false
   ));
   v_first := public.import_monarch_transactions(v_hash, '00000000-0000-4000-8000-00000000d701', v_income);
-  if (v_first->>'inserted')::int <> 1 or (v_first->'verification'->'no_spend_day'->>'xp_awarded')::int <= 0 then
-    raise exception 'no-spend day did not pay once';
+  if (v_first->>'inserted')::int <> 1 or (v_first->'verification'->'no_spend_day'->>'status') <> 'unknown' then
+    raise exception 'an empty previous day was not unknown';
   end if;
   if v_first->'verification'->'payment_posted'->>'status' <> 'needs_review' then
     raise exception 'payment miss was not private review';
@@ -72,8 +72,8 @@ begin
   if v_rows <> 1 or (select pending from public.finance_transactions where external_id = 'txn_pay') then
     raise exception 'pending did not become one posted row';
   end if;
-  if (v_overlap->'verification'->'payment_posted'->>'xp_awarded')::int <= 0 then
-    raise exception 'posted payment did not pay';
+  if (v_overlap->'verification'->'payment_posted'->>'xp_awarded')::int <> 0 then
+    raise exception 'a card-side payment awarded XP';
   end if;
 
   v_replay := public.import_monarch_transactions(v_hash, '00000000-0000-4000-8000-00000000d703', v_posted);
@@ -92,8 +92,8 @@ begin
     join public.quest_instances i on i.id = l.instance_id
     join public.quests q on q.id = i.quest_id
     where q.owner_id = a and q.title = 'Confirm a Payment Posted';
-  if v_rows <> 1 or v_xp <> 1 then
-    raise exception 'overlap duplicated a row or paid XP again';
+  if v_rows <> 1 or v_xp <> 0 then
+    raise exception 'a card-side payment created a row or paid XP';
   end if;
   select count(*) into v_xp from public.xp_ledger l
     join public.quest_instances i on i.id = l.instance_id
@@ -128,9 +128,12 @@ begin
   if (v_summary->>'owner')::boolean is not true or (v_summary->'verification') is not null then
     raise exception 'summary shape was wrong';
   end if;
-  if (v_summary->'checks'->'week_spending'->>'xp_awarded')::int <= 0
-     or (v_summary_again->'checks'->'week_spending'->>'xp_awarded')::int <> 0 then
-    raise exception 'week spending did not pay once';
+  if (v_summary->'checks'->'week_spending'->>'xp_awarded')::int <> 0 then
+    raise exception 'opening the summary awarded review XP';
+  end if;
+  if (public.finance_mark_week_reviewed()->>'xp_awarded')::int <> 10
+     or (public.finance_mark_week_reviewed()->>'xp_awarded')::int <> 0 then
+    raise exception 'weekly review did not pay once';
   end if;
 
   begin
