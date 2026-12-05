@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import {
@@ -13,6 +14,7 @@ import {
   isIngestToken,
   lightsOutReceipt,
   nutritionGameDay,
+  derivedRequestId,
   parseHealthIngest,
   parseNutrition,
   sleepDecision,
@@ -375,6 +377,15 @@ test('a Shortcut request id tolerates hidden characters and a missing id stays s
   assert.equal(missingA.ok, true);
   assert.equal(missingA.value.requestId, missingB.value.requestId);
   assert.match(missingA.value.requestId, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  const material = `apple_health|${missingA.value.sleep.start.toISOString()}|${missingA.value.sleep.end.toISOString()}`;
+  const hex = createHash('sha256').update(material, 'utf8').digest('hex');
+  assert.equal(derivedRequestId(['apple_health', missingA.value.sleep.start.toISOString(), missingA.value.sleep.end.toISOString()]).slice(0, 8), (() => {
+    const chars = hex.slice(0, 32).split('');
+    chars[12] = '5';
+    chars[16] = ((Number.parseInt(chars[16], 16) & 0x3) | 0x8).toString(16);
+    return chars.join('').slice(0, 8);
+  })());
+  assert.equal(missingA.value.requestId, derivedRequestId(['apple_health', missingA.value.sleep.start.toISOString(), missingA.value.sleep.end.toISOString()]));
   const garbage = parseHealthIngest({ request_id: 'not-a-uuid', source: 'apple_health' }, now);
   assert.equal(garbage.ok, false);
   assert.equal(garbage.error, 'Send a sleep interval');
