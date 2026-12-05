@@ -1,0 +1,415 @@
+{
+ "frames": [
+  {
+   "index": 0,
+   "anim": "idle",
+   "frame": 0,
+   "dy": 0,
+   "sway": 0,
+   "eyes": "open",
+   "mouth": "soft",
+   "arms": "down",
+   "fx": null
+  },
+  {
+   "index": 1,
+   "anim": "idle",
+   "frame": 1,
+   "dy": 0,
+   "sway": 1,
+   "eyes": "open",
+   "mouth": "soft",
+   "arms": "down",
+   "fx": null
+  },
+  {
+   "index": 2,
+   "anim": "idle",
+   "frame": 2,
+   "dy": 1,
+   "sway": 1,
+   "eyes": "open",
+   "mouth": "soft",
+   "arms": "down",
+   "fx": null
+  },
+  {
+   "index": 3,
+   "anim": "idle",
+   "frame": 3,
+   "dy": 1,
+   "sway": 0,
+   "eyes": "open",
+   "mouth": "soft",
+   "arms": "down",
+   "fx": null
+  },
+  {
+   "index": 4,
+   "anim": "idle",
+   "frame": 4,
+   "dy": 1,
+   "sway": -1,
+   "eyes": "open",
+   "mouth": "soft",
+   "arms": "down",
+   "fx": null
+  },
+  {
+   "index": 5,
+   "anim": "idle",
+   "frame": 5,
+   "dy": 0,
+   "sway": 0,
+   "eyes": "closed",
+   "mouth": "soft",
+   "arms": "down",
+   "fx": null
+  },
+  {
+   "index": 6,
+   "anim": "levelup",
+   "frame": 0,
+   "dy": 1,
+   "sway": 0,
+   "arms": "down",
+   "eyes": "open",
+   "mouth": "soft",
+   "fx": 0
+  },
+  {
+   "index": 7,
+   "anim": "levelup",
+   "frame": 1,
+   "dy": 2,
+   "sway": 0,
+   "arms": "down",
+   "eyes": "closed",
+   "mouth": "soft",
+   "fx": 1
+  },
+  {
+   "index": 8,
+   "anim": "levelup",
+   "frame": 2,
+   "dy": -1,
+   "sway": -1,
+   "arms": "up",
+   "eyes": "open",
+   "mouth": "open",
+   "fx": 2
+  },
+  {
+   "index": 9,
+   "anim": "levelup",
+   "frame": 3,
+   "dy": -1,
+   "sway": -1,
+   "arms": "up",
+   "eyes": "happy",
+   "mouth": "open",
+   "fx": 3
+  },
+  {
+   "index": 10,
+   "anim": "levelup",
+   "frame": 4,
+   "dy": -1,
+   "sway": 0,
+   "arms": "up",
+   "eyes": "happy",
+   "mouth": "open",
+   "fx": 4
+  },
+  {
+   "index": 11,
+   "anim": "levelup",
+   "frame": 5,
+   "dy": 0,
+   "sway": 1,
+   "arms": "up",
+   "eyes": "happy",
+   "mouth": "smile",
+   "fx": 5
+  },
+  {
+   "index": 12,
+   "anim": "levelup",
+   "frame": 6,
+   "dy": 0,
+   "sway": 1,
+   "arms": "up",
+   "eyes": "happy",
+   "mouth": "smile",
+   "fx": 6
+  },
+  {
+   "index": 13,
+   "anim": "levelup",
+   "frame": 7,
+   "dy": 0,
+   "sway": 0,
+   "arms": "down",
+   "eyes": "open",
+   "mouth": "smile",
+   "fx": 7
+  },
+  {
+   "index": 14,
+   "anim": "levelup",
+   "frame": 8,
+   "dy": 1,
+   "sway": 0,
+   "arms": "down",
+   "eyes": "open",
+   "mouth": "smile",
+   "fx": 8
+  },
+  {
+   "index": 15,
+   "anim": "levelup",
+   "frame": 9,
+   "dy": 0,
+   "sway": 0,
+   "arms": "down",
+   "eyes": "open",
+   "mouth": "soft",
+   "fx": 9
+  }
+ ],
+ "cosmetics": {
+  "fingerless-gloves": [
+   "cos_gloves"
+  ],
+  "nose-ring": [
+   "cos_face"
+  ],
+  "cargo-pants": [
+   "cos_bottom"
+  ],
+  "crop-top": [
+   "cos_top"
+  ],
+  "leather-jacket": [
+   "cos_jacket"
+  ],
+  "wrist-tattoo": [
+   "cos_tattoo"
+  ],
+  "combat-boots": [
+   "cos_boots"
+  ],
+  "silver-circlet": [
+   "cos_head"
+  ],
+  "neon-hair-streak": [
+   "cos_hair"
+  ],
+  "arm-sleeve-tattoo": [
+   "cos_tattoo"
+  ],
+  "utility-belt": [
+   "cos_hip"
+  ],
+  "cyber-visor": [
+   "cos_face"
+  ],
+  "trench-coat": [
+   "cos_jacket"
+  ],
+  "neck-tattoo": [
+   "cos_tattoo"
+  ],
+  "nightcat-headset": [
+   "cos_head"
+  ],
+  "rune-lantern": [
+   "cos_back"
+  ],
+  "armored-corset": [
+   "cos_top"
+  ],
+  "hand-tattoos": [
+   "cos_tattoo"
+  ],
+  "hooded-cloak": [
+   "cos_rear",
+   "cos_jacket"
+  ],
+  "rune-drone": [
+   "cos_companion"
+  ],
+  "shoulder-pauldron": [
+   "cos_back"
+  ],
+  "back-tattoo": [
+   "cos_tattoo"
+  ],
+  "silver-neon-hair": [
+   "cos_hair_rear",
+   "cos_hair"
+  ],
+  "neon-aura": [
+   "cos_aura"
+  ],
+  "obsidian-gown": [
+   "cos_top"
+  ],
+  "neon-yoga-wrap": [
+   "cos_accessory"
+  ],
+  "rune-cleaning-drone": [
+   "cos_companion"
+  ]
+ },
+ "z_order": [
+  "cos_aura",
+  "fx_rear",
+  "cos_rear",
+  "base_rear",
+  "cos_hair_rear",
+  "base_body",
+  "fx_under",
+  "cos_bottom",
+  "cos_boots",
+  "cos_top",
+  "cos_tattoo",
+  "cos_accessory",
+  "cos_hip",
+  "cos_jacket",
+  "cos_back",
+  "cos_gloves",
+  "base_front",
+  "cos_hair",
+  "cos_face",
+  "cos_head",
+  "cos_companion",
+  "fx_over"
+ ],
+ "frame_ms": {
+  "idle": 140,
+  "levelup": 110
+ },
+ "palette": {
+  "O": {
+   "hex": "#0b0910",
+   "role": "outline / lashes / soles",
+   "set": "base"
+  },
+  "S1": {
+   "hex": "#dba47c",
+   "role": "skin light",
+   "set": "base"
+  },
+  "S2": {
+   "hex": "#c4926a",
+   "role": "skin base (kept from CompanionHero SKIN)",
+   "set": "base"
+  },
+  "S3": {
+   "hex": "#8d5e42",
+   "role": "skin shadow (kept from CompanionHero SKIN_D)",
+   "set": "base"
+  },
+  "H1": {
+   "hex": "#101218",
+   "role": "hair base (kept from CompanionHero HAIR) / boots",
+   "set": "base"
+  },
+  "H2": {
+   "hex": "#2e3446",
+   "role": "hair highlight / boot scuff",
+   "set": "base"
+  },
+  "W1": {
+   "hex": "#e9e3d6",
+   "role": "tank top (bone white, Level-1 outfit per design pack v4)",
+   "set": "base"
+  },
+  "W2": {
+   "hex": "#a69d8e",
+   "role": "tank shadow",
+   "set": "base"
+  },
+  "P1": {
+   "hex": "#4a3628",
+   "role": "pants brown",
+   "set": "base"
+  },
+  "P2": {
+   "hex": "#2b1f17",
+   "role": "pants shadow / waistband",
+   "set": "base"
+  },
+  "M2": {
+   "hex": "#d01aa6",
+   "role": "magenta: left rim light (>=3:1 on every app bg), stitch",
+   "set": "base"
+  },
+  "M3": {
+   "hex": "#5e0a4c",
+   "role": "darkest magenta: hair underlight, lip",
+   "set": "base"
+  },
+  "C1": {
+   "hex": "#00f0ff",
+   "role": "cyan: eye glint (kept --cyan)",
+   "set": "base"
+  },
+  "C2": {
+   "hex": "#0a8fa3",
+   "role": "deep cyan: right rim light",
+   "set": "base"
+  },
+  "G1": {
+   "hex": "#c9a227",
+   "role": "aged gold: collar trim, buckles (kept --gold)",
+   "set": "base"
+  },
+  "G2": {
+   "hex": "#7a5e14",
+   "role": "aged gold shadow",
+   "set": "base"
+  },
+  "M1": {
+   "hex": "#ff2bd6",
+   "role": "neon magenta (kept --neon): FX + cosmetics only",
+   "set": "fx/cosmetic"
+  },
+  "V1": {
+   "hex": "#d0d4dc",
+   "role": "silver light (cosmetics)",
+   "set": "fx/cosmetic"
+  },
+  "V2": {
+   "hex": "#8c94a3",
+   "role": "silver mid (cosmetics)",
+   "set": "fx/cosmetic"
+  },
+  "V3": {
+   "hex": "#565d6b",
+   "role": "silver dark (cosmetics)",
+   "set": "fx/cosmetic"
+  },
+  "K1": {
+   "hex": "#151920",
+   "role": "black leather/cloth (cosmetics)",
+   "set": "fx/cosmetic"
+  },
+  "K2": {
+   "hex": "#272e3b",
+   "role": "black cloth highlight (cosmetics)",
+   "set": "fx/cosmetic"
+  },
+  "B1": {
+   "hex": "#3e2e1f",
+   "role": "belt leather (cosmetics)",
+   "set": "fx/cosmetic"
+  },
+  "B2": {
+   "hex": "#241a12",
+   "role": "belt leather dark (cosmetics)",
+   "set": "fx/cosmetic"
+  }
+ }
+}
