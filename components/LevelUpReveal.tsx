@@ -1,24 +1,78 @@
 'use client';
 
-import { useEffect, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { CosmeticLevelUp } from './CosmeticLevelUp';
+import { CompanionHero } from './companion/CompanionHero';
+import { useCompanionRole } from './useCompanionRole';
+import { izzyRevealQueue, markSeenAfter } from '../lib/levelUpReveal';
 import { PROGRESS_EVENT } from '../lib/progressEvents';
+import { supabase } from '../lib/supabase';
 
-/** One reveal mount. The queue math lives in lib/levelUpReveal.ts. Wear stays on the sheet. */
+type FreshPiece = { id: string; label: string; unlockLevel: number };
+
+/** One reveal mount. Izzy's queue is the fresh server wardrobe. Seen is marked after the last sheet. */
 export function LevelUpReveal() {
-  const [quiet, setQuiet] = useState('');
+  const role = useCompanionRole();
+  const pathname = usePathname() || '/';
+  const [queue, setQueue] = useState<FreshPiece[]>([]);
+  const [index, setIndex] = useState(0);
+  const [worn, setWorn] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    if (role.mode !== 'companion' || open) return;
+    const { data, error } = await supabase().rpc('companion_wardrobe');
+    if (error || !data || typeof data !== 'object') return;
+    const items = ((data as { items?: { id: string; label: string; unlockLevel: number; fresh?: boolean; worn?: boolean }[] }).items ?? []);
+    const fresh = izzyRevealQueue(items.map((item) => ({
+      id: item.id,
+      unlockLevel: item.unlockLevel,
+      fresh: item.fresh === true,
+    }))).map((id) => items.find((item) => item.id === id)).filter((item): item is FreshPiece => Boolean(item));
+    setWorn(items.filter((item) => item.worn).map((item) => item.id));
+    setQueue(fresh);
+    setIndex(0);
+    setOpen(fresh.length > 0);
+  }, [open, role.mode]);
+
+  useEffect(() => { void load(); }, [load, pathname]);
+
   useEffect(() => {
-    const onProgress = () => setQuiet('');
+    const onProgress = () => { void load(); };
     window.addEventListener(PROGRESS_EVENT, onProgress);
     window.addEventListener('focus', onProgress);
+    document.addEventListener('visibilitychange', onProgress);
     return () => {
       window.removeEventListener(PROGRESS_EVENT, onProgress);
       window.removeEventListener('focus', onProgress);
+      document.removeEventListener('visibilitychange', onProgress);
     };
-  }, []);
-  return quiet ? <p role="status">{quiet}</p> : null;
-}
+  }, [load]);
 
-export function LevelUpSheet(props: ComponentProps<typeof CosmeticLevelUp>) {
-  return <CosmeticLevelUp {...props} />;
+  const item = open ? queue[index] : undefined;
+  if (!item) return null;
+
+  async function dismiss() {
+    if (markSeenAfter(index, queue.length)) {
+      await supabase().rpc('companion_mark_cosmetics_seen');
+      setOpen(false);
+      setQueue([]);
+      return;
+    }
+    setIndex((current) => current + 1);
+  }
+
+  return (
+    <CosmeticLevelUp
+      who="izzy"
+      level={item.unlockLevel}
+      item={{ id: item.id, label: item.label }}
+      offerWear
+      figure={<CompanionHero worn={[...worn.filter((id) => id !== item.id), item.id]} state="levelup" scale={2} />}
+      step={{ n: index + 1, of: queue.length }}
+      characterHref="/character"
+      onClose={() => { void dismiss(); }}
+    />
+  );
 }

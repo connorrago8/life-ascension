@@ -44,10 +44,11 @@ export function useCompanionWardrobe() {
     const next = data as Wardrobe;
     setWardrobe(next);
     const fresh = (next.items ?? []).filter((item) => item.fresh).map((item) => item.label);
-    if (fresh.length > 0) {
-      setBanner(fresh);
-      await supabase().rpc('companion_mark_cosmetics_seen');
-    }
+    if (fresh.length > 0) setBanner(fresh);
+  }
+
+  async function markSeen() {
+    await supabase().rpc('companion_mark_cosmetics_seen');
   }
 
   useEffect(() => { void load(); }, []);
@@ -64,7 +65,7 @@ export function useCompanionWardrobe() {
     setWardrobe(data as Wardrobe);
   }
 
-  return { wardrobe, banner, note, busy, wear, reload: load };
+  return { wardrobe, banner, note, busy, wear, reload: load, markSeen };
 }
 
 export function CompanionPassView({

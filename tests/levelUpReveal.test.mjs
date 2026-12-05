@@ -45,4 +45,8 @@ test('the reveal sheet is mounted once and Not now does not wear gear', () => {
   assert.match(sheet, /Not now/);
   assert.match(sheet, /prefers-reduced-motion/);
   assert.doesNotMatch(read('components/LevelUpReveal.tsx'), /companion_wear_cosmetic|adventurer_set_worn/);
+  assert.match(read('components/LevelUpReveal.tsx'), /companion_wardrobe/);
+  assert.match(read('components/LevelUpReveal.tsx'), /markSeenAfter/);
+  assert.match(read('components/LevelUpReveal.tsx'), /companion_mark_cosmetics_seen/);
+  assert.doesNotMatch(read('components/companion/CompanionWardrobe.tsx').split('async function markSeen')[0], /companion_mark_cosmetics_seen/);
 });
