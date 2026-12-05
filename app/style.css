@@ -1460,12 +1460,12 @@ html[data-delve-run='live'] vercel-live-feedback { display: none !important; }
   padding: 14px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
-.companion-shell .cq-hero-card { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; align-items: center; }
-.companion-shell .companion-hero { width: 160px; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+.companion-shell .cq-hero-card { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 12px; align-items: center; }
+.companion-shell .companion-hero { width: 128px; height: 192px; image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
 .companion-shell .cq-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
 .companion-shell button.cq-stage { width: 100%; cursor: zoom-in; color: inherit; font: inherit; }
-.companion-shell .cq-stage .companion-hero { width: 240px; }
-.companion-shell .cq-stage.is-zoomed .companion-hero { width: 320px; }
+.companion-shell .cq-stage .companion-hero { width: 192px; height: 288px; }
+.companion-shell .cq-stage.is-zoomed .companion-hero { width: 256px; height: 384px; }
 .companion-shell .cq-level-line { margin: 4px 0; font-weight: 700; color: var(--cq-gold); }
 .companion-shell .cq-xpbar { height: 10px; border-radius: 999px; background: #0c0e12; overflow: hidden; border: 1px solid var(--cq-line); }
 .companion-shell .cq-xpbar span { display: block; height: 100%; background: var(--la-mist, #d0d6e0); box-shadow: none; }
@@ -1553,7 +1553,7 @@ html[data-delve-run='live'] vercel-live-feedback { display: none !important; }
 .companion-shell .cq-done-panel.is-open .cq-done-inner { overflow: visible; padding-top: 10px; }
 .companion-shell .cq-meter { margin: 0; letter-spacing: 0.18em; color: var(--cq-gold); font-family: ui-monospace, monospace; }
 .companion-shell .cq-stage { display: grid; place-items: center; background: #0c0e12; border: 1px solid var(--cq-line); border-radius: 16px; padding: 8px; }
-.companion-shell .cq-stage .companion-hero { width: 180px; }
+.companion-shell .cq-stage .companion-hero { width: 192px; height: 288px; }
 .companion-shell .cq-track { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
 .companion-shell .cq-tier {
   display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 8px; align-items: center;

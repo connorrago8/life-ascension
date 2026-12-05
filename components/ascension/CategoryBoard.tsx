@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { prioritizeQuests, questCategory, type BoardStatus } from '../../lib/ascension/board';
+import { prioritizeQuests, type BoardStatus } from '../../lib/ascension/board';
+import { buildCategoryRows, confirmedRowToken, dropConfirmedRows, type CategoryInstanceInput } from '../../lib/ascension/boardRows';
+import { showsCompleteButton, type QuestCadence } from '../../lib/ascension/missedBoard';
+import { gameDayParts, weekStart } from '../../lib/questStreak';
+import { lightsOutReceipt } from '../../lib/ascension/appleHealth';
 import {
   FINANCE_DECISIONS,
   FINANCE_DECISION_LABEL,
@@ -14,7 +18,9 @@ import {
 } from '../../lib/ascension/config';
 import { healthRecordWindow } from '../../lib/ascension/lightsOut';
 import { isPayday, paydayDates } from '../../lib/ascension/payday';
-import { gameDayParts } from '../../lib/questStreak';
+import { coupleBoardPlace, parseCoupleQuest } from '../../lib/coupleQuestView';
+import { companionTrackVisible } from '../../lib/companionAccess';
+import { useCompanionRole } from '../useCompanionRole';
 import { supabase } from '../../lib/supabase';
 
 type Row = {
@@ -23,13 +29,18 @@ type Row = {
   due: string | null;
   status: BoardStatus;
   instanceId: string | null;
+  questId: string | null;
   couple: boolean;
   kind: 'quest' | 'lights_out' | 'payday';
   category: QuestCategoryId;
+  cadence: QuestCadence | null;
+  place: 'current' | 'upcoming' | 'missed' | 'history';
 };
 
-function dueLabel(due: string | null, today: string, status: BoardStatus): string {
+function dueLabel(row: Row, today: string): string {
+  const { due, status } = row;
   if (status === 'completed') return 'Done';
+  if (row.cadence === 'weekly' && row.place === 'current') return 'This week';
   if (!due) return 'Due today';
   if (due < today) return `Overdue · ${due}`;
   if (due === today) return `Due today · ${due}`;
@@ -37,89 +48,120 @@ function dueLabel(due: string | null, today: string, status: BoardStatus): strin
 }
 
 export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; limit?: number | null }) {
+  const role = useCompanionRole();
+  const owner = role.status === 'ready' && role.mode === 'adventurer';
+  const [sleepReceipt, setSleepReceipt] = useState<string | null>(null);
+  const [paymentComplete, setPaymentComplete] = useState<boolean | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [today, setToday] = useState('');
   const [message, setMessage] = useState('');
   const [busyKey, setBusyKey] = useState('');
   const [decision, setDecision] = useState<FinanceDecision>('minimum_only');
+  const [missedDate, setMissedDate] = useState<Record<string, string>>({});
   const requests = useRef(new Map<string, string>());
   const inFlight = useRef(false);
+  const loadSequence = useRef(0);
+  const confirmedRows = useRef(new Set<string>());
 
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     const gameDay = gameDayParts(new Date()).date;
     setToday(gameDay);
     const client = supabase();
     const { data: auth } = await client.auth.getUser();
+    if (sequence !== loadSequence.current) return;
     const user = auth.user;
     if (!user) {
       setRows([]);
+      setSleepReceipt(null);
+      setPaymentComplete(null);
       setMessage('Sign in to see your quests.');
       return;
     }
-    const [questsResult, instancesResult, nightsResult, checksResult, coupleResult] = await Promise.all([
-      client.from('quests').select('id,title,domain,active').eq('owner_id', user.id).eq('active', true).limit(1000),
-      client.from('quest_instances').select('id,quest_id,due_date,status').eq('owner_id', user.id).limit(1000),
-      client.from('health_lights_out').select('game_day').eq('owner_id', user.id).limit(100),
-      client.from('finance_payday_checks').select('payday').eq('owner_id', user.id).limit(100),
+    const nights = healthRecordWindow(gameDay);
+    const week = weekStart(gameDay);
+    const instanceSelect = 'id,quest_id,due_date,status';
+    const [questsResult, dayResult, weekResult, openResult, coupleResult, nightResults, checksResult, paymentResult] = await Promise.all([
+      client.from('quests').select('id,title,domain,active,cadence,quest_type').eq('owner_id', user.id).eq('active', true).limit(1000),
+      client.from('quest_instances').select(instanceSelect).eq('owner_id', user.id).eq('due_date', gameDay),
+      week === gameDay
+        ? Promise.resolve({ data: [] as CategoryInstanceInput[], error: null })
+        : client.from('quest_instances').select(instanceSelect).eq('owner_id', user.id).eq('due_date', week),
+      client.from('quest_instances').select(instanceSelect).eq('owner_id', user.id).in('status', ['available', 'deferred']).order('due_date', { ascending: true }),
       client.rpc('couple_board'),
+      owner && only !== 'finance' ? Promise.all([
+        client.from('health_lights_out').select('game_day').eq('owner_id', user.id).in('game_day', nights),
+        client.from('health_sleep_ingest').select('game_day,credited,source_name').eq('owner_id', user.id).in('game_day', nights),
+      ]) : null,
+      owner && only !== 'health'
+        ? client.from('finance_payday_checks').select('payday').eq('owner_id', user.id).limit(100)
+        : null,
+      owner && only !== 'health'
+        ? client.from('track_template_states').select('status').eq('owner_id', user.id)
+          .eq('track', 'finance').eq('template_id', 'payment_posted').maybeSingle()
+        : null,
     ]);
-    if (questsResult.error || instancesResult.error) {
+    if (sequence !== loadSequence.current) return;
+    if (questsResult.error || dayResult.error || weekResult.error || openResult.error) {
       setMessage('Quests could not load. Your progress is unchanged.');
       return;
     }
-    const nights = new Set((nightsResult.data ?? []).map((row) => String((row as { game_day: string }).game_day)));
-    const checks = new Set((checksResult.data ?? []).map((row) => String((row as { payday: string }).payday)));
-    const instances = (instancesResult.data ?? []) as { id: string; quest_id: string; due_date: string; status: BoardStatus }[];
-    const next: Row[] = [];
-    for (const quest of (questsResult.data ?? []) as { id: string; title: string; domain: string }[]) {
-      const own = instances.filter((instance) => instance.quest_id === quest.id);
-      const open = own.find((instance) => instance.status === 'available') ?? own[0];
-      const status = open?.status ?? 'available';
-      const due = open?.due_date ?? null;
-      next.push({
-        key: `quest:${quest.id}`,
-        title: quest.title,
-        due,
-        status,
-        instanceId: open?.id ?? null,
-        couple: false,
-        kind: 'quest',
-        category: questCategory({ title: quest.title, domain: quest.domain }),
-      });
+    const nightsRecorded = new Set((nightResults?.[0].data ?? []).map((row) => row.game_day));
+    const synced = (nightResults?.[1].data ?? []).filter((row) => row.credited && nightsRecorded.has(row.game_day))
+      .sort((a, b) => b.game_day.localeCompare(a.game_day))[0];
+    setSleepReceipt(synced ? `${lightsOutReceipt(synced.source_name)} · ${synced.game_day}` : null);
+    setPaymentComplete(paymentResult && !paymentResult.error ? paymentResult.data?.status === 'complete' : null);
+    const checks = new Set((checksResult?.data ?? []).map((row) => row.payday));
+    const byId = new Map<string, CategoryInstanceInput>();
+    for (const instance of [...(dayResult.data ?? []), ...(weekResult.data ?? []), ...(openResult.data ?? [])]) {
+      if (instance?.id) byId.set(instance.id, instance);
     }
+    const next: Row[] = dropConfirmedRows(buildCategoryRows({
+      quests: (questsResult.data ?? []) as { id: string; title: string; domain: string; cadence?: string; quest_type?: string }[],
+      instances: [...byId.values()],
+      today: gameDay,
+    }), confirmedRows.current);
     const couplePayload = coupleResult.data as { quests?: unknown[] } | null;
     const coupleRows = Array.isArray(couplePayload?.quests) ? couplePayload.quests : [];
     for (const raw of coupleRows) {
-      if (!raw || typeof raw !== 'object') continue;
-      const quest = raw as { id?: string; title?: string; dueAt?: string | null; myDone?: boolean };
-      if (!quest.id || !quest.title) continue;
+      const quest = parseCoupleQuest(raw);
+      if (!quest) continue;
+      const placed = coupleBoardPlace(quest);
       next.push({
         key: `couple:${quest.id}`,
         title: quest.title,
         due: quest.dueAt ? quest.dueAt.slice(0, 10) : null,
-        status: quest.myDone ? 'completed' : 'available',
+        status: placed.status,
         instanceId: quest.id,
+        questId: null,
         couple: true,
         kind: 'quest',
         category: 'companionship',
+        cadence: null,
+        place: placed.place,
       });
     }
-    for (const day of healthRecordWindow(gameDay)) {
-      if (nights.has(day)) continue;
+    const day = gameDay;
+    if (nightResults && !nightResults[0].error && !nightsRecorded.has(day)) {
       next.push({
         key: `lights:${day}`,
         title: LIGHTS_OUT_TITLE,
         due: day,
         status: 'available',
         instanceId: null,
+        questId: null,
         couple: false,
         kind: 'lights_out',
         category: 'health',
+        cadence: null,
+        place: 'current',
       });
     }
     const recordedPayday = checks;
-    const openPaydays = paydayDates().filter((day) => day <= gameDay && !recordedPayday.has(day));
-    const nextPayday = paydayDates().find((day) => day > gameDay);
+    const openPaydays = checksResult && !checksResult.error
+      ? paydayDates().filter((day) => day <= gameDay && !recordedPayday.has(day))
+      : [];
+    const nextPayday = checksResult && !checksResult.error ? paydayDates().find((day) => day > gameDay) : null;
     for (const day of openPaydays) {
       next.push({
         key: `payday:${day}`,
@@ -127,9 +169,12 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         due: day,
         status: 'available',
         instanceId: null,
+        questId: null,
         couple: false,
         kind: 'payday',
         category: 'finance',
+        cadence: null,
+        place: 'current',
       });
     }
     if (openPaydays.length === 0 && nextPayday && isPayday(nextPayday)) {
@@ -139,16 +184,31 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         due: nextPayday,
         status: 'available',
         instanceId: null,
+        questId: null,
         couple: false,
         kind: 'payday',
         category: 'finance',
+        cadence: null,
+        place: 'current',
       });
     }
     setRows(next);
     setMessage('');
-  }, []);
+  }, [only, owner]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const refresh = () => { if (!document.hidden) void load(); };
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('pageshow', refresh);
+    window.addEventListener('finance-verified', refresh);
+    return () => {
+      loadSequence.current += 1;
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('pageshow', refresh);
+      window.removeEventListener('finance-verified', refresh);
+    };
+  }, [load]);
 
   function requestId(key: string) {
     const existing = requests.current.get(key);
@@ -156,6 +216,12 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     const created = crypto.randomUUID();
     requests.current.set(key, created);
     return created;
+  }
+
+  function rememberCompletion(row: Row) {
+    const token = confirmedRowToken(row.key, row.due);
+    confirmedRows.current.add(token);
+    setRows((current) => current.filter((item) => confirmedRowToken(item.key, item.due) !== token));
   }
 
   async function complete(row: Row) {
@@ -169,12 +235,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     setMessage('');
     try {
       const client = supabase();
-      if (row.kind === 'lights_out' && row.due) {
-        const { data, error } = await client.rpc('record_lights_out', { p_game_day: row.due, p_request_id: requestId(row.key) });
-        if (error) { setMessage(error.message); return; }
-        const payload = data as { already?: boolean; xp_awarded?: number };
-        setMessage(payload.already ? 'Already recorded. No additional XP.' : `Lights out recorded. +${payload.xp_awarded ?? 0} XP.`);
-      } else if (row.kind === 'payday' && row.due) {
+      if (row.kind === 'payday' && row.due) {
         const { data, error } = await client.rpc('complete_payday_check', {
           p_payday: row.due,
           p_decision: decision,
@@ -187,9 +248,23 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         const { error } = await client.rpc('couple_quest_mark', { p_quest: row.instanceId });
         if (error) { setMessage(error.message); return; }
         setMessage('Your part is recorded.');
+      } else if (row.kind === 'quest' && row.place !== 'current') {
+        setMessage('This quest is outside the completion window.');
+        return;
+      } else if (row.questId && row.due && !row.instanceId) {
+        const ensured = await client.rpc('ensure_quest_instance', { p_quest_id: row.questId, p_date: row.due });
+        if (ensured.error || !ensured.data) { setMessage(ensured.error?.message ?? 'This occurrence is not open.'); return; }
+        const { data, error } = await client.rpc('set_quest_instance_status_v2', { p_instance_id: ensured.data, p_action: 'complete' });
+        if (error) { setMessage(error.message); return; }
+        rememberCompletion(row);
+        const payload = data as { reward_status?: string; xp_awarded?: number };
+        setMessage(payload.reward_status === 'already_awarded' || payload.xp_awarded === 0
+          ? 'Already recorded. No additional XP.'
+          : `Quest complete. +${payload.xp_awarded ?? 0} XP.`);
       } else if (row.instanceId) {
         const { data, error } = await client.rpc('set_quest_instance_status_v2', { p_instance_id: row.instanceId, p_action: 'complete' });
         if (error) { setMessage(error.message); return; }
+        rememberCompletion(row);
         const payload = data as { reward_status?: string; xp_awarded?: number };
         setMessage(payload.reward_status === 'already_awarded' || payload.xp_awarded === 0
           ? 'Already recorded. No additional XP.'
@@ -207,26 +282,80 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     }
   }
 
-  const categories = QUEST_CATEGORIES.filter((category) => !only || category.id === only);
+  async function reschedule(row: Row) {
+    if (!row.instanceId || inFlight.current) return;
+    inFlight.current = true;
+    setBusyKey(row.key);
+    setMessage('');
+    try {
+      const date = missedDate[row.key] || today;
+      const { error } = await supabase().rpc('reschedule_missed_quest', { p_instance: row.instanceId, p_date: date });
+      if (error) { setMessage(error.message); return; }
+      setMessage('Rescheduled. Completing it awards XP once.');
+      await load();
+    } catch {
+      setMessage('Reschedule was not confirmed. Nothing was deleted.');
+    } finally {
+      inFlight.current = false;
+      setBusyKey('');
+    }
+  }
+
+  async function dismiss(row: Row) {
+    if (!row.instanceId || inFlight.current) return;
+    inFlight.current = true;
+    setBusyKey(row.key);
+    setMessage('');
+    try {
+      const { error } = await supabase().rpc('dismiss_missed_quest', { p_instance: row.instanceId });
+      if (error) { setMessage(error.message); return; }
+      setMessage('Dismissed. The quest stays in your history. No XP was removed.');
+      await load();
+    } catch {
+      setMessage('Dismiss was not confirmed. Nothing was deleted.');
+    } finally {
+      inFlight.current = false;
+      setBusyKey('');
+    }
+  }
+
+  const hidePrivate = role.status === 'loading' || role.mode === 'companion';
+  const categories = QUEST_CATEGORIES.filter((category) => !only || category.id === only)
+    .filter((category) => !hidePrivate || companionTrackVisible('companion', category.id));
+  const missed = rows.filter((row) => row.place === 'missed' && (!only || row.category === only)
+    && (!hidePrivate || companionTrackVisible('companion', row.category)));
+  if (hidePrivate && categories.length === 0) {
+    return <p className="muted">This section is not on your board.</p>;
+  }
   return (
     <div className="ascension-board">
       {!only && <header className="workspace-heading"><div><p className="eyebrow">QUESTS</p><h1>Your board</h1></div></header>}
       {only && <header className="workspace-heading"><div><p className="eyebrow">{categories[0]?.label.toUpperCase()}</p><h1>{categories[0]?.label}</h1></div></header>}
       {categories.map((category) => {
-        const items = prioritizeQuests(rows.filter((row) => row.category === category.id), today, limit);
+        const ranked = prioritizeQuests(rows.filter((row) => row.category === category.id && row.place !== 'missed'), today, limit);
+        const items = category.id === 'finance' ? ranked.slice(0, 3) : ranked;
         const accent = category.id === 'health' ? 'magenta' : category.id === 'finance' ? 'gold' : category.id === 'companionship' ? 'cyan' : 'muted';
         return (
           <details key={category.id} className="ascension-section" data-accent={accent} open>
             <summary>
               <Link href={category.href} onClick={(event) => event.stopPropagation()}>{category.label}</Link>
             </summary>
+            {owner && category.id === 'health' && sleepReceipt && (
+              <p className="muted">Lights Out complete · {sleepReceipt}</p>
+            )}
+            {owner && category.id === 'finance' && paymentComplete !== null && (
+              <p className="muted">
+                {paymentComplete ? 'Confirm a Payment Posted · Done' : 'Confirm a Payment Posted · Checks imported transactions'}
+                {' · '}<Link href="/finance#finance-import">Finance sync</Link>
+              </p>
+            )}
             {items.length === 0 && <p className="muted">No open quests in this section.</p>}
             <ul className="ascension-rows">
               {items.map((row) => (
                 <li key={row.key} className="ascension-row">
                   <div>
                     <strong>{row.title}</strong>
-                    <span className="muted">{dueLabel(row.due, today, row.status)}</span>
+                    <span className="muted">{row.kind === 'lights_out' ? 'Syncs from Apple Health' : dueLabel(row, today)}</span>
                   </div>
                   {row.kind === 'payday' && row.due && row.due <= today && (
                     <label className="ascension-decision">Decision
@@ -235,15 +364,37 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
                       </select>
                     </label>
                   )}
-                  <button type="button" className="btn" disabled={busyKey === row.key || (row.kind === 'payday' && !!row.due && row.due > today)} onClick={() => { void complete(row); }}>
-                    {busyKey === row.key ? 'Saving…' : row.kind === 'payday' && row.due && row.due > today ? 'Not open yet' : 'Complete'}
-                  </button>
+                  {row.kind === 'lights_out' && <Link href="/health">Add manually</Link>}
+                  {row.kind !== 'lights_out' && (showsCompleteButton(row.place, row.status) || row.kind === 'payday') ? (
+                    <button type="button" className="btn" disabled={busyKey === row.key || (row.kind === 'payday' && !!row.due && row.due > today)} onClick={() => { void complete(row); }}>
+                      {busyKey === row.key ? 'Saving…' : row.kind === 'payday' && row.due && row.due > today ? 'Not open yet' : 'Complete'}
+                    </button>
+                  ) : null}
                 </li>
               ))}
             </ul>
           </details>
         );
       })}
+      <details className="ascension-section" data-accent="muted">
+        <summary>Missed ({missed.length})</summary>
+        {missed.length === 0 && <p className="muted">No missed one-off quests.</p>}
+        <ul className="ascension-rows">
+          {missed.map((row) => (
+            <li key={row.key} className="ascension-row">
+              <div>
+                <strong>{row.title}</strong>
+                <span className="muted">Missed · {row.due}</span>
+              </div>
+              <label>Reschedule
+                <input className="field" type="date" value={missedDate[row.key] || today} onChange={(event) => setMissedDate((current) => ({ ...current, [row.key]: event.target.value }))} />
+              </label>
+              <button type="button" className="btn" disabled={busyKey === row.key} onClick={() => { void reschedule(row); }}>Reschedule</button>
+              <button type="button" className="btn ghost" disabled={busyKey === row.key} onClick={() => { void dismiss(row); }}>Dismiss</button>
+            </li>
+          ))}
+        </ul>
+      </details>
       {message && <p className="message" role="status">{message}</p>}
     </div>
   );

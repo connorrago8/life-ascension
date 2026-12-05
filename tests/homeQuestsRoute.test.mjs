@@ -85,4 +85,10 @@ test('today glance counts left and done without creating instances', () => {
   assert.equal(todayGlanceLabel({ left: 2, done: 2 }), '2 left · 2 done');
   assert.equal(todayGlanceLabel({ left: 0, done: 3 }), 'All done · 3 completed');
   assert.equal(todayGlanceLabel({ left: 0, done: 0 }), 'No quests due today');
+  const iso = todayGlance(
+    [{ id: 'iso', cadence: 'daily', quest_type: 'scheduled', scheduled_for: null }],
+    [{ quest_id: 'iso', due_date: '2026-12-05T00:00:00.000Z', status: 'completed' }],
+    '2026-12-05',
+  );
+  assert.deepEqual(iso, { left: 0, done: 1 });
 });

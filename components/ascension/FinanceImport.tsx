@@ -1,10 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCompanionRole } from '../useCompanionRole';
 import type { SessionRole } from '../../lib/companionAccess';
 import { financeImportVisible } from '../../lib/ascension/financeAccess';
+import { gameDayParts } from '../../lib/questStreak';
 import { supabase } from '../../lib/supabase';
+import { NoDataPrompt } from './NoDataPrompt';
 
 type Preview = { rowCount: number; dateStart: string; dateEnd: string; csv: string; importId: string };
 type Summary = {
@@ -34,6 +36,8 @@ export function FinanceImport({ role }: { role?: SessionRole }) {
   const [freshToken, setFreshToken] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const requests = useRef(new Map<string, string>());
 
   const load = useCallback(async () => {
     const client = supabase();
@@ -122,9 +126,44 @@ export function FinanceImport({ role }: { role?: SessionRole }) {
 
   const active = tokens.some((token) => !token.revoked_at);
   const reviews = Object.entries(summary?.checks ?? {}).filter(([, check]) => check?.status === 'needs_review');
+  const today = gameDayParts(new Date()).date;
+  const unknowns = Object.entries(summary?.checks ?? {}).filter(([id, check]) => check?.status === 'unknown' && !dismissed.includes(id));
+
+  function requestId(key: string) {
+    const existing = requests.current.get(key);
+    if (existing) return existing;
+    const created = crypto.randomUUID();
+    requests.current.set(key, created);
+    return created;
+  }
+
+  async function addUnknown(id: string) {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      if (id === 'no_spend_day') {
+        const { data, error } = await supabase().rpc('record_no_spend_manual', { p_day: today, p_request_id: requestId(`no-spend:${today}`) });
+        if (error) { setMessage(error.message); return; }
+        const payload = data as { already?: boolean; xp_awarded?: number };
+        setMessage(payload.already ? 'Already recorded. No additional XP.' : `Recorded. +${payload.xp_awarded ?? 0} XP.`);
+      } else if (id === 'payment_posted' || id === 'week_spending') {
+        const started = await supabase().rpc('start_track_template', { p_track: 'finance', p_template: id, p_request_id: requestId(`start:${id}`) });
+        if (started.error) { setMessage(started.error.message); return; }
+        const done = await supabase().rpc('complete_track_template', { p_track: 'finance', p_template: id, p_request_id: requestId(`complete:${id}`) });
+        if (done.error) { setMessage(done.error.message); return; }
+        const payload = done.data as { already?: boolean; xp_awarded?: number };
+        setMessage(payload.already ? 'Already recorded. No additional XP.' : `Recorded. +${payload.xp_awarded ?? 0} XP.`);
+      }
+      window.dispatchEvent(new Event('finance-verified'));
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <section className="ascension-track" aria-label="Finance import">
+    <section id="finance-import" className="ascension-track" aria-label="Finance import">
       <h2>Import</h2>
       <p className="muted">Upload a Monarch transactions CSV, or send a daily pull to the owner import endpoint. Amounts stay on this page.</p>
       <label>Monarch CSV
@@ -150,6 +189,16 @@ export function FinanceImport({ role }: { role?: SessionRole }) {
         </>
       )}
       {reviews.map(([id]) => <p key={id} data-review="needs-review">{CHECK_LABEL[id] ?? id}: Needs review</p>)}
+      {unknowns.map(([id]) => (
+        <NoDataPrompt
+          key={id}
+          role={mode}
+          day={id === 'no_spend_day' ? today : (summary?.week_start ?? today)}
+          busy={busy}
+          onAdd={() => { void addUnknown(id); }}
+          onDismiss={() => setDismissed((current) => current.includes(id) ? current : [...current, id])}
+        />
+      ))}
       <h2>Import token</h2>
       <p className="muted">Shown once. The daily pull sends it as a Bearer token. Rotate replaces it.</p>
       {freshToken && <p className="ascension-token" role="status">{freshToken}</p>}

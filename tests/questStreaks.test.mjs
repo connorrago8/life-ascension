@@ -20,13 +20,16 @@ const rollback = read('supabase/rollbacks/202610310001_quest_streaks_weekly_down
 const USER = '00000000-0000-0000-0000-00000000d001';
 
 test('base 10 XP uses nearest, half-up integer rounding for any positive base', () => {
-  for(const [fire, amount] of [[0,10],[1,11],[5,15],[7,17],[10,20]]) assert.equal(streakXp(10,fire,false),amount);
+  for(const [fire, amount] of [[0,10],[1,11],[2,12],[3,13],[5,13],[7,13],[10,13]]) assert.equal(streakXp(10,fire,false),amount);
   for(const fire of [0,7,14]) assert.equal(streakXp(10,fire,true),10);
   assert.equal(streakXp(15,1,false),17,'15 × 1.1 = 16.5 rounds up');
-  assert.equal(streakXp(1,7,false),2,'1.7 rounds to 2');
-  assert.equal(streakXp(1,25,false),4,'3.5 rounds half up, no cap');
-  assert.equal(streakXp(1,400,false),41,'no cap');
-  for(let f=0;f<200;f++) assert.equal(streakXp(7,f,false),Math.floor((7*(10+f)+5)/10));
+  assert.equal(streakXp(1,7,false),1,'capped at 25 percent');
+  assert.equal(streakXp(1,25,false),1,'streak bonus never exceeds 25 percent');
+  assert.equal(streakXp(1,400,false),1,'streak bonus never exceeds 25 percent');
+  for(let f=0;f<200;f++) {
+    const factor = Math.min(100 + 10 * f, 125);
+    assert.equal(streakXp(7,f,false), Math.floor((7 * factor + 50) / 100));
+  }
   assert.equal(streakBonusPercent(7),70);
 });
 
@@ -122,7 +125,7 @@ test('Home glance mirrors the board: off-board dailies are not "left" but count 
 test('parseStreak validates the RPC and hint shows the current fire award', () => {
   assert.equal(parseStreak({fire:7,done_today:true,today:'2026-10-30'}).fire,7);
   for(const bad of [null,{}, {fire:-1,done_today:true,today:'2026-10-30'}, {fire:1,done_today:'yes',today:'2026-10-30'}]) assert.equal(parseStreak(bad),null);
-  assert.equal(streakHint({fire:7,doneToday:true,today:'',timeZone:''}),'🔥 7 · next quests 17 XP');
+  assert.equal(streakHint({fire:7,doneToday:true,today:'',timeZone:''}),'🔥 7 · next quests 13 XP');
   assert.equal(streakHint({fire:0,doneToday:false,today:'',timeZone:''}),'Finish a quest today to light the fire');
 });
 

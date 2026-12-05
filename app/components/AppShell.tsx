@@ -8,6 +8,7 @@ import { StatusPill } from '../../components/StatusPill';
 import { AppNav } from './AppNav';
 import { RoleRedirect } from '../../components/RoleRedirect';
 import { useCompanionRole } from '../../components/useCompanionRole';
+import { LevelUpReveal } from '../../components/LevelUpReveal';
 
 function AppShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || '/';
@@ -35,6 +36,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         {role.mode !== 'signed-out' && <StatusPill mode={role.mode === 'companion' ? 'companion' : 'adventurer'} />}
       </div>
       <EngagementChrome mode={role.mode} showPill={false} />
+      {role.mode !== 'signed-out' && <LevelUpReveal />}
       <div className="shell-main">{children}</div>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ADVENTURER_COSMETICS, type AdventurerCosmetic } from '../lib/adventurerCosmetics';
+import { WEAR_SLOT_BY_ID, WEAR_SLOT_LABEL, piecesReplaced } from '../lib/cosmeticLayers';
 import { supabase } from '../lib/supabase';
 import { CosmeticLevelUp } from './CosmeticLevelUp';
 
@@ -46,17 +47,17 @@ export function AdventurerCosmeticTrack({ level, wornIds = EMPTY_WORN, onWornCha
     const { error: rpcError } = await supabase().rpc('adventurer_set_worn', { p_id: item.id, p_wear: next });
     setBusy(false);
     if (rpcError) {
-      setError(rpcError.message || 'Could not update that cosmetic.');
+      setError("Outfit didn't save. Your previous gear is still on.");
       return;
     }
     const copy = new Set(wornIds);
     if (next) {
-      for (const other of ADVENTURER_COSMETICS) {
-        if (other.slot === item.slot) copy.delete(other.id);
-      }
+      for (const id of piecesReplaced(item.id, [...copy], 'adventurer')) copy.delete(id);
       copy.add(item.id);
+      setError(`${item.label} equipped`);
     } else {
       copy.delete(item.id);
+      setError('');
     }
     onWornChange?.([...copy]);
   }
@@ -84,6 +85,16 @@ export function AdventurerCosmeticTrack({ level, wornIds = EMPTY_WORN, onWornCha
       </button>
       {wardrobeOpen && (
         <div id="adventurer-wardrobe-rewards">
+          <h2 className="cq-section">Currently worn</h2>
+          <ul className="cq-list">
+            {ADVENTURER_COSMETICS.filter((item) => worn.has(item.id)).map((item) => (
+              <li key={item.id}>
+                <span className="muted">{WEAR_SLOT_LABEL[WEAR_SLOT_BY_ID.adventurer[item.id]?.wearSlot ?? '']}: {item.label}</span>
+                <button type="button" className="btn ghost" disabled={busy || readOnly} onClick={() => void toggle(item)}>Take off</button>
+              </li>
+            ))}
+          </ul>
+          <WardrobeToggles />
           <h2 className="cq-section">Cosmetics</h2>
           <p className="muted">Unlock a new piece every 2 levels. Cosmetics never change stats.</p>
           {readOnly && <p className="muted">Preview only. Nothing here is saved.</p>}
@@ -96,7 +107,8 @@ export function AdventurerCosmeticTrack({ level, wornIds = EMPTY_WORN, onWornCha
               <span className="cq-tier-level">L{item.unlockLevel}</span>
               <div>
                 <strong>{item.label}</strong>
-                <span className="muted"> · {item.description}</span>
+                <span className="muted"> · {WEAR_SLOT_LABEL[WEAR_SLOT_BY_ID.adventurer[item.id]?.wearSlot ?? item.slot]} · {item.description}</span>
+                {!isWorn && owned && <ReplaceNote id={item.id} worn={worn} />}
               </div>
               {owned ? (
                 <button
@@ -118,5 +130,32 @@ export function AdventurerCosmeticTrack({ level, wornIds = EMPTY_WORN, onWornCha
       )}
       {error && <p className="message" role="status">{error}</p>}
     </section>
+  );
+}
+
+function ReplaceNote({ id, worn }: { id: string; worn: Set<string> }) {
+  const labels = piecesReplaced(id, [...worn], 'adventurer')
+    .map((other) => ADVENTURER_COSMETICS.find((item) => item.id === other)?.label ?? other);
+  if (labels.length === 0) return null;
+  return <span className="muted"> Replaces {labels.join(', ')}</span>;
+}
+
+function WardrobeToggles() {
+  const [tattoo, setTattoo] = useState(true);
+  const [aura, setAura] = useState(true);
+  useEffect(() => {
+    setTattoo(window.localStorage.getItem('la.wardrobe.hide.tattoo') !== '1');
+    setAura(window.localStorage.getItem('la.wardrobe.hide.aura') !== '1');
+  }, []);
+  function save(key: string, show: boolean) {
+    if (show) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, '1');
+    window.dispatchEvent(new Event('la:wardrobe-hide'));
+  }
+  return (
+    <div className="cq-hide">
+      <label><input type="checkbox" checked={tattoo} onChange={(event) => { setTattoo(event.target.checked); save('la.wardrobe.hide.tattoo', event.target.checked); }} /> Show tattoos</label>
+      <label><input type="checkbox" checked={aura} onChange={(event) => { setAura(event.target.checked); save('la.wardrobe.hide.aura', event.target.checked); }} /> Show aura</label>
+    </div>
   );
 }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import {
@@ -13,6 +14,7 @@ import {
   isIngestToken,
   lightsOutReceipt,
   nutritionGameDay,
+  derivedRequestId,
   parseHealthIngest,
   parseNutrition,
   sleepDecision,
@@ -348,4 +350,99 @@ test('the Apple Health page and doc tell you how to build the Shortcut', () => {
   assert.match(read('app/(app)/more/page.tsx'), /\/settings\/apple-health/);
   assert.match(read('components/ascension/HealthPanel.tsx'), /lightsOutReceipt/);
   assert.match(read('components/ascension/HealthPanel.tsx'), /health_nutrition_days/);
+});
+
+test('a Shortcut request id tolerates hidden characters and a missing id stays stable', () => {
+  const id = '3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c';
+  const start = '2026-11-25T22:45:00-06:00';
+  const end = '2026-11-26T06:30:00-06:00';
+  const now = new Date('2026-11-26T13:00:00Z');
+  const dirty = [
+    `${id}\n`,
+    `${id.slice(0, 8)}\u00a0${id.slice(8)}`,
+    `${id.slice(0, 4)}\u200b${id.slice(4)}`,
+    id.replace('-', '\u2013'),
+    id.toUpperCase(),
+  ];
+  for (const request_id of dirty) {
+    const parsed = parseHealthIngest(sleepBody(start, end, { request_id }), now);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.value.requestId, id);
+  }
+  const timed = parseHealthIngest(sleepBody(`${start.slice(0, 11)}\u200b${start.slice(11)}\n`, `${end}\u00a0`, { request_id: id }), now);
+  assert.equal(timed.ok, true);
+  assert.equal(timed.value.requestId, id);
+  const missingA = parseHealthIngest({ sleep_start: start, sleep_end: end, source: 'apple_health' }, now);
+  const missingB = parseHealthIngest({ sleep_start: start, sleep_end: end, source: 'apple_health' }, now);
+  assert.equal(missingA.ok, true);
+  assert.equal(missingA.value.requestId, missingB.value.requestId);
+  assert.match(missingA.value.requestId, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  const material = `apple_health|${missingA.value.sleep.start.toISOString()}|${missingA.value.sleep.end.toISOString()}`;
+  const hex = createHash('sha256').update(material, 'utf8').digest('hex');
+  assert.equal(derivedRequestId(['apple_health', missingA.value.sleep.start.toISOString(), missingA.value.sleep.end.toISOString()]).slice(0, 8), (() => {
+    const chars = hex.slice(0, 32).split('');
+    chars[12] = '5';
+    chars[16] = ((Number.parseInt(chars[16], 16) & 0x3) | 0x8).toString(16);
+    return chars.join('').slice(0, 8);
+  })());
+  assert.equal(missingA.value.requestId, derivedRequestId(['apple_health', missingA.value.sleep.start.toISOString(), missingA.value.sleep.end.toISOString()]));
+  const garbage = parseHealthIngest({ request_id: 'not-a-uuid', source: 'apple_health' }, now);
+  assert.equal(garbage.ok, false);
+  assert.equal(garbage.error, 'Send a sleep interval');
+});
+
+test('a sleep 400 reports the request id type and length without the value', async () => {
+  const id = `3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c\n`;
+  const response = await handleHealthIngestPost(new Request('http://local/api/health/sleep', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ request_id: id, source: 'apple_health' }),
+  }), {
+    now: () => new Date('2026-11-26T13:00:00Z'),
+    ingest: async () => ({ ok: true, status: 200, body: {} }),
+  });
+  assert.equal(response.status, 400);
+  const payload = await response.json();
+  assert.equal(payload.error, 'Send a sleep interval');
+  assert.deepEqual(payload.debug, { request_id_type: 'string', request_id_length: id.length });
+  assert.equal(JSON.stringify(payload).includes(id.trim()), false);
+});
+
+test('a Shortcut list of two nights keeps the latest night', () => {
+  const now = new Date('2026-12-05T18:00:00Z');
+  const thursday = '2026-12-04T00:03:59-06:00';
+  const thursdayEnd = '2026-12-04T06:50:00-06:00';
+  const friday = '2026-12-04T22:15:00-06:00';
+  const saturday = '2026-12-05T07:00:00-06:00';
+  const joined = parseHealthIngest({
+    source: 'apple_health',
+    request_id: REQUEST,
+    sleep_start: `${thursday}\n${friday}\n`,
+    sleep_end: `${thursdayEnd}\n${saturday}`,
+  }, now);
+  assert.equal(joined.ok, true);
+  assert.equal(joined.value.sleep.gameDay, '2026-12-04');
+  assert.equal(joined.value.sleep.start.toISOString(), '2026-12-05T04:15:00.000Z');
+  assert.equal(joined.value.sleep.end.toISOString(), '2026-12-05T13:00:00.000Z');
+  const listed = parseHealthIngest({
+    source: 'apple_health',
+    request_id: REQUEST,
+    sleep_start: [thursday, `\u200b${friday}`],
+    sleep_end: [thursdayEnd, saturday],
+  }, now);
+  assert.equal(listed.ok, true);
+  assert.equal(listed.value.sleep.gameDay, joined.value.sleep.gameDay);
+  assert.equal(listed.value.sleep.start.toISOString(), joined.value.sleep.start.toISOString());
+  const mismatch = parseHealthIngest({
+    source: 'apple_health',
+    request_id: REQUEST,
+    sleep_start: [thursday, friday],
+    sleep_end: [thursdayEnd],
+  }, now);
+  assert.equal(mismatch.ok, false);
+  assert.equal(mismatch.error, 'sleep_start and sleep_end must list the same number of times');
+  const single = parseHealthIngest(sleepBody(friday, saturday), now);
+  assert.equal(single.ok, true);
+  assert.equal(single.value.sleep.gameDay, '2026-12-04');
+  assert.equal(single.value.sleep.start.toISOString(), '2026-12-05T04:15:00.000Z');
 });

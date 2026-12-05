@@ -27,6 +27,18 @@ export function parseCoupleQuest(value: unknown): CoupleQuestView | null {
   };
 }
 
+/** Connor's finished half leaves his board. Izzy's unfinished half stays open, and the reverse is the same rule. */
+export function coupleBoardPlace(quest: Pick<CoupleQuestView, 'myDone'>): { status: 'completed' | 'available'; place: 'history' | 'current' } {
+  if (quest.myDone) return { status: 'completed', place: 'history' };
+  return { status: 'available', place: 'current' };
+}
+
+/** A refresh of an award that already landed pays nothing again. Amounts stay on the server. */
+export function coupleAwardAgain(result: { awarded?: boolean; already?: boolean } | null | undefined): number {
+  if (!result || result.already || result.awarded !== true) return 0;
+  return 1;
+}
+
 /** Each person's own mark decides their row. A partner's unfinished part does not keep yours open. */
 export function coupleBucket(quest: CoupleQuestView, today: string, weekEnd: string): CoupleBucket {
   if (quest.myDone) return 'completed';

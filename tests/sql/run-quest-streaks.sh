@@ -39,6 +39,12 @@ DB="$db" bash "$root/tests/sql/companion_concurrency.sh"
 DB="$db" bash "$root/tests/sql/quest_streaks_concurrency.sh"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/quest_xp10_smoke.sql" | grep -q 'quest xp10 smoke passed'
 echo "PASS quest_xp10_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/quest_streak_xp_cap_smoke.sql" | grep -q 'quest streak xp cap smoke passed'
+echo "PASS quest_streak_xp_cap_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/shared_lifetime_xp_smoke.sql" | grep -q 'shared lifetime xp smoke passed'
+echo "PASS shared_lifetime_xp_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/wardrobe_stacking_smoke.sql" | grep -q 'wardrobe stacking smoke passed'
+echo "PASS wardrobe_stacking_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/couple_features_smoke.sql" | grep -q 'couple features smoke passed'
 echo "PASS couple_features_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/companion_self_log_smoke.sql" | grep -q "companion self log smoke passed"

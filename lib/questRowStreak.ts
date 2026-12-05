@@ -5,6 +5,7 @@
  *
  * The current period counts when it is completed. If it is still open, a run
  * that ended on the previous period still counts. A missed period resets it.
+ * Periods in `unknownPeriods` have no evidence. They are skipped, so the run stays.
  */
 
 export type RowCadence = 'daily' | 'weekly' | 'once';
@@ -16,15 +17,24 @@ function addDays(date: string, days: number): string {
   return next.toISOString().slice(0, 10);
 }
 
-export function questRowStreak(cadence: RowCadence, completedPeriods: Iterable<string>, currentPeriod: string): number {
+export function questRowStreak(
+  cadence: RowCadence,
+  completedPeriods: Iterable<string>,
+  currentPeriod: string,
+  unknownPeriods: Iterable<string> = [],
+): number {
   if (cadence === 'once' || !/^\d{4}-\d{2}-\d{2}$/.test(currentPeriod)) return 0;
   const step = cadence === 'weekly' ? 7 : 1;
   const done = new Set(completedPeriods);
-  let cursor = done.has(currentPeriod) ? currentPeriod : addDays(currentPeriod, -step);
+  const unknown = new Set(unknownPeriods);
+  let cursor = done.has(currentPeriod) || unknown.has(currentPeriod) ? currentPeriod : addDays(currentPeriod, -step);
   let count = 0;
-  while (done.has(cursor) && count < 4000) {
-    count += 1;
-    cursor = addDays(cursor, -step);
+  let steps = 0;
+  while (steps < 4000) {
+    steps += 1;
+    if (done.has(cursor)) { count += 1; cursor = addDays(cursor, -step); continue; }
+    if (unknown.has(cursor)) { cursor = addDays(cursor, -step); continue; }
+    break;
   }
   return count;
 }

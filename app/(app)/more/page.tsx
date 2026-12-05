@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { clearCompanionRoleCache } from '../../../lib/companionAccess';
+import { clearCompanionRoleCache, visibleMoreHrefs } from '../../../lib/companionAccess';
 import { supabase } from '../../../lib/supabase';
 import { useCompanionRole } from '../../../components/useCompanionRole';
 import { StreakShieldNote } from '../../../components/couple/StreakShieldNote';
@@ -31,7 +31,7 @@ export default function MorePage() {
       <p className="eyebrow">SETTINGS</p>
       <h1>More</h1>
       <nav className="more-list" aria-label="Settings">
-        {LINKS.map((item) => (
+        {LINKS.filter((item) => visibleMoreHrefs(role.status === 'loading' || role.mode === 'companion' ? 'companion' : role.mode, [item.href]).length > 0).map((item) => (
           <Link key={item.href} href={item.href}>
             <strong>{item.label}</strong>
             <small>{item.note}</small>

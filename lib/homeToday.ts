@@ -2,6 +2,7 @@
  * Read-only "Today" glance for the Home screen. Counts what is left and done
  * today without creating instances (the Quests board owns ensure/complete).
  */
+import { dueDayKey } from './dueDayKey.ts';
 import { dailyBoardIds, gameDayParts, weekStart, weeklyVisible } from './questStreak.ts';
 
 export type GlanceQuest = {
@@ -33,21 +34,22 @@ export function todayGlance(quests: readonly GlanceQuest[], instances: readonly 
     const mine = instances.filter((instance) => instance.quest_id === quest.id);
     if (quest.cadence === 'daily' && quest.quest_type !== 'goal') {
       if (quest.scheduled_for && quest.scheduled_for > today) continue;
-      const todays = mine.find((instance) => instance.due_date === today);
+      const todays = mine.find((instance) => dueDayKey(instance.due_date) === today);
       // Off-board daily quests still count when done, but are not "left".
       if (todays?.status === 'completed') done += 1;
       else if ((!todays || todays.status === 'available') && (!onBoard || onBoard.has(quest.id))) left += 1;
       continue;
     }
     if (quest.cadence === 'weekly' && board) {
-      const week = mine.find((instance) => instance.due_date === weekStart(today));
+      const week = mine.find((instance) => dueDayKey(instance.due_date) === weekStart(today));
       const reveal = quest.fixed_reveal ? { fixedReveal: true, weekday: quest.weekly_weekday } : undefined;
       if (week?.status === 'available' && weeklyVisible(board.userId, quest.id, today, board.minutesOfDay, quest.companion_one_shot === true, reveal)) left += 1;
       continue;
     }
     for (const instance of mine) {
-      if (instance.status === 'completed') { if (instance.due_date === today) done += 1; continue; }
-      if (instance.status === 'available' && instance.due_date <= today) left += 1;
+      const due = dueDayKey(instance.due_date);
+      if (instance.status === 'completed') { if (due === today) done += 1; continue; }
+      if (instance.status === 'available' && due != null && due <= today) left += 1;
     }
   }
   return { left, done };

@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import '../../app/couple.css';
-import { recapLines, type RecapFacts } from '../../lib/recapTemplate';
+import { homeRecapLines, type RecapFacts, type RecapViewer } from '../../lib/recapTemplate';
 import { supabase } from '../../lib/supabase';
 
 type Partner = {
   role?: string;
   xp?: number;
   level?: number;
+  done?: number;
+  longestStreak?: number;
   levelsGained?: number;
 };
 
@@ -24,28 +26,36 @@ type RecapPayload = {
   partners?: Partner[];
 };
 
-function factsFrom(recap: RecapPayload): RecapFacts | null {
+function knownNumber(value: number | null | undefined): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null;
+  return value;
+}
+
+function factsFrom(recap: RecapPayload, viewer: RecapViewer): (RecapFacts & { ownStreak?: number | null; ownQuestsDone?: number | null }) | null {
   if (!recap.weekStart || !recap.weekEnd) return null;
   const connor = recap.partners?.find((partner) => partner.role === 'adventurer');
   const izzy = recap.partners?.find((partner) => partner.role === 'companion');
+  const self = viewer === 'companion' ? izzy : connor;
   return {
     weekStart: recap.weekStart,
     weekEnd: recap.weekEnd,
-    connorXp: connor?.xp ?? 0,
-    connorLevel: connor?.level ?? 1,
-    izzyXp: izzy?.xp ?? 0,
-    izzyLevel: izzy?.level ?? 1,
-    coupleQuestsCompleted: recap.coupleQuestsCompleted ?? 0,
+    connorXp: knownNumber(connor?.xp),
+    connorLevel: knownNumber(connor?.level),
+    izzyXp: knownNumber(izzy?.xp),
+    izzyLevel: knownNumber(izzy?.level),
+    coupleQuestsCompleted: knownNumber(recap.coupleQuestsCompleted),
     bestMomentTitle: recap.bestMomentTitle ?? null,
     coupleQuestTitle: recap.coupleQuestTitle ?? null,
     unlockNames: recap.unlockNames ?? [],
     nextQuestTitle: recap.nextQuestTitle ?? null,
-    seed: `${recap.weekStart}:${connor?.xp ?? 0}:${izzy?.xp ?? 0}`,
+    ownQuestsDone: knownNumber(self?.done),
+    ownStreak: knownNumber(self?.longestStreak),
+    seed: `${recap.weekStart}:${viewer}`,
   };
 }
 
-/** Sunday recap. Lines come from the server payload. Missing moments stay the empty sentence. */
-export function SundayRecapCard({ previewFacts }: { previewFacts?: RecapFacts | null }) {
+/** Sunday recap. Connor's numbers render only for the owner. Missing values stay unknown. */
+export function SundayRecapCard({ previewFacts, viewer = 'owner' }: { previewFacts?: RecapFacts | null; viewer?: RecapViewer }) {
   const [recap, setRecap] = useState<RecapPayload | null>(null);
 
   useEffect(() => {
@@ -61,10 +71,10 @@ export function SundayRecapCard({ previewFacts }: { previewFacts?: RecapFacts | 
     return () => { active = false; };
   }, [previewFacts]);
 
-  const facts = previewFacts ?? (recap ? factsFrom(recap) : null);
+  const facts = previewFacts ?? (recap ? factsFrom(recap, viewer) : null);
   if (recap && recap.visible === false && !previewFacts) return null;
   if (!facts) return null;
-  const lines = recapLines(facts);
+  const lines = homeRecapLines(facts, viewer);
   return (
     <div>
       <h2>{lines[0]}</h2>

@@ -47,17 +47,22 @@ test('overlapping csv rows dedupe on the content hash', () => {
   assert.notEqual(csvRowHash(first[0]), csvRowHash(first[1]));
 });
 
-test('payment posted matches a payment or a negative transfer and ignores a miss', () => {
+test('payment posted needs a checking outflow to a named issuer and ignores mirrors', () => {
   const week = ['2026-11-23', '2026-11-25'];
   const miss = [{ date: '2026-11-25', category: 'Groceries', amount: -10 }];
-  const payment = [{ date: '2026-11-25', category: 'Credit Card Payment', amount: -40, pending: false }];
-  const pending = [{ date: '2026-11-25', category: 'Credit Card Payment', amount: -40, pending: true }];
-  const transfer = [{ date: '2026-11-24', category: 'Transfer', amount: -15 }];
+  const mirror = [{ date: '2026-11-25', category: 'Credit Card Payment', merchant: 'BofA', account: 'Visa 4755', amount: 40, pending: false, issuer: 'BofA', minimum: 40 }];
+  const pending = [{ date: '2026-11-25', category: 'Credit Card Payment', merchant: 'BofA', account: 'Chase Checking', amount: -40, pending: true, issuer: 'BofA', minimum: 40 }];
+  const transfer = [{ date: '2026-11-24', category: 'Transfer', merchant: 'Ally', account: 'Chase Checking', amount: -15, issuer: 'Ally', minimum: 10 }];
+  const checking = [{ date: '2026-11-25', category: 'Credit Card Payment', merchant: 'BofA', account: 'Chase Checking', amount: -40, pending: false, issuer: 'BofA', minimum: 40 }];
   assert.equal(paymentPostedState(miss, ...week), 'needs_review');
   assert.equal(paymentPostedState(pending, ...week), 'needs_review');
-  assert.equal(paymentPostedState(payment, ...week), 'matched');
-  assert.equal(isPostedPayment(transfer[0]), true);
-  assert.equal(paymentPostedState([], ...week), 'unchanged');
+  assert.equal(paymentPostedState(mirror, ...week), 'needs_review');
+  assert.equal(paymentPostedState(checking, ...week), 'matched');
+  assert.equal(isPostedPayment(transfer[0]), false);
+  assert.equal(isPostedPayment(checking[0]), true);
+  assert.equal(paymentPostedState([], ...week), 'unknown');
+  assert.equal(noSpendState([], '2026-11-25'), 'unknown');
+  assert.equal(weekSpendingState([], ...week, true), 'unknown');
   assert.equal(noSpendState([{ date: '2026-11-25', category: 'Paycheck', amount: 100 }], '2026-11-25'), 'matched');
   assert.equal(noSpendState(miss, '2026-11-25'), 'needs_review');
   assert.equal(weekSpendingState(miss, ...week, false), 'waiting');

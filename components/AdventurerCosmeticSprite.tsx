@@ -1,10 +1,10 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { visibleCosmeticIds } from '../lib/adventurerCosmetics';
+import { WEAR_SLOT_BY_ID, WEAR_SLOT_LAYER } from '../lib/cosmeticLayers';
 
-/** Connor's cosmetic figure. Adult proportions, charcoal clothes, no combat stats.
- * Worn pieces paint on top. One piece per slot; the higher unlock wins.
- */
+/** Connor's cosmetic figure. Pieces paint in wear-slot order, tattoos under gloves and tops. */
 
 const SKIN = '#c4926a';
 const SKIN_D = '#8d5e42';
@@ -75,154 +75,190 @@ function Pixels({ shapes }: { shapes: readonly Shape[] }) {
   ));
 }
 
-export function AdventurerCosmeticSprite({ worn, label = 'Adventurer' }: { worn: readonly string[]; label?: string }) {
-  const on = new Set(visibleCosmeticIds(worn));
-  return (
-    <svg className="adventurer-cosmetic-sprite" viewBox="0 0 80 112" role="img" aria-label={`${label}, wearing cosmetic gear`}>
-      {on.has('obsidian-pauldrons') && (
-        <g fill="none">
-          <ellipse cx="40" cy="60" rx="30" ry="46" stroke={CYAN} strokeWidth="1" opacity="0.45" />
-          <ellipse cx="40" cy="60" rx="34" ry="50" stroke={MAGENTA} strokeWidth="1" opacity="0.3" />
+function CosmeticPiece({ id }: { id: string }) {
+  switch (id) {
+    case 'obsidian-pauldrons':
+      return (
+        <g>
+          <ellipse cx="40" cy="60" rx="30" ry="46" stroke={CYAN} strokeWidth="1" opacity="0.45" fill="none" />
+          <ellipse cx="40" cy="60" rx="34" ry="50" stroke={MAGENTA} strokeWidth="1" opacity="0.3" fill="none" />
+          <rect x="8" y="28" width="14" height="10" fill="#0c0e12" stroke={GOLD} strokeWidth="0.6" />
+          <rect x="46" y="28" width="14" height="10" fill="#0c0e12" stroke={GOLD} strokeWidth="0.6" />
         </g>
-      )}
-      {on.has('void-aura') && (
+      );
+    case 'void-aura':
+      return (
         <g>
           <rect x="60" y="22" width="12" height="8" fill="#101218" stroke={CYAN} strokeWidth="0.6" />
           <rect x="63" y="24" width="4" height="3" fill={CYAN} opacity="0.7" />
         </g>
-      )}
-        {on.has('pathfinder-cloak') && (
+      );
+    case 'pathfinder-cloak':
+      return (
         <g>
           <rect x="12" y="32" width="14" height="16" fill="#1a140f" />
           <rect x="46" y="32" width="14" height="16" fill="#1a140f" />
           <rect x="12" y="32" width="14" height="1" fill={GOLD} />
         </g>
-      )}
-      {on.has('neon-trim-cloak') && <rect x="28" y="40" width="12" height="8" fill={MAGENTA} opacity="0.35" />}
+      );
+    case 'neon-trim-cloak':
+      return <rect x="28" y="40" width="12" height="8" fill={MAGENTA} opacity="0.35" />;
+    case 'storm-cape':
+      return (
+        <g>
+          <rect x="36" y="16" width="8" height="4" fill="#101218" stroke={CYAN} strokeWidth="0.5" />
+          <rect x="38" y="17" width="3" height="2" fill={CYAN} opacity="0.7" />
+        </g>
+      );
+    case 'shadow-hood':
+      return (
+        <g>
+          <rect x="8" y="48" width="8" height="6" fill="#2a241c" />
+          <rect x="52" y="48" width="8" height="6" fill="#2a241c" />
+          <rect x="8" y="50" width="8" height="1" fill={GOLD} />
+          <rect x="52" y="50" width="8" height="1" fill={GOLD} />
+        </g>
+      );
+    case 'ember-circlet':
+      return <rect x="10" y="38" width="6" height="2" fill={CYAN} />;
+    case 'silver-mask':
+      return (
+        <g>
+          <rect x="26" y="16" width="16" height="6" fill="#c5ccd6" />
+          <rect x="28" y="18" width="3" height="2" fill={EYE} />
+          <rect x="37" y="18" width="3" height="2" fill={EYE} />
+        </g>
+      );
+    case 'cyber-visor':
+      return (
+        <g>
+          <rect x="24" y="16" width="20" height="6" fill="#14181f" stroke={CYAN} strokeWidth="0.6" />
+          <rect x="27" y="18" width="5" height="2" fill={CYAN} opacity="0.8" />
+          <rect x="36" y="18" width="5" height="2" fill={MAGENTA} opacity="0.55" />
+        </g>
+      );
+    case 'dark-tunic':
+      return <rect x="18" y="56" width="32" height="34" fill="#1a1e24" />;
+    case 'obsidian-vest':
+      return (
+        <g>
+          <rect x="20" y="34" width="28" height="18" fill="#0c0e12" stroke={GUN} strokeWidth="0.6" />
+          <rect x="32" y="38" width="4" height="8" fill={GUN} />
+        </g>
+      );
+    case 'longcoat':
+      return (
+        <g>
+          <rect x="10" y="50" width="6" height="2" fill={CYAN} />
+          <rect x="52" y="50" width="6" height="2" fill={CYAN} />
+          <rect x="12" y="52" width="2" height="2" fill={CYAN} opacity="0.7" />
+        </g>
+      );
+    case 'gold-filigree-armor':
+      return (
+        <g>
+          <rect x="8" y="28" width="12" height="10" fill="#12141a" />
+          <rect x="8" y="28" width="12" height="1" fill={GOLD} />
+          <rect x="10" y="32" width="8" height="1" fill={GOLD} />
+        </g>
+      );
+    case 'legendary-coat':
+      return (
+        <g>
+          <rect x="10" y="34" width="6" height="28" fill="#101218" />
+          <rect x="52" y="34" width="6" height="28" fill="#101218" />
+          <rect x="12" y="36" width="2" height="16" fill={GOLD} />
+          <rect x="54" y="48" width="2" height="8" fill={CYAN} />
+        </g>
+      );
+    case 'traveler-pants':
+      return <rect x="42" y="8" width="3" height="12" fill="#9ec9d6" />;
+    case 'rune-belt':
+      return (
+        <g>
+          <rect x="10" y="42" width="6" height="2" fill={CYAN} opacity="0.8" />
+          <rect x="52" y="42" width="6" height="2" fill={CYAN} opacity="0.8" />
+        </g>
+      );
+    case 'road-boots':
+      return (
+        <g>
+          <rect x="20" y="34" width="28" height="16" fill="#242830" />
+          <rect x="24" y="36" width="20" height="1" fill="#3a4150" />
+        </g>
+      );
+    case 'warden-boots':
+      return (
+        <g>
+          <rect x="16" y="88" width="14" height="14" fill="#0c0e12" />
+          <rect x="38" y="88" width="14" height="14" fill="#0c0e12" />
+          <rect x="18" y="92" width="8" height="1" fill={CYAN} />
+          <rect x="40" y="92" width="8" height="1" fill={CYAN} />
+        </g>
+      );
+    case 'leather-bracers':
+      return <rect x="14" y="52" width="2" height="2" fill={GUN} />;
+    case 'scarred-gloves':
+      return <rect x="26" y="12" width="16" height="2" fill={GOLD} />;
+    case 'void-gauntlets':
+      return (
+        <g>
+          <rect x="6" y="42" width="10" height="12" fill="#101218" stroke={MAGENTA} strokeWidth="0.6" />
+          <rect x="52" y="42" width="10" height="12" fill="#101218" stroke={MAGENTA} strokeWidth="0.6" />
+        </g>
+      );
+    case 'neon-edge-bracers':
+      return (
+        <g>
+          <rect x="8" y="40" width="8" height="8" fill="#14181f" />
+          <rect x="52" y="40" width="8" height="8" fill="#14181f" />
+          <rect x="8" y="40" width="8" height="1" fill={CYAN} />
+          <rect x="52" y="40" width="8" height="1" fill={CYAN} />
+        </g>
+      );
+    case 'iron-pauldrons':
+      return (
+        <g>
+          <rect x="16" y="88" width="14" height="14" fill="#1a140f" />
+          <rect x="38" y="88" width="14" height="14" fill="#1a140f" />
+          <rect x="18" y="92" width="6" height="1" fill={GUN} />
+          <rect x="40" y="92" width="6" height="1" fill={GUN} />
+        </g>
+      );
+    case 'arcane-shoulders':
+      return (
+        <g>
+          <rect x="10" y="28" width="12" height="8" fill="#14121c" stroke={MAGENTA} strokeWidth="0.6" />
+          <rect x="46" y="28" width="12" height="8" fill="#14121c" stroke={CYAN} strokeWidth="0.6" />
+        </g>
+      );
+    case 'rune-lantern-pack':
+      return (
+        <g>
+          <rect x="58" y="40" width="8" height="12" fill="#14120c" stroke={GOLD} strokeWidth="0.6" />
+          <rect x="60" y="42" width="4" height="6" fill={MAGENTA} />
+        </g>
+      );
+    default:
+      return null;
+  }
+}
+
+function paint(id: string): ReactNode {
+  return <g key={id} shapeRendering="crispEdges"><CosmeticPiece id={id} /></g>;
+}
+
+export function AdventurerCosmeticSprite({ worn, label = 'Adventurer' }: { worn: readonly string[]; label?: string }) {
+  const order = visibleCosmeticIds(worn);
+  const behind = order.filter((id) => (WEAR_SLOT_LAYER[WEAR_SLOT_BY_ID.adventurer[id]?.wearSlot ?? ''] ?? 99) < 5);
+  const front = order.filter((id) => !behind.includes(id));
+  return (
+    <svg className="adventurer-cosmetic-sprite" viewBox="0 0 80 112" role="img" aria-label={`${label}, wearing cosmetic gear`}>
+      {behind.map(paint)}
       <g shapeRendering="crispEdges">
         <Pixels shapes={BASE} />
-        {on.has('storm-cape') && (
-          <g>
-            <rect x="36" y="16" width="8" height="4" fill="#101218" stroke={CYAN} strokeWidth="0.5" />
-            <rect x="38" y="17" width="3" height="2" fill={CYAN} opacity="0.7" />
-          </g>
-        )}
-        {on.has('shadow-hood') && (
-          <g>
-            <rect x="8" y="48" width="8" height="6" fill="#2a241c" />
-            <rect x="52" y="48" width="8" height="6" fill="#2a241c" />
-            <rect x="8" y="50" width="8" height="1" fill={GOLD} />
-            <rect x="52" y="50" width="8" height="1" fill={GOLD} />
-          </g>
-        )}
-        {on.has('ember-circlet') && <rect x="10" y="38" width="6" height="2" fill={CYAN} />}
-        {on.has('silver-mask') && (
-          <g>
-            <rect x="26" y="16" width="16" height="6" fill="#c5ccd6" />
-            <rect x="28" y="18" width="3" height="2" fill={EYE} />
-            <rect x="37" y="18" width="3" height="2" fill={EYE} />
-          </g>
-        )}
-        {on.has('cyber-visor') && (
-          <g>
-            <rect x="24" y="16" width="20" height="6" fill="#14181f" stroke={CYAN} strokeWidth="0.6" />
-            <rect x="27" y="18" width="5" height="2" fill={CYAN} opacity="0.8" />
-            <rect x="36" y="18" width="5" height="2" fill={MAGENTA} opacity="0.55" />
-          </g>
-        )}
-        {on.has('dark-tunic') && <rect x="18" y="56" width="32" height="34" fill="#1a1e24" />}
-        {on.has('obsidian-vest') && (
-          <g>
-            <rect x="20" y="34" width="28" height="18" fill="#0c0e12" stroke={GUN} strokeWidth="0.6" />
-            <rect x="32" y="38" width="4" height="8" fill={GUN} />
-          </g>
-        )}
-        {on.has('longcoat') && (
-          <g>
-            <rect x="10" y="50" width="6" height="2" fill={CYAN} />
-            <rect x="52" y="50" width="6" height="2" fill={CYAN} />
-            <rect x="12" y="52" width="2" height="2" fill={CYAN} opacity="0.7" />
-          </g>
-        )}
-        {on.has('gold-filigree-armor') && (
-          <g>
-            <rect x="8" y="28" width="12" height="10" fill="#12141a" />
-            <rect x="8" y="28" width="12" height="1" fill={GOLD} />
-            <rect x="10" y="32" width="8" height="1" fill={GOLD} />
-          </g>
-        )}
-        {on.has('legendary-coat') && (
-          <g>
-            <rect x="10" y="34" width="6" height="28" fill="#101218" />
-            <rect x="52" y="34" width="6" height="28" fill="#101218" />
-            <rect x="12" y="36" width="2" height="16" fill={GOLD} />
-            <rect x="54" y="48" width="2" height="8" fill={CYAN} />
-          </g>
-        )}
-        {on.has('traveler-pants') && <rect x="42" y="8" width="3" height="12" fill="#9ec9d6" />}
-        {on.has('rune-belt') && (
-          <g>
-            <rect x="10" y="42" width="6" height="2" fill={CYAN} opacity="0.8" />
-            <rect x="52" y="42" width="6" height="2" fill={CYAN} opacity="0.8" />
-          </g>
-        )}
-        {on.has('road-boots') && (
-          <g>
-            <rect x="20" y="34" width="28" height="16" fill="#242830" />
-            <rect x="24" y="36" width="20" height="1" fill="#3a4150" />
-          </g>
-        )}
-        {on.has('warden-boots') && (
-          <g>
-            <rect x="16" y="88" width="14" height="14" fill="#0c0e12" />
-            <rect x="38" y="88" width="14" height="14" fill="#0c0e12" />
-            <rect x="18" y="92" width="8" height="1" fill={CYAN} />
-            <rect x="40" y="92" width="8" height="1" fill={CYAN} />
-          </g>
-        )}
-        {on.has('leather-bracers') && <rect x="14" y="52" width="2" height="2" fill={GUN} />}
-        {on.has('scarred-gloves') && <rect x="26" y="12" width="16" height="2" fill={GOLD} />}
-        {on.has('void-gauntlets') && (
-          <g>
-            <rect x="6" y="42" width="10" height="12" fill="#101218" stroke={MAGENTA} strokeWidth="0.6" />
-            <rect x="52" y="42" width="10" height="12" fill="#101218" stroke={MAGENTA} strokeWidth="0.6" />
-          </g>
-        )}
-        {on.has('neon-edge-bracers') && (
-          <g>
-            <rect x="8" y="40" width="8" height="8" fill="#14181f" />
-            <rect x="52" y="40" width="8" height="8" fill="#14181f" />
-            <rect x="8" y="40" width="8" height="1" fill={CYAN} />
-            <rect x="52" y="40" width="8" height="1" fill={CYAN} />
-          </g>
-        )}
-        {on.has('iron-pauldrons') && (
-          <g>
-            <rect x="16" y="88" width="14" height="14" fill="#1a140f" />
-            <rect x="38" y="88" width="14" height="14" fill="#1a140f" />
-            <rect x="18" y="92" width="6" height="1" fill={GUN} />
-            <rect x="40" y="92" width="6" height="1" fill={GUN} />
-          </g>
-        )}
-        {on.has('arcane-shoulders') && (
-          <g>
-            <rect x="10" y="28" width="12" height="8" fill="#14121c" stroke={MAGENTA} strokeWidth="0.6" />
-            <rect x="46" y="28" width="12" height="8" fill="#14121c" stroke={CYAN} strokeWidth="0.6" />
-          </g>
-        )}
-        {on.has('obsidian-pauldrons') && (
-          <g>
-            <rect x="8" y="28" width="14" height="10" fill="#0c0e12" stroke={GOLD} strokeWidth="0.6" />
-            <rect x="46" y="28" width="14" height="10" fill="#0c0e12" stroke={GOLD} strokeWidth="0.6" />
-          </g>
-        )}
-        {(on.has('rune-lantern-pack')) && (
-          <g>
-            <rect x="58" y="40" width="8" height="12" fill="#14120c" stroke={GOLD} strokeWidth="0.6" />
-            <rect x="60" y="42" width="4" height="6" fill={MAGENTA} />
-          </g>
-        )}
       </g>
+      {front.map(paint)}
     </svg>
   );
 }

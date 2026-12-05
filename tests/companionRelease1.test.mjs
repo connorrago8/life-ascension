@@ -54,13 +54,15 @@ test('old companion and together URLs resolve to the shared homes for every acco
   assert.equal(companionRedirect('/together/plans', 'companion'), '/quests?chip=together');
 });
 
-test('both accounts share Home, Quests, Character, and Izzy, and companions omit Play', () => {
-  assert.deepEqual(COMPANION_NAV.map((item) => item.label), ['Home', 'Quests', 'Character', 'Izzy']);
+test('both accounts share Home, Quests, and Character, and companions omit Play', () => {
+  assert.deepEqual(COMPANION_NAV.map((item) => item.label), ['Home', 'Quests', 'Character', 'Together', 'History']);
+  assert.equal(COMPANION_NAV[3].href, '/izzy');
+  assert.equal(COMPANION_NAV[4].href, '/more/history');
   assert.equal(COMPANION_NAV.some((item) => item.label === 'Play' || item.href === '/play'), false);
   const adventurer = read('app/components/AppNav.tsx');
   assert.match(adventurer, /NAV_ITEMS/);
   assert.match(adventurer, /nav-play/);
-  assert.match(adventurer, /role\.mode !== 'companion'/);
+  assert.match(adventurer, /role\.mode === 'companion' \? COMPANION_NAV/);
   const shell = read('app/components/AppShell.tsx');
   assert.match(shell, /<AppNav \/>/);
   assert.match(shell, /data-slot="engagement-status"/);
