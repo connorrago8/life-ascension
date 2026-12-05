@@ -43,15 +43,16 @@ export function fnv1a32(text: string): number {
   return hash >>> 0;
 }
 
-/** XP for any positive integer base. Integer math only; nearest integer, half up. */
+/** XP for any positive integer base. Half up, streak bonus capped at 25%. */
 export function streakXp(base: number, fire: number, firstOfDay: boolean): number {
   const b = Math.max(0, Math.floor(base));
   const f = Math.max(0, Math.floor(fire));
   if (firstOfDay) return b;
-  return Math.floor((b * (10 + f) + 5) / 10);
+  const factor = Math.min(100 + 10 * f, 125);
+  return Math.floor((b * factor + 50) / 100);
 }
 
-/** Bonus percent shown in the hint ("next quests +70%"). */
+/** Streak length as a percent. The XP formula caps the payout at 25 percent. */
 export function streakBonusPercent(fire: number): number {
   return Math.max(0, Math.floor(fire)) * 10;
 }

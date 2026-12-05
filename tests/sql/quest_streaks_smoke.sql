@@ -15,12 +15,12 @@ begin
   -- later completions: round(xp * (1 + 0.1F)), half up
   assert public.quest_streak_xp(10, 0, false) = 10;
   assert public.quest_streak_xp(10, 1, false) = 11, 'F=1 x1.1';
-  assert public.quest_streak_xp(10, 7, false) = 17, 'F=7 x1.7';
+  assert public.quest_streak_xp(10, 7, false) = 13, 'F=7 capped at 1.25';
   assert public.quest_streak_xp(15, 1, false) = 17, '16.5 rounds up';
-  assert public.quest_streak_xp(1, 7, false) = 2, '1.7 rounds to 2';
-  assert public.quest_streak_xp(1, 10, false) = 2;
-  assert public.quest_streak_xp(1, 25, false) = 4, '3.5 rounds half up, no cap';
-  assert public.quest_streak_xp(1, 400, false) = 41, 'no cap';
+  assert public.quest_streak_xp(1, 7, false) = 1, 'capped at 25 percent';
+  assert public.quest_streak_xp(1, 10, false) = 1;
+  assert public.quest_streak_xp(1, 25, false) = 1, 'streak bonus never exceeds 25 percent';
+  assert public.quest_streak_xp(1, 400, false) = 1, 'streak bonus never exceeds 25 percent';
   -- weeks start Monday; Sunday still belongs to the week
   assert public.quest_week_start('2026-10-26') = '2026-10-26';
   assert public.quest_week_start('2026-10-29') = '2026-10-26';
