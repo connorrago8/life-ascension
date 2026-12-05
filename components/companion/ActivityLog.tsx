@@ -11,7 +11,7 @@ function shiftDay(day: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, date + days)).toISOString().slice(0, 10);
 }
 
-export function ActivityLog({ onLogged, onCancel }: { onLogged?: () => void; onCancel?: () => void }) {
+export function ActivityLog({ onLogged, onCancel }: { onLogged?: (receipt: { xpAwarded: number; already: boolean }) => void; onCancel?: () => void }) {
   const [title, setTitle] = useState('');
   const [duration, setDuration] = useState('');
   const [date, setDate] = useState(companionGameDay);
@@ -62,8 +62,9 @@ export function ActivityLog({ onLogged, onCancel }: { onLogged?: () => void; onC
     setDate(companionGameDay());
     setOverride(null);
     requestRef.current = null;
+    const receipt = { xpAwarded: awarded, already: row?.already === true };
     setMessage(row?.already ? 'Already logged for this game day.' : `This activity earned ${awarded} XP.`);
-    onLogged?.();
+    onLogged?.(receipt);
   }
 
   function cycle() {

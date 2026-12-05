@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import { CompanionHero } from '../../../../components/companion/CompanionHero';
 import { useCompanionWardrobe } from '../../../../components/companion/CompanionWardrobe';
 import { CosmeticLevelUp } from '../../../../components/CosmeticLevelUp';
+import { IzzyStoryTutorial } from '../../../../components/companion/IzzyStoryTutorial';
+import { COMPANION_LOG_RECEIPT_KEY, IZZY_TUTORIAL_STORAGE_KEY, activityReceiptMessage, izzyTutorialAlreadySeen, type ActivityReceipt } from '../../../../lib/companionAccess';
 import { PASS_TIERS } from '../../../../lib/companionPass';
 import { cosmeticTitle } from '../../../../lib/levelTitles';
 import { nextEvenUnlock } from '../../../../lib/levelUpCopy';
@@ -18,6 +20,8 @@ export default function CompanionModeHome() {
   const { wardrobe, banner } = useCompanionWardrobe();
   const [openQuests, setOpenQuests] = useState<number | null>(null);
   const [levelUp, setLevelUp] = useState<{ level: number; item: { id: string; label: string } | null } | null>(null);
+  const [receipt, setReceipt] = useState<string | null>(null);
+  const [showTutorial, setShowTutorial] = useState(false);
   useEffect(() => {
     if (!ready || !board) return;
     let cancel = false;
@@ -28,6 +32,31 @@ export default function CompanionModeHome() {
     });
     return () => { cancel = true; };
   }, [ready, board]);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const raw = window.sessionStorage.getItem(COMPANION_LOG_RECEIPT_KEY);
+    if (!raw) return;
+    window.sessionStorage.removeItem(COMPANION_LOG_RECEIPT_KEY);
+    try {
+      setReceipt(activityReceiptMessage(JSON.parse(raw) as ActivityReceipt));
+    } catch {
+      setReceipt(null);
+    }
+  }, []);
+  useEffect(() => {
+    if (!board || board.bond?.role !== 'companion') return;
+    let cancel = false;
+    void supabase().from('companion_tutorial_seen').select('izzy_seen_at').eq('user_id', board.userId).maybeSingle()
+      .then(({ data }) => {
+        if (cancel) return;
+        const stored = window.localStorage.getItem(IZZY_TUTORIAL_STORAGE_KEY);
+        if (data?.izzy_seen_at) window.localStorage.setItem(IZZY_TUTORIAL_STORAGE_KEY, board.userId);
+        if (!izzyTutorialAlreadySeen(board.userId, window.localStorage.getItem(IZZY_TUTORIAL_STORAGE_KEY) ?? stored, data?.izzy_seen_at)) {
+          setShowTutorial(true);
+        }
+      });
+    return () => { cancel = true; };
+  }, [board]);
   useEffect(() => {
     if (!wardrobe || typeof window === 'undefined') return;
     const key = 'la.cosmetic-level.izzy';
@@ -77,6 +106,7 @@ export default function CompanionModeHome() {
           )}
         </div>
       </section>
+      {receipt && <p className="message" role="status">{receipt}</p>}
       <Link className="btn companion-create" href="/log">Log activity</Link>
       <p className="cq-level-line">{todayCount} logged today</p>
       {last ? (
@@ -100,6 +130,15 @@ export default function CompanionModeHome() {
           item={levelUp.item}
           characterHref="/character"
           onClose={() => setLevelUp(null)}
+        />
+      )}
+      {showTutorial && board && (
+        <IzzyStoryTutorial
+          userId={board.userId}
+          initialName={board.identity?.displayName ?? ''}
+          initialTitle={board.identity?.title}
+          initialColor={board.identity?.questColor}
+          onDismiss={() => setShowTutorial(false)}
         />
       )}
       {loadFailed && (

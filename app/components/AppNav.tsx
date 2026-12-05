@@ -2,10 +2,11 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { COMPANION_NAV } from '../../lib/companionAccess';
 import { NAV_ITEMS } from '../../lib/nav';
 import { useCompanionRole } from '../../components/useCompanionRole';
 
-type IconName = 'home' | 'quests' | 'play' | 'character' | 'izzy';
+type IconName = 'home' | 'quests' | 'play' | 'character' | 'izzy' | 'history';
 
 function Icon({ name }: { name: IconName }) {
   return (
@@ -42,6 +43,12 @@ function Icon({ name }: { name: IconName }) {
           <path d="M14.2 18.6c.4-1.4 1.4-2.2 2.6-2.2 1 0 1.8.6 2.2 1.6" />
         </>
       )}
+      {name === 'history' && (
+        <>
+          <circle cx="12" cy="12" r="7" />
+          <path d="M12 8.5V12l2.5 2" />
+        </>
+      )}
     </svg>
   );
 }
@@ -51,7 +58,7 @@ export function AppNav() {
   const role = useCompanionRole();
   const [previewQuery, setPreviewQuery] = useState('');
   useEffect(() => { setPreviewQuery(new URLSearchParams(window.location.search).get('preview') === '1' ? '?preview=1' : ''); }, [pathname]);
-  const items = NAV_ITEMS.filter((item) => item.id !== 'play' || role.mode !== 'companion');
+  const items = role.mode === 'companion' ? COMPANION_NAV : NAV_ITEMS;
   return (
     <nav className="app-nav" aria-label="Primary">
       <Link href="/" className="nav-brand">LIFE ASCENSION</Link>

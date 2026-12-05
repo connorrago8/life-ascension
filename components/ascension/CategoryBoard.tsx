@@ -17,6 +17,7 @@ import {
 } from '../../lib/ascension/config';
 import { healthRecordWindow } from '../../lib/ascension/lightsOut';
 import { isPayday, paydayDates } from '../../lib/ascension/payday';
+import { companionTrackVisible } from '../../lib/companionAccess';
 import { useCompanionRole } from '../useCompanionRole';
 import { supabase } from '../../lib/supabase';
 
@@ -323,8 +324,14 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     }
   }
 
-  const categories = QUEST_CATEGORIES.filter((category) => !only || category.id === only);
-  const missed = rows.filter((row) => row.place === 'missed' && (!only || row.category === only));
+  const hidePrivate = role.status === 'loading' || role.mode === 'companion';
+  const categories = QUEST_CATEGORIES.filter((category) => !only || category.id === only)
+    .filter((category) => !hidePrivate || companionTrackVisible('companion', category.id));
+  const missed = rows.filter((row) => row.place === 'missed' && (!only || row.category === only)
+    && (!hidePrivate || companionTrackVisible('companion', row.category)));
+  if (hidePrivate && categories.length === 0) {
+    return <p className="muted">This section is not on your board.</p>;
+  }
   return (
     <div className="ascension-board">
       {!only && <header className="workspace-heading"><div><p className="eyebrow">QUESTS</p><h1>Your board</h1></div></header>}
