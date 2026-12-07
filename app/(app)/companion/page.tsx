@@ -14,6 +14,7 @@ import { supabase } from '../../../lib/supabase';
 import { PixelAvatar } from '../../../components/PixelAvatar';
 import { Tutorial } from './Tutorial';
 import { IzzyStoryTutorial } from '../../../components/companion/IzzyStoryTutorial';
+import { IzzyProfileCard } from '../../../components/companion/IzzyProfileCard';
 import { IZZY_TUTORIAL_STORAGE_KEY, izzyTutorialAlreadySeen } from '../../../lib/companionAccess';
 
 type Bond = {
@@ -244,6 +245,12 @@ export default function CompanionPage() {
               fail(error);
             })}>Revoke</button>
           </div>
+          {board.bond.status === 'active' && board.bond.role === 'inviter' && (
+            <details>
+              <summary>Izzy's profile</summary>
+              <PartnerIzzyProfile />
+            </details>
+          )}
         </section>
       )}
       {board?.bond?.status === 'active' && board.bond.role === 'companion' && (
@@ -499,5 +506,36 @@ export default function CompanionPage() {
         />
       )}
     </main>
+  );
+}
+
+function PartnerIzzyProfile() {
+  const [card, setCard] = useState<{
+    level: number;
+    xp: number;
+    xpForNext: number;
+    favoriteId: string | null;
+    items: { id: string; label: string; unlockLevel: number; worn?: boolean; owned?: boolean; wearSlotLabel?: string; rarity?: string; unlockedAt?: string | null }[];
+  } | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    void supabase().rpc('companion_partner_wardrobe').then(({ data, error }) => {
+      if (error || !data) setFailed(true);
+      else setCard(data as NonNullable<typeof card>);
+    });
+  }, []);
+  if (failed) return <p role="status">Profile couldn't load. Try again.</p>;
+  if (!card) return <p role="status">Checking wardrobe…</p>;
+  return (
+    <IzzyProfileCard
+      level={card.level}
+      xp={card.xp}
+      xpForNext={card.xpForNext}
+      worn={card.items.filter((item) => item.worn).map((item) => item.id)}
+      gear={card.items.filter((item) => item.owned)}
+      favoriteId={card.favoriteId}
+      activeDays={null}
+      readOnly
+    />
   );
 }

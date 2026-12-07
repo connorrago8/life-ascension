@@ -1,7 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { WEAR_SLOT_LABEL, piecesReplaced } from '../../lib/cosmeticLayers';
+import { WEAR_SLOT_LABEL, WEAR_SLOTS, piecesReplaced } from '../../lib/cosmeticLayers';
+import { rarityForLevel, type Rarity } from '../../lib/cosmeticRarity';
+import { filterItems, stateCopy } from '../../lib/wardrobeView';
+import { RarityBadge } from '../wardrobe/RarityBadge';
+import { WardrobeFilters } from '../wardrobe/WardrobeFilters';
 import { nextLevelTier, PASS_TIERS } from '../../lib/companionPass';
 import { levelProgress } from '../../lib/level';
 import { cosmeticTitle } from '../../lib/levelTitles';
@@ -26,6 +30,8 @@ export type WardrobeItem = {
   layerRole?: string;
   conflicts?: string[];
   replaces?: string | null;
+  rarity?: Rarity;
+  unlockedAt?: string | null;
 };
 
 export type Wardrobe = {
@@ -33,6 +39,7 @@ export type Wardrobe = {
   xp: number;
   xpForNext: number;
   items: WardrobeItem[];
+  favoriteId?: string | null;
 };
 
 export function useCompanionWardrobe() {
@@ -92,6 +99,7 @@ export function CompanionPassView({
 }) {
   const [zoom, setZoom] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [filters, setFilters] = useState<{ state: 'all' | 'worn' | 'new' | 'unlocked' | 'locked'; wearSlot: string; query: string }>({ state: 'all', wearSlot: '', query: '' });
   const items = wardrobe?.items ?? [];
   const worn = items.filter((item) => item.worn).map((item) => item.id);
   const fraction = wardrobe ? levelProgress(wardrobe.xp) : 0;
@@ -140,9 +148,16 @@ export function CompanionPassView({
           </li>
         ))}
       </ul>
+      <WardrobeFilters
+        state={filters.state}
+        wearSlot={filters.wearSlot}
+        query={filters.query}
+        slots={WEAR_SLOTS.map((slot) => ({ id: slot.wearSlot, label: slot.label }))}
+        onChange={setFilters}
+      />
       <h2 className="cq-section">Level 2 to 50</h2>
       <ol className="cq-track">
-        {ordered.filter((item) => item.grantKind !== 'activity').map((item) => (
+        {filterItems(ordered.filter((item) => item.grantKind !== 'activity'), filters).map((item) => (
           <Tier
             key={item.id}
             item={item}
@@ -230,7 +245,10 @@ function Tier({
       <span className="cq-tier-level">{item.grantKind === 'activity' ? '★' : item.unlockLevel}</span>
       <span>
         <strong>{item.label}</strong>
+        <RarityBadge rarity={item.rarity ?? rarityForLevel(item.unlockLevel, item.grantKind === 'activity' ? 'activity' : 'level')} />
         <small>
+          {stateCopy(item.worn ? 'worn' : item.owned && item.fresh ? 'new' : item.owned ? 'unlocked' : 'locked', item.unlockLevel)}
+          {' · '}
           {slotLabel}
           {item.description
             ? ` · ${item.description}`

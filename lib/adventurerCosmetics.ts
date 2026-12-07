@@ -1,4 +1,5 @@
 import { WEAR_SLOT_BY_ID, WEAR_SLOT_LAYER, WEAR_SLOT_MAX } from './cosmeticLayers.ts';
+import { rarityForLevel, type Rarity } from './cosmeticRarity.ts';
 
 /** Adventurer (Connor) cosmetic track.
  * Matches Izzy's cadence (every 2 levels through L50) but different pieces.
@@ -27,10 +28,11 @@ export type AdventurerCosmetic = {
   description: string;
   slot: AdventurerSlot;
   unlockLevel: number;
+  rarity: Rarity;
 };
 
 /** IDs are stable. Labels follow the founder pack; slots moved to the shared architecture. */
-export const ADVENTURER_COSMETICS: readonly AdventurerCosmetic[] = [
+const ADVENTURER_ROWS: readonly Omit<AdventurerCosmetic, 'rarity'>[] = [
   { id: 'shadow-hood', label: 'Wanderer’s Wraps', description: 'Worn hand wraps from the first steps of the journey.', slot: 'hands', unlockLevel: 2 },
   { id: 'leather-bracers', label: 'Iron Signet', description: 'A simple dark-metal ring carrying an unknown crest.', slot: 'face', unlockLevel: 4 },
   { id: 'dark-tunic', label: 'Ranger’s Trousers', description: 'Durable charcoal pants built for the road.', slot: 'bottom', unlockLevel: 6 },
@@ -57,6 +59,11 @@ export const ADVENTURER_COSMETICS: readonly AdventurerCosmetic[] = [
   { id: 'obsidian-pauldrons', label: 'Riftwalker Aura', description: 'A subtle field of blue and violet energy.', slot: 'aura', unlockLevel: 48 },
   { id: 'legendary-coat', label: 'Obsidian Ascendant', description: 'Legendary black armor with aged-gold filigree.', slot: 'top', unlockLevel: 50 },
 ];
+
+export const ADVENTURER_COSMETICS: readonly AdventurerCosmetic[] = ADVENTURER_ROWS.map((item) => ({
+  ...item,
+  rarity: rarityForLevel(item.unlockLevel),
+}));
 
 /** Layout preview only. Not persisted and not a combat loadout. */
 export const COSMETIC_LOOK_LEVEL = 24;

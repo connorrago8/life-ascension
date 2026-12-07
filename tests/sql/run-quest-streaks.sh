@@ -43,6 +43,8 @@ psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/quest_streak_xp_cap_smok
 echo "PASS quest_streak_xp_cap_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/shared_lifetime_xp_smoke.sql" | grep -q 'shared lifetime xp smoke passed'
 echo "PASS shared_lifetime_xp_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/wardrobe_rarity_smoke.sql" | grep -q 'wardrobe rarity smoke passed'
+echo "PASS wardrobe_rarity_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/wardrobe_stacking_smoke.sql" | grep -q 'wardrobe stacking smoke passed'
 echo "PASS wardrobe_stacking_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/couple_features_smoke.sql" | grep -q 'couple features smoke passed'

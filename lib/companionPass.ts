@@ -1,3 +1,5 @@
+import { rarityForLevel, type Rarity } from './cosmeticRarity.ts';
+
 /** Cosmetic battle pass. Levels follow lib/level.ts. The server grants rows; this list is the art and the order.
  * Approved Style Track: Baldur’s Gate 3 × dark cyberpunk. Adult proportions. Nothing auto-equips.
  * Level 1 default (not an unlock): plain white tank, baggy brown pants, scuffed boots.
@@ -28,9 +30,10 @@ export type PassTier = {
   grantKind: 'level' | 'activity';
   activityKey?: string;
   activityNeed?: number;
+  rarity: Rarity;
 };
 
-export const PASS_TIERS: readonly PassTier[] = [
+const PASS_TIER_ROWS: readonly Omit<PassTier, 'rarity'>[] = [
   // Streetborn (L2–L20). IDs stay stable so owned and worn rows survive the rename.
   { id: 'fingerless-gloves', label: 'Nightgrip Gloves', description: 'Fingerless black gloves worn by the city’s wanderers.', slot: 'gloves', unlockLevel: 2, grantKind: 'level' },
   { id: 'nose-ring', label: 'Silver Thorn', description: 'A delicate silver nose ring with a rebellious edge.', slot: 'face', unlockLevel: 4, grantKind: 'level' },
@@ -66,6 +69,11 @@ export const PASS_TIERS: readonly PassTier[] = [
   { id: 'neon-yoga-wrap', label: 'Neon yoga wrap', slot: 'accessory', unlockLevel: 1, grantKind: 'activity', activityKey: 'yoga', activityNeed: 5 },
   { id: 'rune-cleaning-drone', label: 'Rune cleaning drone', slot: 'companion', unlockLevel: 1, grantKind: 'activity', activityKey: 'dishes', activityNeed: 10 },
 ];
+
+export const PASS_TIERS: readonly PassTier[] = PASS_TIER_ROWS.map((tier) => ({
+  ...tier,
+  rarity: rarityForLevel(tier.unlockLevel, tier.grantKind),
+}));
 
 export const COMPLETED_OPEN_KEY = 'la.companion.completedOpen';
 

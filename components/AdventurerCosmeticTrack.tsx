@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { ADVENTURER_COSMETICS, type AdventurerCosmetic } from '../lib/adventurerCosmetics';
-import { WEAR_SLOT_BY_ID, WEAR_SLOT_LABEL, piecesReplaced } from '../lib/cosmeticLayers';
+import { WEAR_SLOT_BY_ID, WEAR_SLOT_LABEL, WEAR_SLOTS, piecesReplaced } from '../lib/cosmeticLayers';
+import { RarityBadge } from './wardrobe/RarityBadge';
+import { WardrobeFilters } from './wardrobe/WardrobeFilters';
+import { filterItems, stateCopy } from '../lib/wardrobeView';
 import { supabase } from '../lib/supabase';
 import { CosmeticLevelUp } from './CosmeticLevelUp';
 
@@ -23,6 +26,7 @@ export function AdventurerCosmeticTrack({ level, wornIds = EMPTY_WORN, onWornCha
   const [error, setError] = useState('');
   const [levelUp, setLevelUp] = useState<number | null>(null);
   const worn = new Set(wornIds);
+  const [filters, setFilters] = useState<{ state: 'all' | 'worn' | 'new' | 'unlocked' | 'locked'; wearSlot: string; query: string }>({ state: 'all', wearSlot: '', query: '' });
 
   useEffect(() => {
     if (readOnly || typeof window === 'undefined') return;
@@ -97,17 +101,32 @@ export function AdventurerCosmeticTrack({ level, wornIds = EMPTY_WORN, onWornCha
           <WardrobeToggles />
           <h2 className="cq-section">Cosmetics</h2>
           <p className="muted">Unlock a new piece every 2 levels. Cosmetics never change stats.</p>
+          <WardrobeFilters
+            state={filters.state}
+            wearSlot={filters.wearSlot}
+            query={filters.query}
+            slots={WEAR_SLOTS.map((slot) => ({ id: slot.wearSlot, label: slot.label }))}
+            onChange={setFilters}
+          />
           {readOnly && <p className="muted">Preview only. Nothing here is saved.</p>}
       <ul className="cq-track">
-        {ADVENTURER_COSMETICS.map((item) => {
-          const owned = item.unlockLevel <= level;
-          const isWorn = worn.has(item.id);
+        {filterItems(ADVENTURER_COSMETICS.map((item) => ({
+          ...item,
+          wearSlot: WEAR_SLOT_BY_ID.adventurer[item.id]?.wearSlot,
+          owned: item.unlockLevel <= level,
+          worn: worn.has(item.id),
+          fresh: false,
+        })), filters).map((item) => {
+          const owned = item.owned === true;
+          const isWorn = item.worn === true;
+          const full = ADVENTURER_COSMETICS.find((row) => row.id === item.id)!;
           return (
             <li key={item.id} className={owned ? 'cq-tier is-owned' : 'cq-tier'}>
               <span className="cq-tier-level">L{item.unlockLevel}</span>
               <div>
                 <strong>{item.label}</strong>
-                <span className="muted"> · {WEAR_SLOT_LABEL[WEAR_SLOT_BY_ID.adventurer[item.id]?.wearSlot ?? item.slot]} · {item.description}</span>
+                <RarityBadge rarity={full.rarity} />
+                <span className="muted"> · {stateCopy(isWorn ? 'worn' : owned ? 'unlocked' : 'locked', item.unlockLevel)} · {WEAR_SLOT_LABEL[item.wearSlot ?? ''] ?? full.slot} · Level {item.unlockLevel}</span>
                 {!isWorn && owned && <ReplaceNote id={item.id} worn={worn} />}
               </div>
               {owned ? (
@@ -115,7 +134,7 @@ export function AdventurerCosmeticTrack({ level, wornIds = EMPTY_WORN, onWornCha
                   type="button"
                   className="btn ghost"
                   disabled={busy || readOnly}
-                  onClick={() => void toggle(item)}
+                  onClick={() => void toggle(full)}
                 >
                   {isWorn ? 'Take off' : 'Wear'}
                 </button>
