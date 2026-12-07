@@ -11,6 +11,7 @@ const LINKS = [
   { href: '/izzy', label: 'Relationship & invitations', note: 'Bond, invites, and partner settings' },
   { href: '/more/history', label: 'Activity history', note: 'Your logged activities' },
   { href: '/more/rewards', label: 'Reward notes', note: 'A personal note. Nothing here is redeemed.' },
+  { href: '/life-map', label: 'Life Map', note: 'Your map and boss fight. Only you can see it.' },
   { href: '/quests/manage', label: 'Manage quests', note: 'Edit and archive your own quests' },
   { href: '/quests/journal', label: 'Quest notes', note: 'Notes on your completions' },
   { href: '/more/notifications', label: 'Notifications', note: 'Push, quiet hours, and the evening reminder' },

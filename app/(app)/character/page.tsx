@@ -216,6 +216,7 @@ export default function CharacterPage() {
       )}
 
       <p><Link href="/create-hero">Refine Appearance</Link></p>
+      <p><Link href="/life-map">Life Map</Link></p>
       <p>Changes won't affect your progress.</p>
       <AdventurerCosmeticTrack
         level={state.preview && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('cosmeticLook') === '1' ? COSMETIC_LOOK_LEVEL : progress.level}
