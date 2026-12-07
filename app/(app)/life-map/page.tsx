@@ -146,7 +146,7 @@ export default function LifeMapPage() {
         {active ? (
           <article>
             <h3>{active.title}</h3>
-            <p>{progress ? progress.label : 'Milestones not set yet'}</p>
+            <p>{progress ? progress.label : 'Not set yet · add milestones'}</p>
             {progress && (
               <div role="progressbar" aria-label="Boss milestone progress" aria-valuemin={0} aria-valuemax={100}
                 aria-valuenow={Math.round((progress.done / progress.total) * 100)}
