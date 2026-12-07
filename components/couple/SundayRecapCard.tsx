@@ -77,9 +77,12 @@ export function SundayRecapCard({ previewFacts, viewer = 'owner' }: { previewFac
   const lines = homeRecapLines(facts, viewer);
   return (
     <div>
+      <p className="couple-kicker">My week</p>
+      <p className="muted">Only you</p>
       <h2>{lines[0]}</h2>
       {lines.slice(1).map((line) => <p key={line}>{line}</p>)}
-      <p className="muted">See our week</p>
+      <p className="couple-kicker">Together</p>
+      <p className="muted">Shared highlights only.</p>
     </div>
   );
 }

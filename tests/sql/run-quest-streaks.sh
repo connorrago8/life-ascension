@@ -69,6 +69,8 @@ psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/couple_checkins_smoke.sq
 echo "PASS couple_checkins_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/relationship_hearts_smoke.sql" | grep -q 'relationship hearts smoke passed'
 echo "PASS relationship_hearts_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/life_map_v14_smoke.sql" | grep -q 'life map v14 smoke passed'
+echo "PASS life_map_v14_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/life_map_smoke.sql" | grep -q 'life map smoke passed'
 echo "PASS life_map_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/companion_self_log_smoke.sql" | grep -q "companion self log smoke passed"

@@ -2,27 +2,19 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { bossProgressLabel, LIFE_MAP_PROMPTS, lifeMapText } from '../../../lib/lifeMap';
+import { DAILY_LEVERS } from '../../../lib/lifeLevers';
+import { LIFE_MAP_PROMPTS, lifeMapText, milestoneProgress } from '../../../lib/lifeMap';
 import { supabase } from '../../../lib/supabase';
 
+type Milestone = { id: string; title: string; condition: string | null; weight: number; done: boolean; evidence: string[] };
 type Fight = {
-  id: string;
-  title: string;
-  description: string | null;
-  startsOn: string | null;
-  endsOn: string | null;
-  status: string;
-  target: number | null;
-  done: number;
+  id: string; title: string; description: string | null; startsOn: string | null; endsOn: string | null;
+  status: string; reflection: string | null; milestones: Milestone[];
 };
-
 type Board = {
-  antiVision: string | null;
-  vision: string | null;
-  identity: string | null;
-  mission1y: string | null;
-  constraints: string[] | null;
-  fights: Fight[];
+  antiVision: string | null; vision: string | null; identity: string | null; mission1y: string | null;
+  constraints: string[] | null; snapshots: number; cleanStreak: number; moneyMove: boolean;
+  levers: { key: string; title: string }[]; fights: Fight[];
 };
 
 const EMPTY = { antiVision: '', vision: '', identity: '', mission1y: '', constraints: '' };
@@ -30,11 +22,10 @@ const EMPTY = { antiVision: '', vision: '', identity: '', mission1y: '', constra
 export default function LifeMapPage() {
   const [board, setBoard] = useState<Board | null>(null);
   const [draft, setDraft] = useState(EMPTY);
+  const [editing, setEditing] = useState(false);
   const [fightTitle, setFightTitle] = useState('');
-  const [fightNote, setFightNote] = useState('');
-  const [fightStart, setFightStart] = useState('');
-  const [fightEnd, setFightEnd] = useState('');
-  const [fightTarget, setFightTarget] = useState('');
+  const [stone, setStone] = useState('');
+  const [changed, setChanged] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -57,115 +48,128 @@ export default function LifeMapPage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
+  async function save() {
     setBusy(true);
     const { error } = await supabase().rpc('life_map_save', {
-      p_anti: draft.antiVision,
-      p_vision: draft.vision,
-      p_identity: draft.identity,
-      p_mission: draft.mission1y,
-      p_constraints: draft.constraints.split('\n'),
+      p_anti: draft.antiVision, p_vision: draft.vision, p_identity: draft.identity,
+      p_mission: draft.mission1y, p_constraints: draft.constraints.split('\n'),
     });
     setBusy(false);
     setMessage(error ? error.message : 'Life Map saved.');
+    if (!error) setEditing(false);
     await load();
   }
 
   async function startFight(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
-    const target = fightTarget.trim() ? Number(fightTarget) : null;
     const { error } = await supabase().rpc('life_boss_start', {
-      p_title: fightTitle,
-      p_description: fightNote,
-      p_start: fightStart || null,
-      p_end: fightEnd || null,
-      p_target: target,
+      p_title: fightTitle, p_description: null, p_start: null, p_end: null, p_target: null,
     });
     setBusy(false);
-    if (!error) {
-      setFightTitle('');
-      setFightNote('');
-      setFightStart('');
-      setFightEnd('');
-      setFightTarget('');
-    }
+    if (!error) setFightTitle('');
     setMessage(error ? error.message : 'Boss fight started.');
     await load();
   }
 
-  async function finish(id: string, status: 'won' | 'abandoned') {
-    setBusy(true);
-    const { error } = await supabase().rpc('life_boss_finish', { p_id: id, p_status: status });
-    setBusy(false);
-    setMessage(error ? error.message : 'Boss fight updated.');
-    await load();
-  }
-
   const active = board?.fights.find((fight) => fight.status === 'active') ?? null;
-  const history = (board?.fights ?? []).filter((fight) => fight.status !== 'active');
+  const progress = milestoneProgress((active?.milestones ?? []).map((row) => ({ weight: row.weight, done: row.done })));
+  const empty = !board?.mission1y && !active;
 
   return (
     <main className="wrap">
       <p className="eyebrow">LIFE ASCENSION</p>
       <h1>Life Map</h1>
-      <p className="muted">Only you can see this. <Link href="/more">Back to More</Link></p>
-      <form className="panel" onSubmit={(event) => void save(event)}>
-        {([
-          ['antiVision', 'Anti-vision'],
-          ['vision', 'Vision'],
-          ['identity', 'Identity'],
-          ['mission1y', 'One-year mission'],
-        ] as const).map(([key, label]) => (
-          <label key={key}>
-            {label}
-            <p className="muted">{lifeMapText(board?.[key])}</p>
-            <textarea className="field" maxLength={2000} placeholder={LIFE_MAP_PROMPTS[key]} value={draft[key]} onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.value }))} />
-          </label>
-        ))}
-        <label>
-          Constraints
-          <p className="muted">{board?.constraints?.length ? board.constraints.join(' · ') : lifeMapText(null)}</p>
-          <textarea className="field" placeholder={LIFE_MAP_PROMPTS.constraints} value={draft.constraints} onChange={(event) => setDraft((current) => ({ ...current, constraints: event.target.value }))} />
-        </label>
-        <button className="btn" type="submit" disabled={busy}>Save Life Map</button>
-      </form>
+      <p className="muted">Only you. <Link href="/more">Back to More</Link></p>
+      {empty && <p>Your map starts with the direction you choose.</p>}
+      <section className="panel" aria-label="One-year mission">
+        <h2>One-year mission</h2>
+        <p>{lifeMapText(board?.mission1y)}</p>
+      </section>
       <section className="panel" aria-label="Boss fight">
         <h2>Boss fight</h2>
         {active ? (
           <article>
             <h3>{active.title}</h3>
-            {active.description && <p>{active.description}</p>}
-            <p>{bossProgressLabel(active.done, active.target)}</p>
-            {active.target && active.target > 0 && (
+            <p>{progress ? progress.label : 'Not set yet'}</p>
+            {progress && (
               <div aria-hidden="true" style={{ height: 8, background: '#23252a' }}>
-                <div style={{ height: 8, width: `${Math.min(100, Math.round((active.done / active.target) * 100))}%`, background: '#c9a227' }} />
+                <div style={{ height: 8, width: `${Math.round((progress.done / progress.total) * 100)}%`, background: '#c9a227' }} />
               </div>
             )}
-            <div className="actions">
-              <button className="btn" type="button" disabled={busy} onClick={() => void finish(active.id, 'won')}>Mark won</button>
-              <button className="btn ghost" type="button" disabled={busy} onClick={() => void finish(active.id, 'abandoned')}>Abandon</button>
-            </div>
+            <ul>
+              {(active.milestones ?? []).map((row) => (
+                <li key={row.id}>
+                  {row.title}{row.done ? ' · done' : ''}
+                  <button className="btn ghost" type="button" style={{ minHeight: 44 }} disabled={busy} onClick={() => void supabase().rpc('life_milestone_check', { p_id: row.id, p_done: !row.done }).then(() => load())}>
+                    {row.done ? 'Reopen' : 'Mark complete'}
+                  </button>
+                  {row.evidence.length > 0 && <p className="muted">Evidence: {row.evidence.join(', ')}</p>}
+                </li>
+              ))}
+            </ul>
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              setBusy(true);
+              void supabase().rpc('life_milestone_add', { p_fight: active.id, p_title: stone, p_condition: null, p_due: null, p_weight: 1 })
+                .then(({ error }) => { setBusy(false); setMessage(error ? error.message : 'Milestone added.'); if (!error) setStone(''); return load(); });
+            }}>
+              <label>Milestone<input className="field" value={stone} onChange={(event) => setStone(event.target.value)} /></label>
+              <button className="btn" type="submit" style={{ minHeight: 44 }} disabled={busy || !stone.trim()}>Add milestone</button>
+            </form>
+            <label>What changed?<textarea className="field" value={changed} onChange={(event) => setChanged(event.target.value)} /></label>
+            <button className="btn" type="button" style={{ minHeight: 44 }} disabled={busy || !changed.trim()} onClick={() => void supabase().rpc('life_boss_reflect', { p_id: active.id, p_status: 'won', p_reflection: changed }).then(({ error }) => { setMessage(error ? error.message : 'Boss fight updated.'); return load(); })}>Mark won</button>
           </article>
         ) : (
           <form onSubmit={(event) => void startFight(event)}>
             <p>Not set yet</p>
-            <label>Title<input className="field" maxLength={120} value={fightTitle} onChange={(event) => setFightTitle(event.target.value)} required /></label>
-            <label>Description<input className="field" maxLength={2000} value={fightNote} onChange={(event) => setFightNote(event.target.value)} /></label>
-            <label>Start<input className="field" type="date" value={fightStart} onChange={(event) => setFightStart(event.target.value)} /></label>
-            <label>End<input className="field" type="date" value={fightEnd} onChange={(event) => setFightEnd(event.target.value)} /></label>
-            <label>Target count<input className="field" type="number" min={1} value={fightTarget} onChange={(event) => setFightTarget(event.target.value)} /></label>
-            <button className="btn" type="submit" disabled={busy}>Start boss fight</button>
+            <label>Title<input className="field" value={fightTitle} onChange={(event) => setFightTitle(event.target.value)} required /></label>
+            <button className="btn" type="submit" style={{ minHeight: 44 }} disabled={busy}>Start boss fight</button>
           </form>
         )}
-        {history.length > 0 && (
-          <div aria-label="Past boss fights">
-            <h2>History</h2>
-            {history.map((fight) => <p key={fight.id}>{fight.title} · {fight.status} · {bossProgressLabel(fight.done, fight.target)}</p>)}
-          </div>
-        )}
       </section>
+      <section className="panel" aria-label="Daily levers">
+        <h2>Daily levers</h2>
+        <ul>
+          {DAILY_LEVERS.map((lever) => (
+            <li key={lever.key}>
+              {lever.title}
+              {lever.key === 'lights_out' && <span className="muted"> · Uses the existing Lights Out record</span>}
+              {lever.key === 'money_move' && <span className="muted"> · {board?.moneyMove ? 'Verified today' : 'Not verified today'}</span>}
+              {lever.key === 'clean_day' && <span className="muted"> · Clean streak {board?.cleanStreak ?? 'unknown'}</span>}
+              {lever.key !== 'lights_out' && lever.key !== 'money_move' && (
+                <button className="btn ghost" type="button" style={{ minHeight: 44 }} disabled={busy} onClick={() => void supabase().rpc('life_lever_enable', { p_key: lever.key, p_title: lever.title }).then(() => supabase().rpc('life_lever_tick', { p_key: lever.key, p_kind: 'done' })).then(() => load())}>Tick</button>
+              )}
+              {lever.key === 'clean_day' && (
+                <>
+                  <button className="btn ghost" type="button" style={{ minHeight: 44 }} disabled={busy} onClick={() => void supabase().rpc('life_lever_tick', { p_key: 'clean_day', p_kind: 'urge' }).then(() => load())}>Urge rule</button>
+                  <button className="btn ghost" type="button" style={{ minHeight: 44 }} disabled={busy} onClick={() => void supabase().rpc('life_lever_tick', { p_key: 'clean_day', p_kind: 'slip' }).then(() => load())}>Slip</button>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <details className="panel">
+        <summary style={{ minHeight: 44 }}>Vision and rules</summary>
+        <p>Anti-vision: {lifeMapText(board?.antiVision)}</p>
+        <p>Vision: {lifeMapText(board?.vision)}</p>
+        <p>Identity: {lifeMapText(board?.identity)}</p>
+        <p>Constraints: {board?.constraints?.length ? board.constraints.join(' · ') : lifeMapText(null)}</p>
+        <p className="muted">{board?.snapshots ?? 0} saved versions. Saving adds a dated copy.</p>
+        {editing ? (
+          <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
+            {(['antiVision', 'vision', 'identity', 'mission1y'] as const).map((key) => (
+              <label key={key}>{key}<textarea className="field" placeholder={LIFE_MAP_PROMPTS[key]} value={draft[key]} onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.value }))} /></label>
+            ))}
+            <label>Constraints<textarea className="field" placeholder={LIFE_MAP_PROMPTS.constraints} value={draft.constraints} onChange={(event) => setDraft((current) => ({ ...current, constraints: event.target.value }))} /></label>
+            <button className="btn" type="submit" style={{ minHeight: 44 }} disabled={busy}>Save</button>
+            <button className="btn ghost" type="button" style={{ minHeight: 44 }} onClick={() => setEditing(false)}>Cancel</button>
+          </form>
+        ) : (
+          <button className="btn" type="button" style={{ minHeight: 44 }} onClick={() => setEditing(true)}>{empty ? 'Build my map' : 'Review map'}</button>
+        )}
+      </details>
       {message && <p className="message" role="status">{message}</p>}
     </main>
   );
