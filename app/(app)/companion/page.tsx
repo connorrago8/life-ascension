@@ -15,6 +15,7 @@ import { PixelAvatar } from '../../../components/PixelAvatar';
 import { Tutorial } from './Tutorial';
 import { IzzyStoryTutorial } from '../../../components/companion/IzzyStoryTutorial';
 import { IzzyProfileCard } from '../../../components/companion/IzzyProfileCard';
+import { QuestDeck } from '../../../components/companion/QuestDeck';
 import { IZZY_TUTORIAL_STORAGE_KEY, izzyTutorialAlreadySeen } from '../../../lib/companionAccess';
 
 type Bond = {
@@ -32,6 +33,7 @@ type QuestRow = {
   description: string | null;
   dueOn: string | null;
   rewardText: string | null;
+  reward?: { body?: string; status?: string } | null;
   status: 'sent' | 'accepted' | 'declined' | 'completed';
   cadence?: string | null;
   instanceId?: string | null;
@@ -254,6 +256,9 @@ export default function CompanionPage() {
         </section>
       )}
       {board?.bond?.status === 'active' && board.bond.role === 'companion' && (
+        <QuestDeck onReview={() => { window.location.assign('/companion/quests'); }} onEdit={() => { window.location.assign('/companion/quests'); }} />
+      )}
+      {board?.bond?.status === 'active' && board.bond.role === 'companion' && (
         <>
           <section className="panel companion-card">
             <h2>Your identity</h2>
@@ -445,7 +450,7 @@ export default function CompanionPage() {
             <article className="companion-quest" key={quest.id}>
               <h3>{quest.title}</h3>
               {quest.description && <p>{quest.description}</p>}
-              <p className="muted">{board.bond?.role === 'companion' ? companionStatusLabel(quest.status) : quest.status}{quest.dueOn ? ` · due ${quest.dueOn}` : ''}{quest.rewardText ? ` · reward: ${quest.rewardText}` : ''}</p>
+              <p className="muted">{board.bond?.role === 'companion' ? companionStatusLabel(quest.status) : quest.status}{quest.dueOn ? ` · due ${quest.dueOn}` : ''}{quest.reward?.body ? ` · Reward from Izzy: ${quest.reward.body}` : ''}</p>
               {board.bond?.role === 'inviter' && quest.status === 'accepted' && !future && (
                 <button className="btn" type="button" disabled={busy} onClick={() => void run(async () => {
                   const { data, error } = await supabase().rpc('companion_complete_quest', { p_quest: quest.id });

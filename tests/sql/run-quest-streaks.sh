@@ -49,6 +49,8 @@ psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/season_events_smoke.sql"
 echo "PASS season_events_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/appearance_smoke.sql" | grep -q 'appearance smoke passed'
 echo "PASS appearance_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/reward_inbox_smoke.sql" | grep -q 'reward inbox smoke passed'
+echo "PASS reward_inbox_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/wardrobe_stacking_smoke.sql" | grep -q 'wardrobe stacking smoke passed'
 echo "PASS wardrobe_stacking_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/couple_features_smoke.sql" | grep -q 'couple features smoke passed'
