@@ -5,6 +5,7 @@ import {RecentQuestStrip} from '../../../components/ascension/RecentQuestStrip';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import '../../preview/preview.css';
 import '../../refero.css';
+import Link from 'next/link';
 import { AdventurerCosmeticTrack } from '../../../components/AdventurerCosmeticTrack';
 import { COSMETIC_LOOK_LEVEL, COSMETIC_LOOK_WORN } from '../../../lib/adventurerCosmetics';
 import { CharacterScreen } from '../../../components/preview/CharacterScreen';
@@ -214,6 +215,8 @@ export default function CharacterPage() {
         </p>
       )}
 
+      <p><Link href="/create-hero">Refine Appearance</Link></p>
+      <p>Changes won't affect your progress.</p>
       <AdventurerCosmeticTrack
         level={state.preview && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('cosmeticLook') === '1' ? COSMETIC_LOOK_LEVEL : progress.level}
         wornIds={state.preview && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('cosmeticLook') === '1' ? COSMETIC_LOOK_WORN : wornIds}

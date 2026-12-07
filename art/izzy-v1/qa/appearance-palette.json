@@ -1,0 +1,8 @@
+{
+  "base_body": {
+    "recolor": ["#dba47c", "#c4926a", "#8d5e42", "#00f0ff"],
+    "present_but_not_recolored": ["#101218", "#2e3446"]
+  },
+  "base_rear": { "recolor": ["#101218"] },
+  "base_front": { "recolor": ["#101218", "#2e3446"] }
+}
