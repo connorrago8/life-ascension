@@ -14,7 +14,7 @@ const LAYER: Record<string, string> = {
 export function CompanionLook({ worn, size = 96 }: { worn: readonly string[]; size?: number }) {
   return (
     <div className="companion-look" style={{ width: size, height: size }}>
-      <PixelAvatar who="izzy" size={size} alt="Izzy, a pixel princess with a silver tiara" />
+      <PixelAvatar who="izzy" size={size} alt="Izzy" />
       {worn.map((id) => (
         LAYER[id] ? <span key={id} className={`companion-layer layer-${LAYER[id]}`} aria-hidden="true" /> : null
       ))}

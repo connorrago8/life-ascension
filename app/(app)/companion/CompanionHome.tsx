@@ -139,7 +139,7 @@ export function CompanionHome({
         {(board.notices ?? []).length === 0 && <p className="muted">Nothing new.</p>}
         {(board.notices ?? []).map((item) => (
           <div className="companion-quest" key={item.id}>
-            {item.kind === 'completed' && <PixelAvatar who="izzy" size={40} alt="Izzy, smiling in her tiara" />}
+            {item.kind === 'completed' && <PixelAvatar who="izzy" size={40} alt="Izzy" />}
             <p>{item.kind === 'thanks' ? `Thank you for ${item.title ?? 'that quest'}` : `Marked done: ${item.title ?? 'A quest'}`}</p>
             {izzy && item.kind === 'completed' && item.questId && (
               <button className="btn" type="button" disabled={busy} onClick={() => void call(async () => {

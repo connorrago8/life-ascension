@@ -187,16 +187,16 @@ export default function CompanionPage() {
       <Link className="btn ghost companion-back" href="/">Back</Link>
       <header>
         <div className="eyebrow">LIFE ASCENSION</div>
-        <h1>Companion</h1>
-        <p className="muted">Invite one person. They use their own account. Quests use the normal 10 XP streak.</p>
+        <h1>Izzy</h1>
+        <p className="muted">Invite one person. They use their own account. Her activities are 5, 10, or 20 XP. A couple quest pays her 10.</p>
       </header>
       {!ready && <p>Loading…</p>}
       {ready && !signedIn && (
         <section className="panel companion-card">
           <h2>Sign in first</h2>
           <p className="muted">An invitation does not share your account.</p>
-          <Link className="btn" href={`/login?mode=signup&next=${encodeURIComponent(code ? companionInvitePath(code) : '/companion')}`}>Create account</Link>
-          <Link className="btn ghost" href={`/login?next=${encodeURIComponent(code ? companionInvitePath(code) : '/companion')}`}>Sign in</Link>
+          <Link className="btn" href={`/login?mode=signup&next=${encodeURIComponent(code ? companionInvitePath(code) : '/izzy')}`}>Create account</Link>
+          <Link className="btn ghost" href={`/login?next=${encodeURIComponent(code ? companionInvitePath(code) : '/izzy')}`}>Sign in</Link>
         </section>
       )}
       {board && (!board.bond || board.bond.status === 'revoked') && (
@@ -276,7 +276,7 @@ export default function CompanionPage() {
         <>
           <section className="panel companion-card">
             <h2>Your identity</h2>
-            <PixelAvatar who="izzy" size={72} alt="Izzy, a pixel princess with a silver tiara" />
+            <PixelAvatar who="izzy" size={72} alt="Izzy" />
             <form onSubmit={(event) => {
               event.preventDefault();
               void run(async () => {

@@ -19,7 +19,10 @@ test('companion avatars are small cosmetic portraits with pixelated rendering an
   const board = read('components/quests/PersonalQuestBoard.tsx');
   assert.match(css, /image-rendering:\s*pixelated/);
   assert.match(avatar, /alt=\{alt\}/);
-  assert.match(page, /alt="Izzy, a pixel princess with a silver tiara"/);
+  assert.match(page, /alt="Izzy"/);
+  assert.doesNotMatch(page, /tiara/);
+  assert.doesNotMatch(read('components/companion/CompanionLook.tsx'), /tiara/);
+  assert.doesNotMatch(home, /tiara/);
   assert.match(story, /alt="Connor's hero, a pixel knight in silver armor"/);
   assert.match(page, /IzzyStoryTutorial/);
   assert.match(home, /who="connor"/);

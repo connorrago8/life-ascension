@@ -40,7 +40,7 @@ export function IzzyStoryTutorial({
       cards={[
         { title: 'Your story starts here, Izzy.', body: 'Small things count. Every moment you log adds to your journey, and every level brings a new way to make your character your own.', nextLabel: 'Enter my story', jumpTo: 3, secondary: 'How it works', secondaryIndex: 1, art: (
           <div className="avatar-pair">
-            <PixelAvatar who="izzy" size={72} alt="Izzy, a pixel princess with a silver tiara" />
+            <PixelAvatar who="izzy" size={72} alt="Izzy" />
             <PixelAvatar who="connor" size={72} alt="Connor's hero, a pixel knight in silver armor" />
           </div>
         ) },
