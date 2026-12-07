@@ -56,7 +56,7 @@ const PREVIEW_QUESTS: Quest[] = COUPLE_QUEST_PACK.slice(0, 4).map((quest, index)
   steps: [],
 }));
 
-export default function TogetherQuestPanel({ plansOnly = false }: { plansOnly?: boolean }) {
+export default function TogetherQuestPanel({ plansOnly = false, viewer = 'owner' }: { plansOnly?: boolean; viewer?: 'owner' | 'companion' }) {
   const [section, setSection] = useState<'tasks'|'dates'|'recap'>('tasks');
   const [preview, setPreview] = useState(false);
   const [ready, setReady] = useState(false);
@@ -129,7 +129,7 @@ export default function TogetherQuestPanel({ plansOnly = false }: { plansOnly?: 
       {preview && <p className="streak-shield" role="status">{shieldLabel('used', { doneToday: false })}</p>}
       {(plansOnly || section==='recap') && (sunday || preview) && (
         <section className="couple-card" aria-label="Sunday recap">
-          {preview ? <SundayRecapCard previewFacts={previewRecap} /> : <SundayRecapCard />}
+          {preview ? <SundayRecapCard previewFacts={previewRecap} viewer={plansOnly ? 'companion' : viewer} /> : <SundayRecapCard viewer={plansOnly ? 'companion' : viewer} />}
         </section>
       )}
       {!plansOnly && section==='tasks' && <CoupleQuestBrowser />}

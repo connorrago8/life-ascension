@@ -451,5 +451,5 @@ function AssignToPartner({companion}:{companion:boolean}){
  return <form onSubmit={event=>{void send(event);}}><h2>Assign to {partner}</h2><label htmlFor="assign-title">Quest</label><input id="assign-title" className="field" maxLength={120} required value={text} onChange={event=>setText(event.target.value)}/><label htmlFor="assign-note">Note</label><input id="assign-note" className="field" maxLength={500} value={note} onChange={event=>setNote(event.target.value)}/><label>Cadence<select className="field" value={cadence} onChange={event=>setCadence(event.target.value==='weekly'?'weekly':'daily')}><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label><button className="btn" disabled={busy||!text.trim()}>Send</button>{status&&<p className="message" role="status">{status}</p>}</form>;
 }
 function TogetherPlans(){
- return <TogetherQuestPanel plansOnly/>;
+ return <TogetherQuestPanel plansOnly viewer="companion"/>;
 }

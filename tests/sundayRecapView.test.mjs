@@ -29,7 +29,9 @@ const facts = {
 
 test('Izzy’s recap omits Connor’s numbers and private finance or health fields', () => {
   const html = renderRecap(facts, 'companion');
-  assert.match(read('app/(app)/companion/home/page.tsx'), /SundayRecapCard viewer="companion"/);
+  assert.match(read('app/(app)/companion/CompanionHome.tsx'), /SundayRecapCard viewer="companion"/);
+  assert.match(read('components/quests/PersonalQuestBoard.tsx'), /TogetherQuestPanel plansOnly viewer="companion"/);
+  assert.match(read('components/quests/TogetherQuestPanel.tsx'), /viewer=\{plansOnly \? 'companion' : viewer\}/);
   assert.match(read('app/(app)/page.tsx'), /SundayRecapCard viewer="owner"/);
   assert.match(read('components/couple/SundayRecapCard.tsx'), /homeRecapLines\(facts, viewer\)/);
   assert.doesNotMatch(html, /Connor/);
@@ -41,6 +43,11 @@ test('Izzy’s recap omits Connor’s numbers and private finance or health fiel
   assert.match(html, /Together: 1 couple quests/);
   const owner = homeRecapLines(facts, 'owner').join('\n');
   assert.match(owner, /Connor: \+40 XP/);
+  const push = read('supabase/migrations/202611140003_engagement_pwa_push.sql');
+  const questPush = push.slice(push.indexOf('engagement_on_companion_quest'), push.indexOf('engagement_on_xp_award'));
+  assert.match(questPush, /New quest:/);
+  assert.match(questPush, /Completed:/);
+  assert.doesNotMatch(questPush, /xp|level|streak/i);
 });
 
 test('missing recap numbers stay unknown', () => {
