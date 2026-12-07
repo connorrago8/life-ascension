@@ -196,6 +196,5 @@ end $$;
 
 \ir ../../supabase/rollbacks/202612060030_couple_goals_date_plans_down.sql
 \ir ../../supabase/migrations/202612060030_couple_goals_date_plans.sql
-\ir ../../supabase/rollbacks/202612060030_couple_goals_date_plans_down.sql
 
 select 'couple goals smoke passed' as result;

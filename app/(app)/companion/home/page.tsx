@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CompanionHero } from '../../../../components/companion/CompanionHero';
 import { useCompanionWardrobe } from '../../../../components/companion/CompanionWardrobe';
+import { HeartsMeter } from '../../../../components/couple/HeartsMeter';
 import { SundayRecapCard } from '../../../../components/couple/SundayRecapCard';
 import { IzzyStoryTutorial } from '../../../../components/companion/IzzyStoryTutorial';
 import { COMPANION_LOG_RECEIPT_KEY, IZZY_TUTORIAL_STORAGE_KEY, activityReceiptMessage, izzyTutorialAlreadySeen, type ActivityReceipt } from '../../../../lib/companionAccess';
@@ -71,6 +72,7 @@ export default function CompanionModeHome() {
     <main className="wrap companion-page companion-mode-home">
       <section className="cq-hero-card">
         <CompanionHero worn={worn} label={name} />
+        <HeartsMeter compact />
         <div>
           <p className="cq-kicker">{title || 'Companion'}</p>
           <h1>{name}</h1>

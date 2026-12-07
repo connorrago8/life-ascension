@@ -38,6 +38,11 @@
 
 .couple-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
+.hearts-pips { display: flex; gap: 4px; margin: 8px 0; }
+.hearts-pip { width: 14px; height: 14px; border: 1px solid #c9a227; }
+.hearts-pip.on { background: #c9a227; }
+.hearts-compact { margin: 8px 0 0; }
+
 .couple-page .btn {
   background: var(--la-mist, #d0d6e0);
   color: var(--la-iron, #454647);

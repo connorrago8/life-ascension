@@ -57,11 +57,14 @@ psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/couple_features_smoke.sq
 echo "PASS couple_features_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/couple_goals_smoke.sql" | grep -q 'couple goals smoke passed'
 echo "PASS couple_goals_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/relationship_hearts_smoke.sql" | grep -q 'relationship hearts smoke passed'
+echo "PASS relationship_hearts_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/companion_self_log_smoke.sql" | grep -q "companion self log smoke passed"
 echo "PASS companion_self_log_smoke.sql"
 DB="$db" bash "$root/tests/sql/streak_shield_concurrency.sh"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/supabase/rollbacks/20261112034218_companion_self_activity_logging_down.sql" >/dev/null
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/supabase/rollbacks/20261112021439_design_pack_v2_down.sql" >/dev/null
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/supabase/rollbacks/202612060030_couple_goals_date_plans_down.sql" >/dev/null
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/supabase/rollbacks/20261112020810_couple_features_down.sql" >/dev/null
 psql -v ON_ERROR_STOP=1 -q -d "$db" <<'SQL'
 do $$ begin

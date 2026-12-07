@@ -12,6 +12,7 @@ import { DateNightOffer } from '../../../components/couple/DateNightOffer';
 import { DatePlanner } from '../../../components/couple/DatePlanner';
 import { DatePlans } from '../../../components/couple/DatePlans';
 import { GoalsPanel } from '../../../components/couple/GoalsPanel';
+import { HeartsMeter } from '../../../components/couple/HeartsMeter';
 import { gameDayParts, weekStart } from '../../../lib/questStreak';
 import { supabase } from '../../../lib/supabase';
 import { PixelAvatar } from '../../../components/PixelAvatar';
@@ -233,6 +234,7 @@ export default function CompanionPage() {
       {board?.bond && board.bond.status !== 'revoked' && (
         <section className="panel companion-card">
           <h2>{board.bond.status === 'active' ? 'Connected' : board.bond.status === 'pending' ? 'Invitation pending' : 'Connection closed'}</h2>
+          {board.bond.status === 'active' && <HeartsMeter />}
           {board.bond.partnerName && <p>{board.bond.partnerName}{board.bond.partnerTitle ? ` · ${board.bond.partnerTitle}` : ''}</p>}
           {freshCode && board.bond.status === 'pending' && (
             <div>
