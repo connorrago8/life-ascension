@@ -61,6 +61,8 @@ psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/recap_privacy_smoke.sql"
 echo "PASS recap_privacy_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/recap_math_smoke.sql" | grep -q 'recap math smoke passed'
 echo "PASS recap_math_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/izzy_profile_smoke.sql" | grep -q 'izzy profile smoke passed'
+echo "PASS izzy_profile_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/couple_goals_smoke.sql" | grep -q 'couple goals smoke passed'
 echo "PASS couple_goals_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/couple_checkins_smoke.sql" | grep -q 'couple checkins smoke passed'
