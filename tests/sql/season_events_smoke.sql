@@ -21,6 +21,7 @@ begin
   select count(*) into xp_rows from public.xp_ledger;
   select count(*) into cxp_rows from public.companion_xp_ledger;
   select count(*) into activities from public.companion_activities;
+  assert (select count(*) from public.season_event_quests where role = 'couple') = 12, 'twelve couple prompts';
 
   insert into public.quests(owner_id, title, domain, cadence, scheduled_for, quest_type)
   values (connor, 'Light a quiet corner', 'home', 'once', '2026-01-10', 'scheduled');
