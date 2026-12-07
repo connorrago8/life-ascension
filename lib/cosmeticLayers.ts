@@ -1,3 +1,5 @@
+import { SEASON_EVENTS } from './seasonEvents.ts';
+
 /** Canonical wear slots. Legacy catalog `slot` values stay as they are. */
 
 export type LayerRole = 'item' | 'full_outfit';
@@ -146,8 +148,14 @@ export const WEAR_SLOT_BY_ID: {
   companion: Record<string, WearMeta>;
   adventurer: Record<string, WearMeta>;
 } = {
-  companion: Object.fromEntries(IZZY.map((item) => [item.id, metaFor(item.id, item.legacySlot, item.unlockLevel, item.grantKind)])),
-  adventurer: Object.fromEntries(CONNOR.map((item) => [item.id, metaFor(item.id, item.legacySlot, item.unlockLevel, 'level')])),
+  companion: {
+    ...Object.fromEntries(IZZY.map((item) => [item.id, metaFor(item.id, item.legacySlot, item.unlockLevel, item.grantKind)])),
+    ...Object.fromEntries(SEASON_EVENTS.map((event) => [event.id, { wearSlot: event.wearSlot, layerRole: 'item' as const, legacySlot: event.legacySlot, unlockLevel: 1 }])),
+  },
+  adventurer: {
+    ...Object.fromEntries(CONNOR.map((item) => [item.id, metaFor(item.id, item.legacySlot, item.unlockLevel, 'level')])),
+    ...Object.fromEntries(SEASON_EVENTS.map((event) => [event.id, { wearSlot: event.wearSlot, layerRole: 'item' as const, legacySlot: event.legacySlot, unlockLevel: 1 }])),
+  },
 };
 
 /** Body-tattoo pairs whose strips overlap. Connor mirrors Izzy by unlock level. */

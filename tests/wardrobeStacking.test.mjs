@@ -9,17 +9,21 @@ import { visibleCosmeticIds } from '../lib/adventurerCosmetics.ts';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('wear slots cover Izzy and Connor without changing legacy slots', () => {
-  assert.equal(PASS_TIERS.length, 27);
-  assert.equal(ADVENTURER_COSMETICS.length, 25);
+  const izzyLevel = PASS_TIERS.filter((tier) => tier.grantKind !== 'event');
+  const connorLevel = ADVENTURER_COSMETICS.filter((tier) => tier.grantKind !== 'event');
+  assert.equal(izzyLevel.length, 27);
+  assert.equal(connorLevel.length, 25);
+  assert.equal(PASS_TIERS.length, 39);
+  assert.equal(ADVENTURER_COSMETICS.length, 37);
   const migration = read('supabase/migrations/202612060040_wardrobe_stacking.sql');
   for (const slot of WEAR_SLOTS) assert.match(migration, new RegExp(`'${slot.wearSlot}'`));
-  for (const tier of PASS_TIERS) {
+  for (const tier of izzyLevel) {
     const meta = WEAR_SLOT_BY_ID.companion[tier.id];
     assert.equal(meta.legacySlot, tier.slot);
     assert.equal(meta.unlockLevel, tier.unlockLevel);
     assert.ok(WEAR_SLOTS.some((slot) => slot.wearSlot === meta.wearSlot));
   }
-  for (const tier of ADVENTURER_COSMETICS) {
+  for (const tier of connorLevel) {
     const meta = WEAR_SLOT_BY_ID.adventurer[tier.id];
     assert.equal(meta.legacySlot, tier.slot);
     assert.equal(meta.unlockLevel, tier.unlockLevel);
@@ -34,7 +38,7 @@ test('wear slots cover Izzy and Connor without changing legacy slots', () => {
   assert.ok(sheet.z_order.includes('cos_held'));
   assert.equal(sheet.z_order.indexOf('cos_neck'), sheet.z_order.indexOf('cos_jacket') + 1);
   assert.equal(sheet.z_order.indexOf('cos_held'), sheet.z_order.indexOf('cos_gloves') + 1);
-  for (const tier of PASS_TIERS) {
+  for (const tier of izzyLevel) {
     const entry = sheet.cosmetics[tier.id];
     assert.equal(entry.wear_slot, WEAR_SLOT_BY_ID.companion[tier.id].wearSlot);
     assert.equal(entry.layer_role, WEAR_SLOT_BY_ID.companion[tier.id].layerRole);

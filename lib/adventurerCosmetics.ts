@@ -1,5 +1,6 @@
 import { WEAR_SLOT_BY_ID, WEAR_SLOT_LAYER, WEAR_SLOT_MAX } from './cosmeticLayers.ts';
 import { rarityForLevel, type Rarity } from './cosmeticRarity.ts';
+import { SEASON_EVENTS } from './seasonEvents.ts';
 
 /** Adventurer (Connor) cosmetic track.
  * Matches Izzy's cadence (every 2 levels through L50) but different pieces.
@@ -20,7 +21,10 @@ export type AdventurerSlot =
   | 'hip'
   | 'aura'
   | 'companion'
-  | 'back';
+  | 'back'
+  | 'gloves'
+  | 'held'
+  | 'scarf';
 
 export type AdventurerCosmetic = {
   id: string;
@@ -29,6 +33,7 @@ export type AdventurerCosmetic = {
   slot: AdventurerSlot;
   unlockLevel: number;
   rarity: Rarity;
+  grantKind?: 'level' | 'event';
 };
 
 /** IDs are stable. Labels follow the founder pack; slots moved to the shared architecture. */
@@ -60,10 +65,22 @@ const ADVENTURER_ROWS: readonly Omit<AdventurerCosmetic, 'rarity'>[] = [
   { id: 'legendary-coat', label: 'Obsidian Ascendant', description: 'Legendary black armor with aged-gold filigree.', slot: 'top', unlockLevel: 50 },
 ];
 
-export const ADVENTURER_COSMETICS: readonly AdventurerCosmetic[] = ADVENTURER_ROWS.map((item) => ({
-  ...item,
-  rarity: rarityForLevel(item.unlockLevel),
-}));
+export const ADVENTURER_COSMETICS: readonly AdventurerCosmetic[] = [
+  ...ADVENTURER_ROWS.map((item) => ({
+    ...item,
+    rarity: rarityForLevel(item.unlockLevel),
+    grantKind: 'level' as const,
+  })),
+  ...SEASON_EVENTS.map((event) => ({
+    id: event.id,
+    label: event.label,
+    description: event.label,
+    slot: event.legacySlot as AdventurerSlot,
+    unlockLevel: 1,
+    rarity: event.rarity,
+    grantKind: 'event' as const,
+  })),
+];
 
 /** Layout preview only. Not persisted and not a combat loadout. */
 export const COSMETIC_LOOK_LEVEL = 24;

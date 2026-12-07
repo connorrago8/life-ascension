@@ -257,6 +257,7 @@ function Tier({
             : ` · Level ${item.unlockLevel}`}
         </small>
         {replaces && <small>{replaces}</small>}
+        {item.id.startsWith('evt-') && <small>Art coming soon</small>}
       </span>
       {item.owned ? (
         <button className="btn ghost" type="button" aria-pressed={item.worn} disabled={busy} onClick={() => onWear?.(item.id, !item.worn)}>

@@ -15,10 +15,10 @@ begin
   assert (select count(*) from public.companion_cosmetic_catalog where grant_kind = 'level' and rarity = 'rare') = 7, 'izzy rare';
   assert (select count(*) from public.companion_cosmetic_catalog where grant_kind = 'level' and rarity = 'epic') = 8, 'izzy epic';
   assert (select count(*) from public.companion_cosmetic_catalog where grant_kind = 'level' and rarity = 'legendary') = 5, 'izzy legendary';
-  assert (select count(*) from public.adventurer_cosmetic_catalog where rarity = 'common') = 5, 'connor common';
-  assert (select count(*) from public.adventurer_cosmetic_catalog where rarity = 'rare') = 7, 'connor rare';
-  assert (select count(*) from public.adventurer_cosmetic_catalog where rarity = 'epic') = 8, 'connor epic';
-  assert (select count(*) from public.adventurer_cosmetic_catalog where rarity = 'legendary') = 5, 'connor legendary';
+  assert (select count(*) from public.adventurer_cosmetic_catalog where grant_kind = 'level' and rarity = 'common') = 5, 'connor common';
+  assert (select count(*) from public.adventurer_cosmetic_catalog where grant_kind = 'level' and rarity = 'rare') = 7, 'connor rare';
+  assert (select count(*) from public.adventurer_cosmetic_catalog where grant_kind = 'level' and rarity = 'epic') = 8, 'connor epic';
+  assert (select count(*) from public.adventurer_cosmetic_catalog where grant_kind = 'level' and rarity = 'legendary') = 5, 'connor legendary';
   assert (select rarity from public.companion_cosmetic_catalog where id = 'neon-yoga-wrap') = 'rare';
   begin
     update public.companion_cosmetic_catalog set rarity = 'legendary' where id = 'fingerless-gloves';

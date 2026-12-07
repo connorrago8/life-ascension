@@ -12,8 +12,9 @@ test('rarity bands match for Izzy and Connor and stay text-only', () => {
   const bands = { common: 0, rare: 0, epic: 0, legendary: 0 };
   for (const item of level) bands[item.rarity] += 1;
   assert.deepEqual(bands, { common: 5, rare: 7, epic: 8, legendary: 5 });
-  assert.equal(ADVENTURER_COSMETICS.length, 25);
-  for (const item of ADVENTURER_COSMETICS) {
+  const connorLevel = ADVENTURER_COSMETICS.filter((item) => item.grantKind !== 'event');
+  assert.equal(connorLevel.length, 25);
+  for (const item of connorLevel) {
     const izzy = level.find((tier) => tier.unlockLevel === item.unlockLevel);
     assert.equal(item.rarity, izzy.rarity);
     assert.equal(item.rarity, rarityForLevel(item.unlockLevel));

@@ -27,7 +27,7 @@ test('battle pass uses the dark style track and the tactical Nightcat Headset', 
   assert.doesNotMatch(applied, /fingerless-gloves/);
   const sql = read('supabase/migrations/20261112013453_companion_dark_catalog.sql');
   for (const tier of PASS_TIERS) {
-    if (tier.id === 'nightcat-headset') continue;
+    if (tier.id === 'nightcat-headset' || tier.grantKind === 'event') continue;
     assert.match(sql, new RegExp(`'${tier.id}'`));
   }
   assert.doesNotMatch(sql, /cat-ear-headset|nightcat-headset/);

@@ -34,6 +34,7 @@ select '00000000-0000-0000-0000-00000000f601', slot, id
 from (
   select distinct on (slot) slot, id
   from public.companion_cosmetic_catalog
+  where grant_kind is distinct from 'event'
   order by slot, unlock_level, id
 ) one;
 
@@ -42,6 +43,7 @@ select '00000000-0000-0000-0000-00000000f602', slot, id
 from (
   select distinct on (slot) slot, id
   from public.adventurer_cosmetic_catalog
+  where unlock_level >= 2
   order by slot, unlock_level, id
 ) one;
 
@@ -63,9 +65,9 @@ begin
   assert public.companion_level_for_xp(public._companion_lifetime_xp(izzy)) >= 50, 'izzy fixture reaches 50';
   assert public.level_for_xp(public.lifetime_xp_total(connor)) >= 50, 'connor fixture reaches 50';
   assert (select count(*) from public.companion_worn_cosmetics where owner_id = izzy)
-    = (select count(distinct slot) from public.companion_cosmetic_catalog), 'legacy worn rows survived';
+    = (select count(distinct slot) from public.companion_cosmetic_catalog where grant_kind is distinct from 'event'), 'legacy worn rows survived';
   assert (select count(*) from public.adventurer_worn where user_id = connor)
-    = (select count(distinct slot) from public.adventurer_cosmetic_catalog), 'connor worn rows survived';
+    = (select count(distinct slot) from public.adventurer_cosmetic_catalog where unlock_level >= 2), 'connor worn rows survived';
   assert (select count(*) from public.companion_owned_cosmetics where owner_id = izzy)
     = (select count(*) from public.companion_cosmetic_catalog), 'owned rows survived';
   select count(*) into owned_before from public.companion_owned_cosmetics where owner_id = izzy;

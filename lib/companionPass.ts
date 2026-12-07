@@ -1,4 +1,5 @@
 import { rarityForLevel, type Rarity } from './cosmeticRarity.ts';
+import { SEASON_EVENTS } from './seasonEvents.ts';
 
 /** Cosmetic battle pass. Levels follow lib/level.ts. The server grants rows; this list is the art and the order.
  * Approved Style Track: Baldur’s Gate 3 × dark cyberpunk. Adult proportions. Nothing auto-equips.
@@ -19,7 +20,9 @@ export type PassSlot =
   | 'aura'
   | 'companion'
   | 'back'
-  | 'accessory';
+  | 'accessory'
+  | 'held'
+  | 'scarf';
 
 export type PassTier = {
   id: string;
@@ -27,7 +30,7 @@ export type PassTier = {
   description?: string;
   slot: PassSlot;
   unlockLevel: number;
-  grantKind: 'level' | 'activity';
+  grantKind: 'level' | 'activity' | 'event';
   activityKey?: string;
   activityNeed?: number;
   rarity: Rarity;
@@ -70,10 +73,20 @@ const PASS_TIER_ROWS: readonly Omit<PassTier, 'rarity'>[] = [
   { id: 'rune-cleaning-drone', label: 'Rune cleaning drone', slot: 'companion', unlockLevel: 1, grantKind: 'activity', activityKey: 'dishes', activityNeed: 10 },
 ];
 
-export const PASS_TIERS: readonly PassTier[] = PASS_TIER_ROWS.map((tier) => ({
-  ...tier,
-  rarity: rarityForLevel(tier.unlockLevel, tier.grantKind),
-}));
+export const PASS_TIERS: readonly PassTier[] = [
+  ...PASS_TIER_ROWS.map((tier) => ({
+    ...tier,
+    rarity: rarityForLevel(tier.unlockLevel, tier.grantKind),
+  })),
+  ...SEASON_EVENTS.map((event) => ({
+    id: event.id,
+    label: event.label,
+    slot: event.legacySlot as PassSlot,
+    unlockLevel: 1,
+    grantKind: 'event' as const,
+    rarity: event.rarity,
+  })),
+];
 
 export const COMPLETED_OPEN_KEY = 'la.companion.completedOpen';
 

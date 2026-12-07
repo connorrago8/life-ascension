@@ -11,17 +11,24 @@ update public.companion_cosmetic_catalog set rarity = case
   when unlock_level <= 10 then 'common'
   when unlock_level <= 24 then 'rare'
   when unlock_level <= 40 then 'epic'
-  else 'legendary' end;
+  else 'legendary' end
+where grant_kind in ('level', 'activity');
 update public.adventurer_cosmetic_catalog set rarity = case
   when unlock_level <= 10 then 'common'
   when unlock_level <= 24 then 'rare'
   when unlock_level <= 40 then 'epic'
-  else 'legendary' end;
+  else 'legendary' end
+where unlock_level >= 2;
 
 alter table public.companion_cosmetic_catalog alter column rarity set default 'common';
-alter table public.companion_cosmetic_catalog alter column rarity set not null;
 alter table public.adventurer_cosmetic_catalog alter column rarity set default 'common';
-alter table public.adventurer_cosmetic_catalog alter column rarity set not null;
+do $$ begin
+  if not exists (select 1 from public.companion_cosmetic_catalog where rarity is null)
+     and not exists (select 1 from public.adventurer_cosmetic_catalog where rarity is null) then
+    alter table public.companion_cosmetic_catalog alter column rarity set not null;
+    alter table public.adventurer_cosmetic_catalog alter column rarity set not null;
+  end if;
+end $$;
 
 create function public.cosmetic_rarity_fixed()
 returns trigger

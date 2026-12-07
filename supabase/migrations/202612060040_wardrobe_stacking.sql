@@ -64,18 +64,28 @@ update public.adventurer_cosmetic_catalog set
     when 34 then 'torso' when 36 then 'body_tattoo' when 38 then 'back' when 40 then 'companion_effect'
     when 42 then 'armor' when 44 then 'body_tattoo' when 46 then 'hair' when 48 then 'aura'
     when 50 then 'torso' else wear_slot end,
-  layer_role = case when unlock_level = 50 then 'full_outfit' else 'item' end;
+  layer_role = case when unlock_level = 50 then 'full_outfit' else 'item' end
+where unlock_level >= 2;
 
 do $$ begin
-  if exists (select 1 from public.companion_cosmetic_catalog where wear_slot is null) then
+  if exists (
+    select 1 from public.companion_cosmetic_catalog
+    where wear_slot is null and grant_kind is distinct from 'event'
+  ) then
     raise exception 'companion wear_slot backfill missed a row';
   end if;
-  if exists (select 1 from public.adventurer_cosmetic_catalog where wear_slot is null) then
+  if exists (
+    select 1 from public.adventurer_cosmetic_catalog
+    where wear_slot is null and unlock_level >= 2
+  ) then
     raise exception 'adventurer wear_slot backfill missed a row';
   end if;
+  if not exists (select 1 from public.companion_cosmetic_catalog where wear_slot is null)
+     and not exists (select 1 from public.adventurer_cosmetic_catalog where wear_slot is null) then
+    alter table public.companion_cosmetic_catalog alter column wear_slot set not null;
+    alter table public.adventurer_cosmetic_catalog alter column wear_slot set not null;
+  end if;
 end $$;
-alter table public.companion_cosmetic_catalog alter column wear_slot set not null;
-alter table public.adventurer_cosmetic_catalog alter column wear_slot set not null;
 
 create table public.cosmetic_stack_conflicts (
   owner_kind text not null check (owner_kind in ('companion', 'adventurer')),
