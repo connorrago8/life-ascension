@@ -87,6 +87,7 @@ export default function CompanionPage() {
   const [questReward, setQuestReward] = useState('');
   const [activityTitle, setActivityTitle] = useState('');
   const [activityNote, setActivityNote] = useState('');
+  const [activityTier, setActivityTier] = useState<'small' | 'medium' | 'big'>('small');
   const [justType, setJustType] = useState(false);
   const [brainDump, setBrainDump] = useState('');
   const [drafts, setDrafts] = useState<QuestDraft[]>([]);
@@ -428,15 +429,17 @@ export default function CompanionPage() {
       {board?.bond?.status === 'active' && board.bond.role === 'inviter' && (
         <section className="panel companion-card">
           <h2>Log their real-life activity</h2>
-          <p className="muted">This awards their normal quest XP on their account. You can void it later.</p>
+          <p className="muted">Small is 5, medium is 10, and a big effort is 20. You can void it later.</p>
           <form onSubmit={(event) => {
             event.preventDefault();
             const requestId = crypto.randomUUID();
             void run(async () => {
-              const { data, error } = await supabase().rpc('companion_log_activity', {
+              const { data, error } = await supabase().rpc('companion_log_activity_v2', {
                 p_request: requestId,
                 p_title: activityTitle,
                 p_note: activityNote,
+                p_tier: activityTier,
+                p_recorded_on: null,
               });
               fail(error);
               const awarded = Number((data as { xpAwarded?: number }).xpAwarded ?? 0);
@@ -449,6 +452,12 @@ export default function CompanionPage() {
             <input id="activity-title" className="field" maxLength={120} value={activityTitle} onChange={(event) => setActivityTitle(event.target.value)} required />
             <label htmlFor="activity-note">Note (optional)</label>
             <textarea id="activity-note" className="field" maxLength={500} value={activityNote} onChange={(event) => setActivityNote(event.target.value)} />
+            <label htmlFor="activity-tier">Size</label>
+            <select id="activity-tier" className="field" value={activityTier} onChange={(event) => setActivityTier(event.target.value as 'small' | 'medium' | 'big')}>
+              <option value="small">Small · 5</option>
+              <option value="medium">Medium · 10</option>
+              <option value="big">Big · 20</option>
+            </select>
             <button className="btn" type="submit" disabled={busy || !activityTitle.trim()}>Log activity</button>
           </form>
         </section>

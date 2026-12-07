@@ -99,7 +99,9 @@ wait "$pid_c" || { cat "$tmp/c.err"; exit 1; }
 wait "$pid_d" || { cat "$tmp/d.err"; exit 1; }
 awarded=$(cat "$tmp/c.log" "$tmp/d.log" | sort | tr '\n' ' ')
 printf '%s\n' "$awarded" | grep -q '0'
-printf '%s\n' "$awarded" | grep -q '10'
+printf '%s\n' "$awarded" | grep -q '5'
 acts=$(psql -v ON_ERROR_STOP=1 -qAt -d "$db" -c "SELECT count(*) FROM public.xp_ledger WHERE owner_id = '$izzy' AND instance_id IN (SELECT instance_id FROM public.companion_activities WHERE title = 'Shared mile');")
-test "$acts" = "1" || { echo "activity rows $acts"; cat "$tmp/c.log" "$tmp/d.log"; exit 1; }
+test "$acts" = "0" || { echo "activity rows $acts"; cat "$tmp/c.log" "$tmp/d.log"; exit 1; }
+kept=$(psql -v ON_ERROR_STOP=1 -qAt -d "$db" -c "SELECT coalesce(sum(xp_awarded),0) FROM public.companion_activities WHERE title = 'Shared mile' AND voided_at IS NULL;")
+test "$kept" = "5" || { echo "activity xp $kept"; exit 1; }
 echo "PASS companion concurrency: one quest award and one activity award"
