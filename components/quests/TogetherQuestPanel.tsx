@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import '../../app/couple.css';
+import { CoupleQuestBrowser } from '../../components/couple/CoupleQuestBrowser';
 import { DatePlanner } from '../../components/couple/DatePlanner';
 import { SundayRecapCard } from '../../components/couple/SundayRecapCard';
 import { COUPLE_QUEST_PACK } from '../../lib/coupleQuestPack';
@@ -131,6 +132,7 @@ export default function TogetherQuestPanel({ plansOnly = false }: { plansOnly?: 
           {preview ? <SundayRecapCard previewFacts={previewRecap} /> : <SundayRecapCard />}
         </section>
       )}
+      {!plansOnly && section==='tasks' && <CoupleQuestBrowser />}
       {!plansOnly && section==='tasks'&&<details className="workspace-disclosure"><summary>Add shared task ideas</summary><section className="couple-card" aria-label="Starter pack">
         <h2>Starter pack</h2>
         <p className="muted">Fifteen shared quests. A second tap skips titles you already have.</p>

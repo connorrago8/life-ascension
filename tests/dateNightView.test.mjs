@@ -12,7 +12,12 @@ test('date filters combine without mutating the idea list', () => {
   assert.ok(homeEvenings.length > 0);
   assert.ok(homeEvenings.every((idea) => idea.cost === '$' && idea.duration === 'evening' && idea.setting === 'home'));
   assert.equal(DATE_NIGHT_IDEAS.map((idea) => idea.id).join(','), before);
-  assert.equal(DATE_NIGHT_IDEAS.length, 30);
+  assert.equal(DATE_NIGHT_IDEAS.slice(0, 30).length, 30);
+  assert.equal(DATE_NIGHT_IDEAS.length, 40);
+  assert.equal(DATE_NIGHT_IDEAS[29].title, 'Plan a dream trip');
+  const rainy = filterIdeas(DATE_NIGHT_IDEAS, { cost: null, duration: null, setting: null, rainy: true });
+  assert.deepEqual(rainy.map((idea) => idea.id), [31, 32, 35, 37]);
+  assert.ok(DATE_NIGHT_IDEAS.slice(30).every((idea) => idea.setting === 'home'));
 });
 
 test('next date is the earliest agreed future night', () => {
@@ -38,6 +43,9 @@ test('the planner is shared and the date cards stay free of finance and amounts'
   assert.match(page, /DatePlanner/);
   assert.match(page, /DatePlans/);
   assert.match(page, /GoalsPanel/);
+  assert.match(planner, /Rainy day/);
+  assert.match(panel, /CoupleQuestBrowser/);
+  assert.match(read('app/(app)/quests/companionship/page.tsx'), /CoupleQuestBrowser/);
   for (const source of [plans, planner, read('lib/dateNightView.ts')]) {
     assert.doesNotMatch(source, /lib\/finance|lib\/nutrition|appleHealth/);
   }

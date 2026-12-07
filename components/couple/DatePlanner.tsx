@@ -91,6 +91,9 @@ export function DatePlanner({
           <button key={setting} className="btn ghost" type="button" aria-pressed={filters.setting === setting} onClick={() => toggle('setting', setting)}>{DATE_SETTING_LABEL[setting]}</button>
         ))}
       </div>
+      <div className="couple-actions" role="group" aria-label="Rainy day">
+        <button className="btn ghost" type="button" aria-pressed={filters.rainy === true} onClick={() => { setLimit(6); setFilters((current) => ({ ...current, rainy: !current.rainy })); }}>Rainy day</button>
+      </div>
       <ul className="couple-steps">
         {ideas.map((idea) => (
           <li key={idea.id}>

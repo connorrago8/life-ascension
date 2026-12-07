@@ -4,6 +4,7 @@ export type DateFilters = {
   cost: DateCost | null;
   duration: DateDuration | null;
   setting: DateSetting | null;
+  rainy?: boolean;
 };
 
 export type PlannedDate = {
@@ -18,6 +19,7 @@ export function filterIdeas(ideas: readonly DateNightIdea[], filters: DateFilter
     if (filters.cost && idea.cost !== filters.cost) return false;
     if (filters.duration && idea.duration !== filters.duration) return false;
     if (filters.setting && idea.setting !== filters.setting) return false;
+    if (filters.rainy && idea.rainy !== true) return false;
     return true;
   });
 }
