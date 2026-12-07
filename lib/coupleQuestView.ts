@@ -7,6 +7,8 @@ export type CoupleQuestView = {
   myDone: boolean;
   partnerDone: boolean;
   awarded: boolean;
+  goalId?: string | null;
+  goalTitle?: string | null;
 };
 
 export type CoupleBucket = 'today' | 'week' | 'upcoming' | 'completed';
@@ -24,6 +26,8 @@ export function parseCoupleQuest(value: unknown): CoupleQuestView | null {
     myDone: row.myDone === true,
     partnerDone: row.partnerDone === true,
     awarded: row.awarded === true,
+    goalId: typeof row.goalId === 'string' ? row.goalId : null,
+    goalTitle: typeof row.goalTitle === 'string' ? row.goalTitle : null,
   };
 }
 

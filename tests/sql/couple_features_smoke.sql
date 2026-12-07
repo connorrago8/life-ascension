@@ -229,6 +229,9 @@ begin
   exception when raise_exception then ok := sqlerrm = 'Invalid date night'; end;
   assert ok, 'hour rejected';
   night := public.couple_create_date_night('Dinner and a movie', array['Dinner','A movie'], 5, 19, 0);
+  perform set_config('request.jwt.claim.sub', izzy::text, true);
+  perform public.couple_date_respond(night, true);
+  perform set_config('request.jwt.claim.sub', connor::text, true);
   assert (select count(*) from public.couple_quest_steps where quest_id = night) = 2;
   assert (select due_at is not null from public.couple_quests where id = night);
   select id into step from public.couple_quest_steps where quest_id = night order by position limit 1;

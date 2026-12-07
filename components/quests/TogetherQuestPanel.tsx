@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import '../../app/couple.css';
-import { DateNightOffer } from '../../components/couple/DateNightOffer';
+import { DatePlanner } from '../../components/couple/DatePlanner';
 import { SundayRecapCard } from '../../components/couple/SundayRecapCard';
 import { COUPLE_QUEST_PACK } from '../../lib/coupleQuestPack';
-import { DATE_DURATION_LABEL, DATE_NIGHT_IDEAS, DATE_SETTING_LABEL } from '../../lib/dateNightIdeas';
+import { partnerLabel } from '../../lib/dateNightView';
 import type { RecapFacts } from '../../lib/recapTemplate';
-import { parseDateNight, sanitizeDateNight, type DateNightPlan } from '../../lib/dateNightPlan';
 import { isSundayGameDay } from '../../lib/coupleRecap';
 import { shieldLabel } from '../../lib/streakShield';
 import { gameDayParts } from '../../lib/questStreak';
@@ -58,14 +57,11 @@ const PREVIEW_QUESTS: Quest[] = COUPLE_QUEST_PACK.slice(0, 4).map((quest, index)
 
 export default function TogetherQuestPanel({ plansOnly = false }: { plansOnly?: boolean }) {
   const [section, setSection] = useState<'tasks'|'dates'|'recap'>('tasks');
-  const [ideaLimit, setIdeaLimit] = useState(6);
   const [preview, setPreview] = useState(false);
   const [ready, setReady] = useState(false);
   const [board, setBoard] = useState<Board | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState('dinner and a movie Friday at 7');
-  const [plan, setPlan] = useState<DateNightPlan | null>(null);
   const sunday = isSundayGameDay(gameDayParts(new Date()).date);
 
   const load = useCallback(async () => {
@@ -73,7 +69,6 @@ export default function TogetherQuestPanel({ plansOnly = false }: { plansOnly?: 
     if (params.get('preview') === '1') {
       setPreview(true);
       setBoard({ role: 'adventurer', companionXp: 10, quests: PREVIEW_QUESTS });
-      setPlan(parseDateNight('dinner and a movie Friday at 7'));
       setReady(true);
       return;
     }
@@ -123,38 +118,6 @@ export default function TogetherQuestPanel({ plansOnly = false }: { plansOnly?: 
     await load();
   }
 
-  async function chooseIdea(id: number) {
-    if (preview) return;
-    setBusy(true);
-    setMessage('');
-    const { error } = await supabase().rpc('couple_choose_date_idea', { p_id: id });
-    setBusy(false);
-    if (error) { setMessage(error.message); return; }
-    setMessage('Added to your shared quests.');
-    await load();
-  }
-
-  async function draftNight(event: React.FormEvent) {
-    event.preventDefault();
-    setMessage('');
-    let next = parseDateNight(note);
-    if (!preview) {
-      try {
-        const response = await fetch('/api/companion/draft', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ text: note }),
-        });
-        if (response.ok) {
-          const payload = await response.json() as { dateNight?: unknown };
-          next = sanitizeDateNight(payload.dateNight) ?? next;
-        }
-      } catch { /* The local parser already filled next. */ }
-    }
-    setPlan(next);
-    if (!next) setMessage('That note needs a weekday, a time, and 2 to 5 steps.');
-  }
-
   if (!ready) return <section className="couple-page workspace-together"><p role="status">Loading…</p></section>;
 
   return (
@@ -173,30 +136,9 @@ export default function TogetherQuestPanel({ plansOnly = false }: { plansOnly?: 
         <p className="muted">Fifteen shared quests. A second tap skips titles you already have.</p>
         <button className="btn" type="button" disabled={busy || preview} onClick={() => void addPack()}>Add the 15</button>
       </section></details>}
-      {(plansOnly || section==='dates')&&<><section className="couple-card" aria-label="Date night planner">
-        <h2>Date night</h2>
-        <form onSubmit={(event) => void draftNight(event)}>
-          <label htmlFor="date-night-note">Say it in one line</label>
-          <textarea id="date-night-note" className="field" maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} />
-          <button className="btn" type="submit" disabled={busy || note.trim().length < 1}>Plan it</button>
-        </form>
-        {plan && <DateNightOffer plan={plan} onSaved={() => void load()} />}
-      </section>
-      <section className="couple-card" aria-label="Date night ideas">
-        <h2>Pick a date idea</h2>
-        <p className="muted">Cost, length, and whether you stay in. Choosing one does not invent extra steps.</p>
-        <ul className="couple-steps">
-          {DATE_NIGHT_IDEAS.slice(0,ideaLimit).map((idea) => (
-            <li key={idea.id}>
-              <strong>{idea.title}</strong>
-              {' '}{idea.cost} · {DATE_DURATION_LABEL[idea.duration]} · {DATE_SETTING_LABEL[idea.setting]}
-              <div className="muted">{idea.blurb}</div>
-              <button className="btn ghost" type="button" disabled={busy || preview} onClick={() => void chooseIdea(idea.id)}>Choose</button>
-            </li>
-          ))}
-        </ul>
-        {ideaLimit<DATE_NIGHT_IDEAS.length&&<button className="btn ghost" onClick={()=>setIdeaLimit(n=>n+6)}>Show 6 more ideas</button>}
-      </section></>}
+      {(plansOnly || section==='dates') && (
+        <DatePlanner partnerName={partnerLabel(board?.role, null)} preview={preview} onChanged={() => void load()} />
+      )}
       {(plansOnly || section==='recap')&&!sunday&&!preview&&<p className="workspace-empty">Your weekly recap opens Sunday at 5 AM Chicago time.</p>}
       {!plansOnly && section==='tasks'&&<section aria-label="Shared quests">
         <h2>Shared quests</h2>

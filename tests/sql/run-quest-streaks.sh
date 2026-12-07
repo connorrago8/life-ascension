@@ -55,6 +55,8 @@ psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/wardrobe_stacking_smoke.
 echo "PASS wardrobe_stacking_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/couple_features_smoke.sql" | grep -q 'couple features smoke passed'
 echo "PASS couple_features_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/couple_goals_smoke.sql" | grep -q 'couple goals smoke passed'
+echo "PASS couple_goals_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/companion_self_log_smoke.sql" | grep -q "companion self log smoke passed"
 echo "PASS companion_self_log_smoke.sql"
 DB="$db" bash "$root/tests/sql/streak_shield_concurrency.sh"

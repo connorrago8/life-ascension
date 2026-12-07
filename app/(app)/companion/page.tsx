@@ -9,6 +9,9 @@ import { COMPANION_INVITE_STORAGE_KEY, companionInvitePath, readInviteCode } fro
 import { fallbackQuestDrafts, type QuestCadence, type QuestDraft } from '../../../lib/companionQuestDraft';
 import { parseDateNight, sanitizeDateNight, type DateNightPlan } from '../../../lib/dateNightPlan';
 import { DateNightOffer } from '../../../components/couple/DateNightOffer';
+import { DatePlanner } from '../../../components/couple/DatePlanner';
+import { DatePlans } from '../../../components/couple/DatePlans';
+import { GoalsPanel } from '../../../components/couple/GoalsPanel';
 import { gameDayParts, weekStart } from '../../../lib/questStreak';
 import { supabase } from '../../../lib/supabase';
 import { PixelAvatar } from '../../../components/PixelAvatar';
@@ -255,6 +258,13 @@ export default function CompanionPage() {
           )}
         </section>
       )}
+      {board?.bond?.status === 'active' && (
+        <>
+          <DatePlans partnerName={board.bond.partnerName || 'your partner'} />
+          <DatePlanner partnerName={board.bond.partnerName || 'your partner'} />
+          <GoalsPanel />
+        </>
+      )}
       {board?.bond?.status === 'active' && board.bond.role === 'companion' && (
         <QuestDeck onReview={() => { window.location.assign('/companion/quests'); }} onEdit={() => { window.location.assign('/companion/quests'); }} />
       )}
@@ -320,7 +330,7 @@ export default function CompanionPage() {
                 <textarea id="brain-dump" className="field" maxLength={1000} value={brainDump} onChange={(event) => setBrainDump(event.target.value)} />
                 <button className="btn" type="submit" disabled={busy || brainDump.trim().length < 1}>Turn into quests</button>
                 {draftSourceLabel(draftSource) && <p className="companion-draft-source" role="status">{draftSourceLabel(draftSource)}</p>}
-                {dateNight && <DateNightOffer plan={dateNight} />}
+                {dateNight && <DateNightOffer plan={dateNight} partnerName={board?.bond?.partnerName || 'your partner'} />}
               </form>
             ) : (
             <form onSubmit={(event) => {
