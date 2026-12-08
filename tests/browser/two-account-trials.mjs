@@ -251,4 +251,51 @@ export const trials = [
       await row.waitFor({ state: 'detached' });
     }
   }],
+  ['Wardrobe persistence and account isolation', async ({ connor, izzy }) => {
+    const ownerGear = () => read(connor, '/character', 'rpc/get_earned_gear');
+    const companionGear = () => read(izzy, '/character', 'rpc/companion_wardrobe');
+    const ownerBefore = await ownerGear();
+    const companionBefore = await companionGear();
+    const hood = 'ashen-hood';
+    assert.ok(ownerBefore.ownedItemIds.includes(hood) && !ownerBefore.equippedItemIds.includes(hood),
+      'TEST owner needs an unlocked, unworn Ashen Hood');
+    const item = companionBefore.items.find(entry => entry.owned && !entry.worn &&
+      !companionBefore.items.some(other => other.worn && (other.wearSlot ?? other.slot) === (entry.wearSlot ?? entry.slot)));
+    assert.ok(item, 'TEST companion needs an unequipped owned item in a free slot');
+    const tier = izzy.locator('ol li').filter({ has: izzy.getByText(item.label, { exact: true }) });
+    const equipment = () => connor.getByRole('button', { name: /^Headwear: .*Choose equipment$/ }).click();
+    const worn = wardrobe => wardrobe.items.filter(entry => entry.worn).map(entry => entry.id).sort();
+    try {
+      await equipment();
+      const [ownerReceipt] = await Promise.all([
+        responseFor(connor, 'rpc/equip_earned_armor'),
+        button(connor, 'Equip Ashen Hood').click(),
+      ]);
+      assert.ok(ownerReceipt === null || typeof ownerReceipt === 'object');
+      const ownerAfter = await ownerGear();
+      assert.ok(ownerAfter.equippedItemIds.includes(hood));
+      assert.deepEqual(worn(await companionGear()), worn(companionBefore), 'Owner equipment changed companion gear');
+
+      await button(tier, 'Wear').click();
+      await button(tier, 'Take off').waitFor();
+      const companionAfter = await companionGear();
+      await button(tier, 'Take off').waitFor();
+      assert.deepEqual(worn(companionAfter), [...worn(companionBefore), item.id].sort());
+      assert.equal(companionAfter.xp, companionBefore.xp);
+      assert.deepEqual(await ownerGear(), ownerAfter, 'Companion equipment changed owner gear');
+    } finally {
+      const current = await companionGear();
+      if (current.items.find(entry => entry.id === item.id)?.worn) {
+        await button(tier, 'Take off').click();
+        await button(tier, 'Wear').waitFor();
+      }
+      if ((await ownerGear()).equippedItemIds.includes(hood)) {
+        await equipment();
+        await Promise.all([
+          responseFor(connor, 'rpc/equip_earned_armor'),
+          button(connor, 'Unequip Ashen Hood').click(),
+        ]);
+      }
+    }
+  }],
 ];
