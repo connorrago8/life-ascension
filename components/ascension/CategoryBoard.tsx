@@ -17,7 +17,7 @@ import {
   type QuestCategoryId,
 } from '../../lib/ascension/config';
 import { healthRecordWindow } from '../../lib/ascension/lightsOut';
-import { isPayday, paydayDates } from '../../lib/ascension/payday';
+import { isPayday, paydayDates, paydayOpen } from '../../lib/ascension/payday';
 import { coupleAvailabilityLabel, coupleBoardPlace, couplePeriodKey, parseCoupleQuest } from '../../lib/coupleQuestView';
 import { companionTrackVisible } from '../../lib/companionAccess';
 import { useCompanionRole } from '../useCompanionRole';
@@ -174,7 +174,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     }
     const recordedPayday = checks;
     const openPaydays = checksResult && !checksResult.error
-      ? paydayDates().filter((day) => day <= gameDay && !recordedPayday.has(day))
+      ? paydayDates().filter((day) => paydayOpen(day, gameDay) && !recordedPayday.has(day))
       : [];
     const nextPayday = checksResult && !checksResult.error ? paydayDates().find((day) => day > gameDay) : null;
     for (const day of openPaydays) {
@@ -217,11 +217,13 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('pageshow', refresh);
     window.addEventListener('finance-verified', refresh);
+    window.addEventListener('quest-created', refresh);
     return () => {
       loadSequence.current += 1;
       document.removeEventListener('visibilitychange', refresh);
       window.removeEventListener('pageshow', refresh);
       window.removeEventListener('finance-verified', refresh);
+      window.removeEventListener('quest-created', refresh);
     };
   }, [load]);
 

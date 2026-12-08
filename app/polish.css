@@ -75,3 +75,9 @@
   font-size: 0.85rem;
   margin-top: 4px;
 }
+
+/* Stabilize 2026-12-07: New quest on the board */
+.new-quest { margin: 0 0 12px; }
+.new-quest-toggle { width: 100%; min-height: 44px; }
+.new-quest-form { display: grid; gap: 8px; margin-top: 8px; }
+.partner-quests .companion-quest form { margin-top: 8px; }
