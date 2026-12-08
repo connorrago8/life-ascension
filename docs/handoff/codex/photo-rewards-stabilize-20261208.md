@@ -25,3 +25,12 @@
 
 - Publish this exact tree and open a draft PR targeting `codex/journal-stabilize-20261208` (stacked, no merge).
 - Confirm exact-head checks and TEST Preview environment readiness. Connor or Grok must configure the Preview TEST environment; no hosted account flow was run here.
+
+
+## Published status (2026-12-08)
+
+- Draft PR #163: `https://github.com/connorrago8/life-ascension/pull/163`, branch `codex/photo-rewards-stabilize-20261208` stacked on `codex/journal-stabilize-20261208`.
+- Published code tree commit: `936d28bd8b3d5b1f5a19a94164b519b85e0b3851` (same tree as local candidate `6cfc2f48082d0dc8c7319116d50484bb2e516bdc`).
+- Local verification: 951 unit tests passed, lint passed, and `git diff --check` passed. GitHub Actions returned no workflow runs for this head.
+- Vercel Preview build failed before Next.js because the TEST Preview Supabase public URL and client key are not configured for this branch (`Supabase public URL and client key are required`). Connor or Grok must configure the TEST Preview environment; then rerun checks on the resulting exact head. No hosted signed-in test was run.
+- PR remains draft and unmerged.
