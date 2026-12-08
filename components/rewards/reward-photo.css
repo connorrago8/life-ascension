@@ -49,4 +49,5 @@
   .rp-spark { display: none; }
 }
 
-.rp-row { grid-column: 1 / -1; }
+.ascension-row > .rp-mystery { grid-column: 1 / -1; margin-top: 2px; }
+.rp-mystery > span { display: block; }

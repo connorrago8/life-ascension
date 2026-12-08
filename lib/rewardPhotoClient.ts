@@ -4,7 +4,8 @@ import { fitWithin, REWARD_PHOTO_MAX_EDGE, REWARD_PHOTO_PICK_MAX_BYTES, REWARD_P
 export async function shrinkRewardPhoto(file: File): Promise<Blob> {
   if (!file.type.startsWith('image/')) throw new Error('Choose a photo.');
   if (file.size > REWARD_PHOTO_PICK_MAX_BYTES) throw new Error('That photo is too large.');
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions);
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions)
+    .catch(() => { throw new Error('That file is not a photo this phone can open.'); });
   const size = fitWithin(bitmap.width, bitmap.height, REWARD_PHOTO_MAX_EDGE);
   const canvas = document.createElement('canvas');
   canvas.width = size.width;

@@ -82,17 +82,43 @@ export function fitWithin(width: number, height: number, maxEdge = REWARD_PHOTO_
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
-/** What the recipient's quest card may show for one reward. */
-export type RewardForInstance =
-  | { state: 'none' }
-  | { state: 'locked' }
-  | { state: 'earned' | 'fulfilled'; id: string; body: string; hasPhoto: boolean };
+/** What the recipient may know about one reward. A locked reward is only its quest instance. */
+export type RewardState = {
+  instanceId: string;
+  state: 'locked' | 'earned' | 'fulfilled';
+  id?: string;
+  body?: string;
+  hasPhoto?: boolean;
+  earnedAt?: string | null;
+  questTitle?: string;
+};
 
-export function parseRewardForInstance(value: unknown): RewardForInstance {
-  const row = (value ?? null) as { state?: string; id?: string; body?: string; hasPhoto?: boolean } | null;
-  if (row?.state === 'locked') return { state: 'locked' };
-  if ((row?.state === 'earned' || row?.state === 'fulfilled') && typeof row.id === 'string') {
-    return { state: row.state, id: row.id, body: typeof row.body === 'string' ? row.body : '', hasPhoto: row.hasPhoto === true };
+export function parseRewardStates(value: unknown): Record<string, RewardState> {
+  const out: Record<string, RewardState> = {};
+  if (!Array.isArray(value)) return out;
+  for (const raw of value as Record<string, unknown>[]) {
+    const instanceId = typeof raw?.instanceId === 'string' ? raw.instanceId : null;
+    if (!instanceId) continue;
+    if (raw.state === 'locked') { out[instanceId] = { instanceId, state: 'locked' }; continue; }
+    if ((raw.state === 'earned' || raw.state === 'fulfilled') && typeof raw.id === 'string') {
+      out[instanceId] = {
+        instanceId, state: raw.state, id: raw.id, body: typeof raw.body === 'string' ? raw.body : '',
+        hasPhoto: raw.hasPhoto === true, earnedAt: typeof raw.earnedAt === 'string' ? raw.earnedAt : null,
+        questTitle: typeof raw.questTitle === 'string' ? raw.questTitle : undefined,
+      };
+    }
   }
-  return { state: 'none' };
+  return out;
+}
+
+const FRESH_MS = 48 * 60 * 60 * 1000;
+
+/** The reward to reveal now: one that just opened after being locked in this session, or opened in the last two days and never shown. */
+export function newlyEarned(
+  states: Record<string, RewardState>, wasLocked: ReadonlySet<string>, seen: readonly string[], now: number,
+): RewardState | null {
+  const rows = Object.values(states).filter((row) => row.state !== 'locked' && row.id && !seen.includes(row.id));
+  const fresh = rows.filter((row) => wasLocked.has(row.instanceId) || (row.earnedAt && now - Date.parse(row.earnedAt) < FRESH_MS));
+  fresh.sort((a, b) => Date.parse(b.earnedAt ?? '') - Date.parse(a.earnedAt ?? ''));
+  return fresh[0] ?? null;
 }
