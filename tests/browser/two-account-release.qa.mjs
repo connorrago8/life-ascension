@@ -30,6 +30,8 @@ async function login(baseURL, email, password) {
   });
 
   const page = await context.newPage();
+  // Vercel-protected previews need the share token once per context to set the bypass cookie.
+  if (env.LA_VERCEL_SHARE) await page.goto('/?_vercel_share=' + encodeURIComponent(env.LA_VERCEL_SHARE));
   await page.goto('/login');
   assert.equal(new URL(page.url()).origin, baseURL);
   await page.getByLabel('Email', { exact: true }).fill(email);
@@ -110,6 +112,13 @@ try {
       const location = /two-account-trials\.mjs:\d+:\d+/.exec(error?.stack ?? '')?.[0];
       results[index].outcome = 'FAIL';
       results[index].detail = location ? 'See ' + location + '.' : 'Browser action or assertion failed.';
+      // Opt-in diagnostics for operator runs against disposable TEST accounts only.
+      if (env.LA_DEBUG_DIR) {
+        console.error(`--- Trial ${index + 1} diagnostics ---\n` + String(error?.message ?? error).split('\n').slice(0, 14).join('\n'));
+        for (const [who, page] of [['connor', input.connor], ['izzy', input.izzy]]) {
+          await page.screenshot({ path: `${env.LA_DEBUG_DIR}/trial${index + 1}-${who}.png`, fullPage: true }).catch(() => {});
+        }
+      }
     }
   }
 } catch {

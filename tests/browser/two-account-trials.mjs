@@ -2,16 +2,20 @@ import assert from 'node:assert/strict';
 
 export const testProject = 'https://njqwwimzrsunheehnnnt.supabase.co';
 
-export function responseFor(page, endpoint, method = 'POST') {
-  return page.waitForResponse(response =>
-    response.url().startsWith(testProject + '/rest/v1/' + endpoint) &&
-    new URL(response.url()).pathname === '/rest/v1/' + endpoint &&
-    response.request().method() === method,
-  ).then(async response => {
+export async function responseFor(page, endpoint, method = 'POST') {
+  for (;;) {
+    const response = await page.waitForResponse(item =>
+      item.url().startsWith(testProject + '/rest/v1/' + endpoint) &&
+      new URL(item.url()).pathname === '/rest/v1/' + endpoint &&
+      item.request().method() === method,
+    );
     assert.ok(response.ok(), 'Unexpected TEST response for ' + endpoint);
-    const body = await response.text();
+    let body;
+    // A response from the document that a reload or navigation just replaced has no body.
+    // Wait for the matching response of the new document instead of failing the trial.
+    try { body = await response.text(); } catch { continue; }
     return body ? JSON.parse(body) : null;
-  });
+  }
 }
 
 async function read(page, path, endpoint, method) {
@@ -27,8 +31,17 @@ function status(page, message) {
   return page.getByRole('status').filter({ hasText: message }).waitFor();
 }
 
+// First-login and first-assignment tips are modal. Dismiss one if it shows so it cannot swallow clicks.
+async function dismissTips(page) {
+  const card = page.locator('.companion-tutorial-card');
+  try { await card.waitFor({ state: 'visible', timeout: 1500 }); } catch { return; }
+  await card.getByRole('button', { name: 'Skip', exact: true }).click();
+  await card.waitFor({ state: 'hidden' });
+}
+
 async function hub(page, tab) {
   await page.goto('/together');
+  await dismissTips(page);
   if (tab) await page.getByRole('navigation', { name: 'Together sections' }).getByRole('button', { name: tab, exact: true }).click();
 }
 
@@ -68,6 +81,7 @@ async function finish(page, title) {
 
 async function xp(page, companion = false) {
   await page.goto('/');
+  await dismissTips(page);
   const label = companion
     ? page.getByText(/^\d+ XP$/, { exact: false }).first()
     : page.getByRole('region', { name: 'Level and XP' }).getByText(/^\d+ lifetime XP$/);
@@ -108,11 +122,19 @@ export const trials = [
     const row = connor.getByRole('listitem').filter({ has: connor.getByText(title, { exact: true }) });
     await button(row, 'Complete').click();
     await status(connor, /complete\. \+\d+ XP/);
-    const [questRows] = await Promise.all([
-      responseFor(connor, 'quests', 'GET'),
-      connor.reload(),
-    ]);
-    assert.ok(questRows.some(quest => quest.title === title), 'Personal quest missing after reload');
+    // A reload can issue an early quests read before the session is restored (it returns no rows).
+    // Persistence means that a later authenticated read of the reloaded page includes the quest.
+    const persisted = new Promise(resolve => {
+      const check = async response => {
+        if (!response.url().startsWith(testProject + '/rest/v1/quests?select=id,title') || response.request().method() !== 'GET') return;
+        const rows = await response.json().catch(() => null);
+        if (Array.isArray(rows) && rows.some(quest => quest.title === title)) { connor.off('response', check); resolve(true); }
+      };
+      connor.on('response', check);
+      setTimeout(() => { connor.off('response', check); resolve(false); }, 15_000);
+    });
+    await connor.reload();
+    assert.ok(await persisted, 'Personal quest missing after reload');
     assert.ok(await xp(connor) > before, 'Personal completion must increase owner XP');
     assert.equal(await xp(izzy, true), partner, 'Partner XP changed');
   }],
@@ -306,7 +328,7 @@ export const trials = [
     const edit = async (page, value) => {
       await button(page, 'Review map').click();
       const dialog = page.getByRole('dialog', { name: 'Build your Life Map' });
-      await dialog.getByLabel('One-year mission', { exact: true }).fill(value);
+      await dialog.getByRole('textbox', { name: /^One-year mission/ }).fill(value);
       await button(dialog, 'Save').click();
       await status(page, /Life Map saved\. No XP awarded/);
     };
