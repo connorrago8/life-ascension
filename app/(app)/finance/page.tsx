@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { CategoryBoard } from '../../../components/ascension/CategoryBoard';
+import { GamblingPractice } from '../../../components/ascension/GamblingPractice';
 import { FinanceImport } from '../../../components/ascension/FinanceImport';
 import { StarterQuests } from '../../../components/ascension/StarterQuests';
 import { FinanceDueList } from '../../../components/ascension/FinanceDueList';
@@ -36,6 +37,7 @@ export default function FinancePage() {
       <StarterQuests specialist="finance" />
       <FinancePanel />
       <FinanceDueList />
+      <GamblingPractice />
       <FinanceImport />
       <TrackTemplates track="finance" />
       <CategoryBoard only="finance" limit={null} />
