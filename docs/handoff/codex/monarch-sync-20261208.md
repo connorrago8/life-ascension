@@ -46,3 +46,9 @@
 The repeat-batch counts describe the latest successful run, so “0 added · 0 updated” is accurate. No UI change was required for this follow-up.
 
 - Follow-up local check: PostgreSQL 16 rollback, repeated rollback, migration reapply, and the Monarch smoke all passed.
+
+
+## Rollback handoff note (2026-12-08)
+
+- Rollback support was added in commit `551a872b1b8e2da9fe1c45dc64b1339ca66e5763` (`supabase/rollbacks/202612080070_monarch_sync_status_down.sql`). The rollback removes the migration's sync-status objects and grant; it does not remove imported transactions or tokens.
+- Hosted synthetic TEST checks are recorded above. The live provider session and MFA compatibility remain unverified.
