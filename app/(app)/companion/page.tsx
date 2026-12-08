@@ -128,7 +128,20 @@ export default function CompanionPage() {
       return;
     }
     const next = data as Board;
-    setBoard({ ...next, quests: next.quests.map((quest) => confirmedAssignments.current.has(quest.id) ? { ...quest, status: 'completed' } : quest) });
+    // Izzy's secret rewards are not part of companion_state. The adventurer reads only the ones
+    // already earned (companion_my_rewards) and shows each on its finished quest.
+    let earned: { questTitle: string; body: string; status: string }[] = [];
+    if (next.bond?.role === 'inviter') {
+      const { data: rewardData } = await client.rpc('companion_my_rewards');
+      if (sequence !== loadSequence.current) return;
+      if (Array.isArray(rewardData)) earned = rewardData as typeof earned;
+    }
+    const withReward = (quest: Board['quests'][number]) => {
+      if (quest.status !== 'completed') return quest;
+      const reward = earned.find((item) => item.questTitle === quest.title);
+      return reward ? { ...quest, reward: { body: reward.body, status: reward.status } } : quest;
+    };
+    setBoard({ ...next, quests: next.quests.map((quest) => withReward(confirmedAssignments.current.has(quest.id) ? { ...quest, status: 'completed' } : quest)) });
     if (next.identity) {
       setName(next.identity.displayName);
       setTitle(next.identity.title);
