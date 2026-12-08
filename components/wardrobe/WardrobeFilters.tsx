@@ -36,13 +36,13 @@ export function WardrobeFilters({
           </button>
         ))}
       </div>
-      <label>
+      {slots.length > 0 && <label>
         Wear slot
         <select value={wearSlot} onChange={(event) => onChange({ state, wearSlot: event.target.value, query })}>
           <option value="">All slots</option>
           {slots.map((slot) => <option key={slot.id} value={slot.id}>{slot.label}</option>)}
         </select>
-      </label>
+      </label>}
       <label>
         Search
         <input value={query} onChange={(event) => onChange({ state, wearSlot, query: event.target.value })} />
