@@ -155,3 +155,16 @@
 }
 @keyframes ascension-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .ascension-skeleton span { animation: none; } }
+
+/* Izzy's sprite: the magenta/cyan rim lines are patched out (public/sprites/izzy/rimfix). An even, soft
+   glow around her silhouette keeps her separated from dark screens without stray coloured lines. */
+.companion-hero,
+.companion-page .companion-hero,
+.companion-shell .companion-hero {
+  filter:
+    drop-shadow(1px 0 0 rgba(176, 188, 214, 0.34))
+    drop-shadow(-1px 0 0 rgba(176, 188, 214, 0.34))
+    drop-shadow(0 1px 0 rgba(176, 188, 214, 0.34))
+    drop-shadow(0 -1px 0 rgba(176, 188, 214, 0.34))
+    drop-shadow(0 0 6px rgba(150, 164, 196, 0.22));
+}
