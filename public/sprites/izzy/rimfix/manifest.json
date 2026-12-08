@@ -1,0 +1,18 @@
+{
+ "strips": [
+  "base_body",
+  "base_front",
+  "base_rear",
+  "cargo-pants__cos_bottom",
+  "combat-boots__cos_boots",
+  "crop-top__cos_top",
+  "fingerless-gloves__cos_gloves",
+  "hooded-cloak__cos_jacket",
+  "hooded-cloak__cos_rear",
+  "leather-jacket__cos_jacket",
+  "obsidian-gown__cos_top",
+  "shoulder-pauldron__cos_back",
+  "trench-coat__cos_jacket",
+  "utility-belt__cos_hip"
+ ]
+}
