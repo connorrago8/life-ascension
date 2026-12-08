@@ -1,14 +1,16 @@
-/** Deterministic date-night parser. Untrusted text may only become a title, 2–5 steps, and a due slot. */
+/** Deterministic date-night parser. Untrusted text may only become a title, optional steps, and a due slot. */
 
 export type DateNightDue = {
   weekday: number;
   hour: number;
   minute: number;
+  date?: string;
 };
 
 export type DateNightPlan = {
   title: string;
   steps: string[];
+  venue?: string;
   due: DateNightDue;
 };
 
@@ -21,7 +23,7 @@ const TIME_PATTERN = /\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i;
 function plain(value: string, max: number): string {
   return value
     .replace(/<[^>]*>/g, '')
-    .replace(/[^A-Za-z0-9\s'&.,:-]/g, '')
+    .replace(/[^A-Za-z0-9\s'&.,:/@+-]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, max);
@@ -69,7 +71,7 @@ export function dateNightSteps(phrase: string): string[] | null {
     seen.add(key);
     unique.push(part);
   }
-  if (unique.length < 2 || unique.length > 5) return null;
+  if (unique.length > 5) return null;
   return unique;
 }
 
@@ -127,7 +129,7 @@ export function sanitizeDateNight(value: unknown): DateNightPlan | null {
   const weekday = due.weekday;
   const hour = due.hour;
   const minute = due.minute;
-  if (!title || steps.length < 2 || steps.length > 5) return null;
+  if (!title || steps.length > 5) return null;
   if (typeof weekday !== 'number' || typeof hour !== 'number' || typeof minute !== 'number') return null;
   if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7) return null;
   if (!Number.isInteger(hour) || hour < 0 || hour > 23) return null;
