@@ -208,9 +208,9 @@ export default function CharacterPage() {
       {equipmentError && <p className="message" role="status">{equipmentError}</p>}
       {armorMilestone && (
         <p className="muted character-milestone" aria-label="Ashen Hood progress">
-          {armorMilestone.status === 'earning' && `Ashen Hood: ${armorMilestone.remainingXp} XP to go`}
+          {armorMilestone.status === 'earning' && 'Ashen Hood: earned after 10 quest completions.'}
           {armorMilestone.status === 'owned' && (isSlotUnlocked(progress.level, 'headwear') ? 'Ashen Hood earned. Tap Headwear to equip.' : `Ashen Hood earned. Headwear ${slotLockText('headwear').toLowerCase()}.`)}
-          {armorMilestone.status === 'eligible-unconfirmed' && 'Ashen Hood: reached 10 XP, confirming. Refresh to check.'}
+          {armorMilestone.status === 'eligible-unconfirmed' && 'Ashen Hood: earned after 10 quest completions. Keep going.'}
           {armorMilestone.status === 'unverified' && 'Ashen Hood status unavailable. Refresh to retry.'}
         </p>
       )}

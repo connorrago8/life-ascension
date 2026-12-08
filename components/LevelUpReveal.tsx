@@ -8,6 +8,7 @@ import { useCompanionRole } from './useCompanionRole';
 import { izzyRevealQueue, markSeenAfter } from '../lib/levelUpReveal';
 import { PROGRESS_EVENT } from '../lib/progressEvents';
 import { supabase } from '../lib/supabase';
+import { TUTORIAL_EVENT, tutorialOpen } from '../lib/overlayGate';
 
 type FreshPiece = { id: string; label: string; unlockLevel: number; replaces?: string | null };
 
@@ -19,9 +20,10 @@ export function LevelUpReveal() {
   const [index, setIndex] = useState(0);
   const [worn, setWorn] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
+  const [tutorial, setTutorial] = useState(false);
 
   const load = useCallback(async () => {
-    if (role.mode !== 'companion' || open) return;
+    if (role.mode !== 'companion' || open || tutorialOpen()) return;
     const { data, error } = await supabase().rpc('companion_wardrobe');
     if (error || !data || typeof data !== 'object') return;
     const items = ((data as { items?: { id: string; label: string; unlockLevel: number; fresh?: boolean; worn?: boolean; conflicts?: string[]; replaces?: string | null }[] }).items ?? []);
@@ -55,7 +57,18 @@ export function LevelUpReveal() {
     };
   }, [load]);
 
-  const item = open ? queue[index] : undefined;
+  useEffect(() => {
+    const onTutorial = () => {
+      const active = tutorialOpen();
+      setTutorial(active);
+      if (!active) void load();
+    };
+    onTutorial();
+    window.addEventListener(TUTORIAL_EVENT, onTutorial);
+    return () => window.removeEventListener(TUTORIAL_EVENT, onTutorial);
+  }, [load]);
+
+  const item = open && !tutorial ? queue[index] : undefined;
   if (!item) return null;
 
   async function dismiss() {

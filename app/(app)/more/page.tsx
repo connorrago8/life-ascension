@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { clearCompanionRoleCache, visibleMoreHrefs } from '../../../lib/companionAccess';
 import { supabase } from '../../../lib/supabase';
 import { useCompanionRole } from '../../../components/useCompanionRole';
+import { usePersonalSetup } from '../../../components/usePersonalSetup';
+import { playNote } from '../../../lib/personalSetup';
 import { StreakShieldNote } from '../../../components/couple/StreakShieldNote';
 
 const LINKS = [
@@ -22,6 +24,7 @@ const LINKS = [
 
 export default function MorePage() {
   const role = useCompanionRole();
+  const personal = usePersonalSetup();
   async function signOut() {
     clearCompanionRoleCache();
     try { await supabase().auth.signOut(); } catch { /* Cache is already clear. */ }
@@ -39,7 +42,7 @@ export default function MorePage() {
           </Link>
         ))}
         {role.mode !== 'companion' && (
-          <Link href="/play"><strong>Play</strong><small>Connor&apos;s adventure</small></Link>
+          <Link href="/play"><strong>Play</strong><small>{playNote(personal)}</small></Link>
         )}
       </nav>
       <section aria-label="Streak shield">
