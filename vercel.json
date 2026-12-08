@@ -3,6 +3,10 @@
     {
       "path": "/api/push/cron",
       "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/finance/monarch/cron",
+      "schedule": "15 12 * * *"
     }
   ],
   "headers": [
