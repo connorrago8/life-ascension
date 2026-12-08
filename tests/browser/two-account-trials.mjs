@@ -176,4 +176,25 @@ export const trials = [
     }).format(new Date(dates[0]));
     assert.match(time, /Saturday.*20:25/);
   }],
+  ['Secret reward visibility and reveal', async ({ connor, izzy, tag }) => {
+    const title = 'QA secret quest ' + tag;
+    const secret = 'QA secret reward ' + tag;
+    await izzy.goto('/izzy/quests');
+    await button(izzy, 'Write your own').click();
+    await izzy.getByLabel('Quest', { exact: true }).fill(title);
+    await izzy.getByLabel('Secret reward (optional)').fill(secret);
+    await button(izzy, 'Send to Connor').click();
+    await status(izzy, /reward stays secret/);
+
+    await izzy.goto('/izzy/quests?tab=rewards');
+    await izzy.getByText(secret, { exact: true }).waitFor();
+    const [board, region] = await Promise.all([responseFor(connor, 'rpc/companion_state'), queue(connor)]);
+    await assignment(region, title).waitFor();
+    assert.ok(!JSON.stringify(board).includes(secret), 'Unfinished reward leaked in recipient payload');
+    assert.equal(await connor.getByText(secret, { exact: false }).count(), 0);
+    await finish(connor, title);
+    await (await completed(connor, title)).getByText('Reward from Izzy: ' + secret, { exact: false }).waitFor();
+    await izzy.goto('/izzy/quests?tab=rewards');
+    await button(izzy.getByRole('article').filter({ hasText: secret }), 'Mark given').waitFor();
+  }],
 ];
