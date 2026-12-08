@@ -51,7 +51,7 @@ export function DatePlanner({
       } catch { /* The local parser already filled next. */ }
     }
     setPlan(next);
-    if (!next) setMessage('That plan needs a weekday, a time, and 2 to 5 steps.');
+    if (!next) setMessage('That plan needs a weekday, a time, and 1 to 5 activities.');
   }
 
   async function choose(id: number) {

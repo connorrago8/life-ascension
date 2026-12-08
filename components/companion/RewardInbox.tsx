@@ -13,7 +13,7 @@ export function RewardInbox({
   const fulfilled = rewards.filter((row) => row.status === 'fulfilled');
   return (
     <section aria-label="Drafts and rewards">
-      <h2>Drafts to confirm</h2>
+      {drafts.length > 0 && <h2>Drafts to confirm</h2>}
       {drafts.map((draft) => (
         <article key={draft.id}>
           <h3>{draft.title}</h3>

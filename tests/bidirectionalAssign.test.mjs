@@ -31,5 +31,5 @@ test('the board assigns in both directions and Together is a filter, not a page'
   assert.match(board, /chip==='all'\|\|chip==='together'/);
   assert.doesNotMatch(board, /href="\/together"/);
   assert.doesNotMatch(home, /href="\/together"/);
-  assert.match(home, /href="\/quests\?chip=together"/);
+  assert.match(home, /href="\/quests\/companionship"/);
 });

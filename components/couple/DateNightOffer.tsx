@@ -29,6 +29,7 @@ export function DateNightOffer({ plan, partnerName = 'your partner', onSaved }: 
       return;
     }
     setNote(`Sent to ${partnerName}. They can accept, decline, or pick another time. Planning earns no XP.`);
+    window.dispatchEvent(new Event('date-plans-changed'));
     if (typeof data === 'string') onSaved?.(data);
   }
 

@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { WEAR_SLOT_LABEL, WEAR_SLOTS, piecesReplaced } from '../../lib/cosmeticLayers';
+import { WEAR_SLOT_LABEL, WEAR_SLOT_BY_ID, piecesReplaced } from '../../lib/cosmeticLayers';
 import { rarityForLevel, type Rarity } from '../../lib/cosmeticRarity';
 import { filterItems, stateCopy } from '../../lib/wardrobeView';
 import { RarityBadge } from '../wardrobe/RarityBadge';
 import { WardrobeFilters } from '../wardrobe/WardrobeFilters';
+import { WardrobeCategoryTabs, useWardrobeCategory } from '../wardrobe/WardrobeCategoryTabs';
+import { wardrobeCategoryOf, wardrobeCategoryTabs } from '../../lib/wardrobeCategories';
 import { nextLevelTier, PASS_TIERS } from '../../lib/companionPass';
 import { levelProgress } from '../../lib/level';
 import { cosmeticTitle } from '../../lib/levelTitles';
@@ -100,7 +102,8 @@ export function CompanionPassView({
   const [zoom, setZoom] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [filters, setFilters] = useState<{ state: 'all' | 'worn' | 'new' | 'unlocked' | 'locked'; wearSlot: string; query: string }>({ state: 'all', wearSlot: '', query: '' });
-  const items = wardrobe?.items ?? [];
+  // Seasonal event pieces without finished art stay off the grid until earned; the event card shows the goal.
+  const items = (wardrobe?.items ?? []).filter((item) => item.owned || !item.id.startsWith('evt-'));
   const worn = items.filter((item) => item.worn).map((item) => item.id);
   const fraction = wardrobe ? levelProgress(wardrobe.xp) : 0;
   const ordered = [...items].sort((a, b) => a.unlockLevel - b.unlockLevel || a.label.localeCompare(b.label));
@@ -108,6 +111,12 @@ export function CompanionPassView({
   const shown = previewId && !worn.includes(previewId) ? [...worn, previewId] : worn;
   const equipped = items.filter((item) => item.worn);
   const nextLevel = wardrobe ? nextEvenUnlock(wardrobe.level) : null;
+  // Categorized unlocks: one tab per category, unlocked/total on each chip.
+  const categorized = ordered.map((item) => ({ ...item, wearSlot: item.wearSlot ?? WEAR_SLOT_BY_ID.companion[item.id]?.wearSlot }));
+  const tabs = wardrobeCategoryTabs(categorized);
+  const [activeCategory, setActiveCategory] = useWardrobeCategory(tabs);
+  const categoryItems = categorized.filter((item) => wardrobeCategoryOf(item) === activeCategory);
+  const categoryLabel = tabs.find((tab) => tab.id === activeCategory)?.label ?? 'Unlocks';
 
   return (
     <section className="companion-card cq-pass" aria-label="Wardrobe">
@@ -148,16 +157,17 @@ export function CompanionPassView({
           </li>
         ))}
       </ul>
+      <WardrobeCategoryTabs tabs={tabs} active={activeCategory} onSelect={setActiveCategory} panelId="izzy-unlock-panel" />
       <WardrobeFilters
         state={filters.state}
         wearSlot={filters.wearSlot}
         query={filters.query}
-        slots={WEAR_SLOTS.map((slot) => ({ id: slot.wearSlot, label: slot.label }))}
+        slots={[]}
         onChange={setFilters}
       />
-      <h2 className="cq-section">Level 2 to 50</h2>
-      <ol className="cq-track">
-        {filterItems(ordered.filter((item) => item.grantKind !== 'activity'), filters).map((item) => (
+      <h2 className="cq-section">{categoryLabel}</h2>
+      <ol className="cq-track" id="izzy-unlock-panel" role="tabpanel" aria-label={categoryLabel}>
+        {filterItems(categoryItems, filters).map((item) => (
           <Tier
             key={item.id}
             item={item}
@@ -168,12 +178,7 @@ export function CompanionPassView({
             onPreview={(id) => setPreviewId((current) => current === id ? null : id)}
           />
         ))}
-      </ol>
-      <h2 className="cq-section">From her days</h2>
-      <ol className="cq-track">
-        {ordered.filter((item) => item.grantKind === 'activity').map((item) => (
-          <Tier key={item.id} item={item} items={items} busy={busy} onWear={onWear} />
-        ))}
+        {filterItems(categoryItems, filters).length === 0 && <li className="muted">No pieces match this filter.</li>}
       </ol>
       {ownedGear.length === 0 && <p className="empty-state">Your first piece of gear unlocks at Level 2.</p>}
       {items.length === 0 && <p className="muted">{PASS_TIERS.length} cosmetic tiers. Clothes never change quests or combat.</p>}
@@ -241,7 +246,7 @@ function Tier({
   const replaces = replaceLine(item, items);
   const slotLabel = item.wearSlotLabel ?? WEAR_SLOT_LABEL[item.wearSlot ?? ''] ?? item.slot;
   return (
-    <li className={item.owned ? 'cq-tier is-owned' : 'cq-tier'}>
+    <li className={item.owned ? 'cq-tier is-owned' : 'cq-tier is-locked'}>
       <span className="cq-tier-level">{item.grantKind === 'activity' ? '★' : item.unlockLevel}</span>
       <span>
         <strong>{item.label}</strong>

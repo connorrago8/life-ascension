@@ -10,7 +10,7 @@ const PROTECTED_QA_BRANCHES = new Set([
   'grok/test-combined-20261114',
   'grok/health-finance-20261125',
   'grok/refero-style-pass-20261128',
-  'test/integration-20261128', 'grok/consolidated-20261128',
+  'test/integration-20261128', 'grok/consolidated-20261128', 'grok/stabilize-20261207', 'codex/monarch-sync-20261208',
 ]);
 const PRIVILEGED_NONPRODUCTION_KEYS = [
   'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEY', 'DATABASE_URL',
