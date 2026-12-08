@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 import { COMPANION_NAV } from '../../lib/companionAccess';
 import { NAV_ITEMS } from '../../lib/nav';
 import { useCompanionRole } from '../../components/useCompanionRole';
+import { usePersonalSetup } from '../../components/usePersonalSetup';
+import { togetherLabel } from '../../lib/personalSetup';
 
 type IconName = 'home' | 'quests' | 'play' | 'character' | 'izzy' | 'history';
 
@@ -56,6 +58,7 @@ function Icon({ name }: { name: IconName }) {
 export function AppNav() {
   const pathname = usePathname() || '/';
   const role = useCompanionRole();
+  const personal = usePersonalSetup();
   const [previewQuery, setPreviewQuery] = useState('');
   useEffect(() => { setPreviewQuery(new URLSearchParams(window.location.search).get('preview') === '1' ? '?preview=1' : ''); }, [pathname]);
   const items = role.mode === 'companion' ? COMPANION_NAV : NAV_ITEMS;
@@ -69,7 +72,7 @@ export function AppNav() {
           return (
             <Link key={item.id} href={play ? `${item.href}${previewQuery}` : item.href} className={play ? 'nav-link nav-play' : 'nav-link'} aria-current={current ? 'page' : undefined}>
               <Icon name={item.id} />
-              <span>{item.label}</span>
+              <span>{role.mode !== 'companion' && item.id === 'izzy' ? togetherLabel(personal) : item.label}</span>
             </Link>
           );
         })}
