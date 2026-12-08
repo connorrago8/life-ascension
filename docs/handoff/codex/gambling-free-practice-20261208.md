@@ -23,3 +23,13 @@ Implementation SHA `92ed6ff464ecc598f81e5f9007d49a135d253bd0`. All 926 unit test
 - The deployment log contains no secret values. A metadata-only Vercel lookup found no variables scoped to `codex/gambling-free-practice-20261208`; therefore the branch has no exact-branch Preview entries for `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, or `SUPABASE_PUBLIC_KEY_SHA256`. The guard needs the URL and public key, then requires the fingerprint pin to verify their project pairing.
 - The Vercel install-script and npm config messages were warnings; they were not the build-stopping error.
 - Hosted gameplay checks were not run. The synthetic PostgreSQL check passed separately; no hosted result is claimed.
+
+
+## Hosted TEST verification (2026-12-08)
+
+- Exact Preview deployment `dpl_8zGQ2PoSQ3JtD4s2AEwNpTs5AbbZ` is READY for app commit `803a5c2f1638709ae3a9c354ffddc75637d438e6`.
+- Signed in to the Preview TEST account and opened Finance. The first practice RPC returned 404 because TEST did not yet have `finance_gambling_practice_check`; this was a database migration gap, not a build failure.
+- Applied `202612080110_gambling_free_practice.sql` to the confirmed `life-ascension-restore-test` Supabase project. The Preview then returned the normal ready state: “Choose a practice day without sportsbook deposits or gambling purchases.”
+- Ran `tests/sql/gambling_practice_smoke.sql` against hosted TEST with synthetic owners and transactions in a rolled-back transaction. It passed: missing coverage returned `data_missing` with no XP; a deposit plus an offsetting withdrawal returned `activity_found` with no XP; a verified clean day awarded XP once, and a repeat awarded zero.
+- Verified rollback cleanup: 0 synthetic users, practices, coverage rows, or transactions remain. No current user finance/quest records were changed.
+- Next: review PR #161. No merge or beta promotion was performed.
