@@ -25,6 +25,7 @@ const nextConfig: NextConfig = {
       { source: '/more/relationship', destination: '/izzy', permanent: false },
       { source: '/together', destination: '/izzy', permanent: false },
       { source: '/together/:path*', destination: '/izzy', permanent: false },
+      { source: '/settings', destination: '/more', permanent: false },
       { source: '/settings/notifications', destination: '/more/notifications', permanent: false },
     ];
   },
