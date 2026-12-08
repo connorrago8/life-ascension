@@ -1,7 +1,7 @@
 import { dueDayKey } from '../dueDayKey.ts';
 import { weekStart } from '../questStreak.ts';
 import { questCategory, type BoardStatus } from './board.ts';
-import { placeOccurrence, type BoardPlace, type QuestCadence } from './missedBoard.ts';
+import { insideCompletionWindow, placeOccurrence, type BoardPlace, type QuestCadence } from './missedBoard.ts';
 
 export { dueDayKey };
 
@@ -11,6 +11,8 @@ export type CategoryQuestInput = {
   domain: string;
   cadence?: string | null;
   quest_type?: string | null;
+  companion_one_shot?: boolean | null;
+  scheduled_for?: string | null;
 };
 
 export type CategoryInstanceInput = {
@@ -64,6 +66,30 @@ export function buildCategoryRows(input: {
   for (const quest of input.quests) {
     const cadence: QuestCadence = quest.cadence === 'daily' || quest.cadence === 'weekly' ? quest.cadence : 'once';
     const own = input.instances.filter((instance) => instance.quest_id === quest.id && instance.status !== 'dismissed');
+    // Partner-assigned daily/weekly quests are single occurrences. The
+    // ensure RPC deliberately returns their original instance, not today's
+    // instance. Never synthesize a new row or resurrect a completed assignment.
+    if (quest.companion_one_shot) {
+      const scheduled = dueDayKey(quest.scheduled_for);
+      const originalDue = scheduled && cadence === 'weekly' ? weekStart(scheduled) : scheduled;
+      const original = originalDue
+        ? own.find((instance) => dueDayKey(instance.due_date) === originalDue)
+        : own.find((instance) => instance.status === 'available' || instance.status === 'deferred');
+      if (!original || (original.status !== 'available' && original.status !== 'deferred')) continue;
+      const due = dueDayKey(original.due_date);
+      if (!due) continue;
+      // Use the actual server completion window; old assignments are not
+      // recurring habits and must not pretend to be due again today.
+      const place: BoardPlace = due > input.today ? 'upcoming'
+        : (cadence === 'weekly' ? due === week : insideCompletionWindow(due, input.today)) ? 'current' : 'history';
+      if (place === 'history') continue;
+      rows.push({
+        key: `quest:${quest.id}`, title: quest.title, due, status: original.status,
+        instanceId: original.id, questId: quest.id, couple: false, kind: 'quest',
+        category: questCategory({ title: quest.title, domain: quest.domain }), cadence, place,
+      });
+      continue;
+    }
     const currentDue = cadence === 'daily' ? input.today : cadence === 'weekly' ? week : null;
     const period = currentDue == null
       ? null

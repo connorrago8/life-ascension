@@ -28,10 +28,18 @@ export function todayGlance(quests: readonly GlanceQuest[], instances: readonly 
   let left = 0;
   let done = 0;
   const onBoard = board
-    ? dailyBoardIds(board.userId, today, quests.filter((quest) => quest.cadence === 'daily' && quest.quest_type !== 'goal' && !(quest.scheduled_for && quest.scheduled_for > today)).map((quest) => quest.id))
+    ? dailyBoardIds(board.userId, today, quests.filter((quest) => quest.cadence === 'daily' && !quest.companion_one_shot && quest.quest_type !== 'goal' && !(quest.scheduled_for && quest.scheduled_for > today)).map((quest) => quest.id))
     : null;
   for (const quest of quests) {
     const mine = instances.filter((instance) => instance.quest_id === quest.id);
+    if (quest.companion_one_shot) {
+      const scheduled = dueDayKey(quest.scheduled_for);
+      const originalDue = scheduled && quest.cadence === 'weekly' ? weekStart(scheduled) : scheduled;
+      const original = mine.find(instance => dueDayKey(instance.due_date) === originalDue);
+      if (original?.status === 'completed' && originalDue === today) done += 1;
+      if (original?.status === 'available' && originalDue === (quest.cadence === 'weekly' ? weekStart(today) : today)) left += 1;
+      continue;
+    }
     if (quest.cadence === 'daily' && quest.quest_type !== 'goal') {
       if (quest.scheduled_for && quest.scheduled_for > today) continue;
       const todays = mine.find((instance) => dueDayKey(instance.due_date) === today);
@@ -43,7 +51,7 @@ export function todayGlance(quests: readonly GlanceQuest[], instances: readonly 
     if (quest.cadence === 'weekly' && board) {
       const week = mine.find((instance) => dueDayKey(instance.due_date) === weekStart(today));
       const reveal = quest.fixed_reveal ? { fixedReveal: true, weekday: quest.weekly_weekday } : undefined;
-      if (week?.status === 'available' && weeklyVisible(board.userId, quest.id, today, board.minutesOfDay, quest.companion_one_shot === true, reveal)) left += 1;
+      if (week?.status === 'available' && weeklyVisible(board.userId, quest.id, today, board.minutesOfDay, false, reveal)) left += 1;
       continue;
     }
     for (const instance of mine) {

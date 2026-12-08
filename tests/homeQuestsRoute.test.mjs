@@ -92,3 +92,12 @@ test('today glance counts left and done without creating instances', () => {
   );
   assert.deepEqual(iso, { left: 0, done: 1 });
 });
+
+test('Home does not count completed or absent partner one-shot assignments as recurring quests', () => {
+  const q = { id: 'assignment', cadence: 'daily', quest_type: 'scheduled', scheduled_for: '2026-12-04', companion_one_shot: true };
+  const i = { quest_id: q.id, due_date: q.scheduled_for, status: 'completed' };
+  assert.deepEqual(todayGlance([q], [i], '2026-12-05'), { left: 0, done: 0 });
+  assert.deepEqual(todayGlance([q], [], '2026-12-05'), { left: 0, done: 0 });
+  assert.deepEqual(todayGlance([q], [{...i, status:'available'}], '2026-12-04'), { left: 1, done: 0 });
+  assert.deepEqual(todayGlance([q], [i], '2026-12-04'), { left: 0, done: 1 });
+});

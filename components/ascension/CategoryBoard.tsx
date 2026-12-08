@@ -94,7 +94,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     const week = weekStart(gameDay);
     const instanceSelect = 'id,quest_id,due_date,status';
     const [questsResult, dayResult, weekResult, openResult, coupleResult, nightResults, checksResult, paymentResult] = await Promise.all([
-      client.from('quests').select('id,title,domain,active,cadence,quest_type').eq('owner_id', user.id).eq('active', true).limit(1000),
+      client.from('quests').select('id,title,domain,active,cadence,quest_type,companion_one_shot,scheduled_for').eq('owner_id', user.id).eq('active', true).limit(1000),
       client.from('quest_instances').select(instanceSelect).eq('owner_id', user.id).eq('due_date', gameDay),
       week === gameDay
         ? Promise.resolve({ data: [] as CategoryInstanceInput[], error: null })
@@ -126,7 +126,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     const checks = new Set((checksResult?.data ?? []).map((row) => row.payday));
     const instances = mergeCategoryInstances([dayResult.data ?? [], weekResult.data ?? [], openResult.data ?? []]);
     const next: Row[] = buildCategoryRows({
-      quests: (questsResult.data ?? []) as { id: string; title: string; domain: string; cadence?: string; quest_type?: string }[],
+      quests: (questsResult.data ?? []) as { id: string; title: string; domain: string; cadence?: string; quest_type?: string; companion_one_shot?: boolean; scheduled_for?: string | null }[],
       instances,
       today: gameDay,
     });
@@ -272,7 +272,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         rememberCompletion(row);
         const payload = data as { reward_status?: string; xp_awarded?: number };
         setMessage(payload.reward_status === 'already_awarded' || payload.xp_awarded === 0
-          ? 'Already recorded. No additional XP.'
+          ? `${row.title} — complete. XP already recorded.`
           : `${row.title} — complete. +${payload.xp_awarded ?? 0} XP.`);
       } else if (row.instanceId) {
         const { data, error } = await client.rpc('set_quest_instance_status_v2', { p_instance_id: row.instanceId, p_action: 'complete' });
@@ -280,7 +280,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         rememberCompletion(row);
         const payload = data as { reward_status?: string; xp_awarded?: number };
         setMessage(payload.reward_status === 'already_awarded' || payload.xp_awarded === 0
-          ? 'Already recorded. No additional XP.'
+          ? `${row.title} — complete. XP already recorded.`
           : `${row.title} — complete. +${payload.xp_awarded ?? 0} XP.`);
       } else {
         setMessage('This quest has no open instance yet.');

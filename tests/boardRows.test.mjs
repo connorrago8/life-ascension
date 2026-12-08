@@ -82,3 +82,25 @@ test('shared completion confirmations only suppress the completed period, not ne
   assert.equal(couplePeriodKey('monthly', today), '2026-12-01');
   assert.equal(couplePeriodKey('once', today), '0001-01-01');
 });
+
+test('partner daily assignments never become phantom daily occurrences after completion or date rollover', () => {
+  const assignment = { ...daily, domain: 'relationships', companion_one_shot: true, scheduled_for: '2026-12-04' };
+  const original = { id: 'assigned-original', quest_id: assignment.id, due_date: assignment.scheduled_for, status: 'available' };
+  const build = (instances, day = today) => buildCategoryRows({ quests: [assignment], instances, today: day });
+  assert.equal(build([original])[0].instanceId, original.id);
+  assert.equal(build([original])[0].due, assignment.scheduled_for);
+  assert.deepEqual(build([{ ...original, status: 'completed' }]), []);
+  // Completed older instances are normally absent from the board query.
+  assert.deepEqual(build([]), []);
+  assert.deepEqual(build([original], '2026-12-08'), []);
+});
+
+test('partner weekly assignments do not reopen in a new week, real repeating quests do', () => {
+  const assignment = { ...weekly, domain: 'relationships', companion_one_shot: true, scheduled_for: today };
+  const original = { id: 'assigned-week', quest_id: assignment.id, due_date: weekStart(today), status: 'available' };
+  const build = (quest, instances, day) => buildCategoryRows({ quests: [quest], instances, today: day });
+  assert.equal(build(assignment, [original], today)[0].instanceId, original.id);
+  assert.deepEqual(build(assignment, [{ ...original, status: 'completed' }], today), []);
+  assert.deepEqual(build(assignment, [], '2026-12-08'), []);
+  assert.equal(build(weekly, [], '2026-12-08')[0].status, 'available');
+});
