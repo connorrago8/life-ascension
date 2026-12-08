@@ -1,5 +1,3 @@
-import { WEAR_SLOT_LAYER } from './cosmeticLayers.ts';
-
 export type WardrobeState = 'worn' | 'new' | 'unlocked' | 'locked';
 
 export type WardrobeFilter = {
@@ -17,8 +15,6 @@ export type ViewItem = {
   worn?: boolean;
   fresh?: boolean;
 };
-
-const STATE_ORDER: Record<WardrobeState, number> = { worn: 0, new: 1, unlocked: 2, locked: 3 };
 
 export function itemState(item: ViewItem): WardrobeState {
   if (item.worn) return 'worn';
@@ -40,14 +36,12 @@ export const WARDROBE_COPY = {
   failed: "Outfit didn't save. Your previous gear is still on.",
 };
 
+/** Pieces read as an unlock ladder: lowest unlock level first, then name. State is shown by badge, not by position. */
 export function sortItems<T extends ViewItem>(items: readonly T[]): T[] {
   return [...items].sort((a, b) => {
-    const state = STATE_ORDER[itemState(a)] - STATE_ORDER[itemState(b)];
-    if (state !== 0) return state;
-    const layer = (WEAR_SLOT_LAYER[a.wearSlot ?? ''] ?? 99) - (WEAR_SLOT_LAYER[b.wearSlot ?? ''] ?? 99);
-    if (layer !== 0) return layer;
     if (a.unlockLevel !== b.unlockLevel) return a.unlockLevel - b.unlockLevel;
-    return a.label.localeCompare(b.label);
+    const label = a.label.localeCompare(b.label);
+    return label !== 0 ? label : a.id.localeCompare(b.id);
   });
 }
 

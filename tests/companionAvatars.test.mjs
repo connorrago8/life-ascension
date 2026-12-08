@@ -19,7 +19,8 @@ test('companion avatars are small cosmetic portraits with pixelated rendering an
   const board = read('components/quests/PersonalQuestBoard.tsx');
   assert.match(css, /image-rendering:\s*pixelated/);
   assert.match(avatar, /alt=\{alt\}/);
-  assert.match(page, /alt="Izzy"/);
+  // Round 5: Izzy's identity section shows her own sprite (CompanionPortrait), not the chibi avatar.
+  assert.match(page, /<CompanionPortrait \/>/);
   assert.doesNotMatch(page, /tiara/);
   assert.doesNotMatch(read('components/companion/CompanionLook.tsx'), /tiara/);
   assert.doesNotMatch(home, /tiara/);

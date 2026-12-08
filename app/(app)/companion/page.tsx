@@ -16,11 +16,10 @@ import { CheckInCard } from '../../../components/couple/CheckInCard';
 import { HeartsMeter } from '../../../components/couple/HeartsMeter';
 import { gameDayParts } from '../../../lib/questStreak';
 import { supabase } from '../../../lib/supabase';
-import { PixelAvatar } from '../../../components/PixelAvatar';
+import { CompanionPortrait } from '../../../components/companion/CompanionPortrait';
 import { Tutorial } from './Tutorial';
 import { IzzyStoryTutorial } from '../../../components/companion/IzzyStoryTutorial';
 import { IzzyProfileCard } from '../../../components/companion/IzzyProfileCard';
-import { QuestDeck } from '../../../components/companion/QuestDeck';
 import { IZZY_TUTORIAL_STORAGE_KEY, izzyTutorialAlreadySeen } from '../../../lib/companionAccess';
 
 import { partnerQuestWindow, partnerWindowLabel } from '../../../lib/ascension/partnerWindow';
@@ -217,10 +216,11 @@ export default function CompanionPage() {
   const finishedQuests = shownQuests.filter((quest) => quest.status === 'completed');
 
   const connected = board?.bond?.status === 'active';
+  const sendTo = board?.bond?.partnerName || (board?.bond?.role === 'companion' ? 'Connor' : 'Izzy');
   return (
     <main className={`wrap companion-page${connected ? ' together-hub' : ''}`}>
       {!connected && <Link className="btn ghost companion-back" href="/">Back</Link>}
-      {connected ? <header className="together-heading"><h1>Together</h1><p className="muted">Connected with {board?.bond?.partnerName || 'your partner'}</p></header> : <header>
+      {connected ? <header className="together-heading"><h1>Together</h1><p className="muted">Connected with {sendTo}</p></header> : <header>
         <div className="eyebrow">LIFE ASCENSION</div>
         <h1>Izzy</h1>
         <p className="muted">Invite one person. They use their own account. Her activities are 5, 10, or 20 XP. A couple quest pays her 10.</p>
@@ -319,10 +319,10 @@ export default function CompanionPage() {
         </section>
       )}
       {connected && <Link className="btn ghost" href="/quests/companionship">Shared quest board</Link>}
-      {board?.bond?.status === 'active' && board.bond.role === 'companion' && (
-        <details className="together-disclosure"><summary>Send Connor a quest</summary>
+      {board?.bond?.status === 'active' && (
+        <details className="together-disclosure"><summary>Send {sendTo} a quest</summary>
           <section className="panel companion-card" id="send-quest">
-            <h2>Send Connor a quest</h2>
+            <h2>Send {sendTo} a quest</h2>
             <button className="btn ghost" type="button" aria-pressed={justType} onClick={() => setJustType((value) => !value)}>
               {justType ? 'Use the form' : 'Just type'}
             </button>
@@ -357,7 +357,7 @@ export default function CompanionPage() {
                 <textarea id="brain-dump" className="field" maxLength={1000} value={brainDump} onChange={(event) => setBrainDump(event.target.value)} />
                 <button className="btn" type="submit" disabled={busy || brainDump.trim().length < 1}>Turn into quests</button>
                 {draftSourceLabel(draftSource) && <p className="companion-draft-source" role="status">{draftSourceLabel(draftSource)}</p>}
-                {dateNight && <DateNightOffer plan={dateNight} partnerName={board?.bond?.partnerName || 'your partner'} />}
+                {dateNight && <DateNightOffer plan={dateNight} partnerName={sendTo} />}
               </form>
             ) : (
             <form onSubmit={(event) => {
@@ -376,7 +376,7 @@ export default function CompanionPage() {
                 setQuestReward('');
                 setCadenceTouched(false);
                 setQuestCadence('daily');
-                setMessage('Quest sent. It is on his board. No XP until he completes it.');
+                setMessage(`Quest sent. It is on ${sendTo}'s board. No XP until it is completed.`);
               });
             }}>
               <label htmlFor="quest-title">Title</label>
@@ -397,13 +397,13 @@ export default function CompanionPage() {
               }} />
               <label htmlFor="quest-due">Due date (optional)</label>
               <input id="quest-due" className="field" type="date" value={questDue} onChange={(event) => setQuestDue(event.target.value)} />
-              <label htmlFor="quest-reward">Real-life reward (optional)</label>
+              <label htmlFor="quest-reward">Secret reward (optional, hidden until it is done)</label>
               <input id="quest-reward" className="field" maxLength={200} value={questReward} onChange={(event) => setQuestReward(event.target.value)} />
               <button className="btn" type="submit" disabled={busy || !questTitle.trim()}>Send quest</button>
             </form>
             )}
           {tipSeen('izzy-send') ? null : (
-            <p className="companion-tip">Send puts it on his board right away. Daily is a same-day chore. Weekly is a bigger job for this week.
+            <p className="companion-tip">Send puts it on {sendTo}'s board right away. Daily is a same-day chore. Weekly is a bigger job for this week.
               <button className="btn ghost" type="button" onClick={() => void run(async () => {
                 const { error } = await supabase().rpc('companion_dismiss_tip', { p_key: 'izzy-send' });
                 fail(error);
@@ -427,7 +427,7 @@ export default function CompanionPage() {
                   }
                   setDrafts([]);
                   setBrainDump('');
-                  setMessage('Sent. Each one is on his board. No XP until he finishes it.');
+                  setMessage(`Sent. Each one is on ${sendTo}'s board. No XP until it is finished.`);
                 });
               }}>
                 <label htmlFor="draft-day">Day for all of these</label>
@@ -450,13 +450,13 @@ export default function CompanionPage() {
         </details>
       )}
       {board?.bond?.status === 'active' && board.bond.role === 'companion' && (
-        <details className="together-disclosure"><summary>Quest ideas</summary><QuestDeck onReview={() => { window.location.assign('/companion/quests'); }} onEdit={() => { window.location.assign('/companion/quests'); }} /></details>
+        <Link className="btn ghost" href="/izzy/quests">Quest ideas &amp; secret rewards</Link>
       )}
       </div>
       {connected && board?.bond && <>
         <div className="together-panel" hidden={hubTab !== 'Dates'}>
-          <DatePlans partnerName={board.bond.partnerName || 'your partner'} />
-          <DatePlanner partnerName={board.bond.partnerName || 'your partner'} compact />
+          <DatePlans partnerName={sendTo} />
+          <DatePlanner partnerName={sendTo} compact />
         </div>
         <div className="together-panel" hidden={hubTab !== 'Goals'}><GoalsPanel compact /></div>
       </>}
@@ -476,12 +476,6 @@ export default function CompanionPage() {
               }}>Copy link</button>
             </div>
           )}
-          <div className="companion-actions">
-            <button className="btn ghost" type="button" disabled={busy} onClick={() => void run(async () => {
-              const { error } = await supabase().rpc('companion_revoke', { p_bond: board.bond!.id });
-              fail(error);
-            })}>Revoke</button>
-          </div>
           {board.bond.status === 'active' && board.bond.role === 'inviter' && (
             <details>
               <summary>Izzy's profile</summary>
@@ -490,11 +484,30 @@ export default function CompanionPage() {
           )}
         </section></details>
       )}
+      {board?.bond && board.bond.status !== 'revoked' && (
+        <details className="together-disclosure together-danger" data-testid="disconnect-section"><summary>Disconnect</summary><section className="panel companion-card">
+          <p className="muted">{board.bond.status === 'pending'
+            ? 'Cancel this invitation. The code stops working right away.'
+            : 'End the connection. You both stop seeing each other’s quests and progress. Your own progress stays.'}</p>
+          <div className="companion-actions">
+            <button className="btn ghost" type="button" disabled={busy} onClick={() => {
+              const message = board.bond!.status === 'pending'
+                ? 'Cancel this invitation?'
+                : 'End the connection? You will both stop seeing each other’s quests and progress.';
+              if (!window.confirm(message)) return;
+              void run(async () => {
+                const { error } = await supabase().rpc('companion_revoke', { p_bond: board.bond!.id });
+                fail(error);
+              });
+            }}>{board.bond.status === 'pending' ? 'Cancel invitation' : 'End connection'}</button>
+          </div>
+        </section></details>
+      )}
       {board?.bond?.status === 'active' && board.bond.role === 'companion' && (
         <details className="together-disclosure"><summary>Your identity</summary>
           <section className="panel companion-card">
             <h2>Your identity</h2>
-            <PixelAvatar who="izzy" size={72} alt="Izzy" />
+            <CompanionPortrait />
             <form onSubmit={(event) => {
               event.preventDefault();
               void run(async () => {
@@ -580,7 +593,7 @@ export default function CompanionPage() {
         <button className="btn ghost" type="button" onClick={() => board.bond?.role === 'companion' ? setShowTutorial(true) : setShowConnorTip(true)}>How it works</button>
       )}
       {board?.bond?.status === 'active' && (
-        <CheckInCard partnerName={board.bond.partnerName || 'your partner'} />
+        <CheckInCard partnerName={sendTo} />
       )}
       </div>
       {showTutorial && board && (

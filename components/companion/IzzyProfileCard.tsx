@@ -31,7 +31,6 @@ export function IzzyProfileCard({
   if (error) return <p role="status">{PROFILE_EMPTY.error}</p>;
   const recent = recentGear(gear);
   const favorite = favoriteGear(gear, favoriteId);
-  const into = Math.max(0, Math.min(xp, xpForNext));
   return (
     <section className="izzy-profile" aria-label="Izzy's profile">
       <CompanionHero worn={worn} scale={2} />
@@ -39,9 +38,7 @@ export function IzzyProfileCard({
         <h2>Izzy</h2>
         <p>{cosmeticTitle(level, 'izzy')}</p>
         <p>Level {level}</p>
-        <div role="progressbar" aria-valuemin={0} aria-valuemax={xpForNext} aria-valuenow={into} aria-label={`${xp} of ${xpForNext}`}>
-          <span>{xp}/{xpForNext}</span>
-        </div>
+        <p className="muted" data-testid="izzy-profile-xp">{xp} XP · {xpForNext} to the next level</p>
         {activeDays != null && <p>{activityWeekLine(activeDays)}</p>}
         <p>Recent gear</p>
         {recent.length === 0 ? <p>{PROFILE_EMPTY.badges}</p> : (

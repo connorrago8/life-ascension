@@ -30,7 +30,7 @@ test('next date is the earliest agreed future night', () => {
   assert.equal(planState(rows[3]), 'declined');
   assert.equal(nextDate(rows, '2026-12-07T00:00:00Z')?.id, 'soon');
   assert.equal(datePlanError('Duplicate title', 'Izzy'), 'You already have a date with that name.');
-  assert.equal(datePlanError('Invalid date night', 'Izzy'), 'That plan needs a weekday, a time, and 2 to 5 steps.');
+  assert.equal(datePlanError('Invalid date night', 'Izzy'), 'That plan needs a weekday, a time, and 1 to 5 activities.');
   assert.equal(datePlanError('Date not agreed yet', 'Izzy'), 'Waiting for Izzy to accept.');
 });
 

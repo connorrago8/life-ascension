@@ -21,7 +21,7 @@ test('wardrobe state, order, and filters stay exact', () => {
   assert.equal(WARDROBE_COPY.loading, 'Checking wardrobe…');
   assert.equal(WARDROBE_COPY.saved('Nightgrip Gloves'), 'Nightgrip Gloves equipped');
   assert.equal(WARDROBE_COPY.failed, "Outfit didn't save. Your previous gear is still on.");
-  assert.deepEqual(filterItems(items).map((item) => item.id), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(filterItems(items).map((item) => item.id), ['b', 'c', 'a', 'd']);
   assert.deepEqual(filterItems(items, { state: 'new', wearSlot: 'hands', query: 'glo' }).map((item) => item.id), ['b']);
   assert.deepEqual(filterItems(items, { query: 'missing' }), []);
   assert.equal(stateCounts(items).locked, 1);

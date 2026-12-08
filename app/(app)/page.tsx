@@ -18,6 +18,7 @@ import { SundayRecapCard } from '../../components/couple/SundayRecapCard';
 import { DailyJournal } from '../../components/home/DailyJournal';
 import { ReturnBanner } from '../../components/home/ReturnBanner';
 import { useCompanionRole } from '../../components/useCompanionRole';
+import { usePersonalSetup } from '../../components/usePersonalSetup';
 import CompanionModeHome from './companion/home/page';
 
 type HomeState =
@@ -43,6 +44,7 @@ export default function Home() {
 }
 
 function AdventurerHome() {
+  const personal = usePersonalSetup();
   const [state, setState] = useState<HomeState>({ status: 'loading' });
   const loadSeq = useRef(0);
 
@@ -160,7 +162,7 @@ function AdventurerHome() {
       </section>
       <QuestScheduleBanner />
       <SundayRecapCard viewer="owner" />
-      <FinanceBriefing companion={false} />
+      {personal === true && <FinanceBriefing companion={false} />}
       <DailyJournal name={state.name} preview={state.preview} onComplete={() => void load()} />
     </main>
   );

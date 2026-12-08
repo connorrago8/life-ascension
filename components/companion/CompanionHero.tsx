@@ -4,6 +4,10 @@ import { useEffect, useState } from 'react';
 import sprite from '../../public/sprites/izzy/izzy-sprite.json';
 import { PASS_TIERS } from '../../lib/companionPass';
 import { useSpriteFrame } from './useSpriteFrame';
+import rimfix from '../../public/sprites/izzy/rimfix/manifest.json';
+
+/** Strips with a rim-light cleanup patch (see art/izzy-v1/tools/rim_patch.py). */
+const RIMFIX = new Set<string>((rimfix as { strips: string[] }).strips);
 
 type CosmeticEntry = string[] | { layers?: string[]; wear_slot?: string; layer_role?: string };
 
@@ -59,19 +63,19 @@ export function CompanionHero({
   const size = scale;
   const width = 64 * size;
   const height = 96 * size;
-  const strips: { key: string; file: string }[] = [];
+  const strips: { key: string; file: string; patch?: string }[] = [];
   for (const layer of SHEET.z_order) {
     if (hide.tattoo && layer === 'cos_tattoo') continue;
     if (hide.aura && layer === 'cos_aura') continue;
     if (BASE.has(layer)) {
-      strips.push({ key: layer, file: `${layer}.png` });
+      strips.push({ key: layer, file: `${layer}.png`, patch: RIMFIX.has(layer) ? `${layer}.svg` : undefined });
       continue;
     }
     // every worn id on this layer is drawn; sharing a layer does not drop an id
     const onLayer = worn.filter((id) => layersOf(id).includes(layer));
     onLayer.sort((a, b) => (UNLOCK.get(a) ?? 0) - (UNLOCK.get(b) ?? 0) || a.localeCompare(b));
     for (const id of onLayer) {
-      strips.push({ key: `${id}-${layer}`, file: `${id}__${layer}.png` });
+      strips.push({ key: `${id}-${layer}`, file: `${id}__${layer}.png`, patch: RIMFIX.has(`${id}__${layer}`) ? `${id}__${layer}.svg` : undefined });
     }
   }
   return (
@@ -79,23 +83,23 @@ export function CompanionHero({
       className="companion-hero"
       role="img"
       aria-label={`${label}, a pixel adventurer`}
-      style={{ position: 'relative', width, height, overflow: 'hidden' }}
+      style={{ position: 'relative', width, height, overflow: 'visible' }}
     >
-      {strips.map((strip) => (
+      {strips.map((strip) => [strip.file, strip.patch].filter((file): file is string => !!file).map((file, index) => (
         <span
-          key={strip.key}
+          key={`${strip.key}-${index}`}
           aria-hidden="true"
           style={{
             position: 'absolute',
             inset: 0,
-            backgroundImage: `url(/sprites/izzy/png/${strip.file})`,
+            backgroundImage: `url(/sprites/izzy/${index === 0 ? 'png' : 'rimfix'}/${file})`,
             backgroundRepeat: 'no-repeat',
             backgroundSize: `${1024 * size}px ${96 * size}px`,
             backgroundPosition: `${-64 * size * frame}px 0`,
             imageRendering: 'pixelated',
           }}
         />
-      ))}
+      )))}
     </div>
   );
 }

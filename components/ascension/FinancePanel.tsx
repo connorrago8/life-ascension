@@ -7,7 +7,7 @@ import {
   PAYDAY_TITLE,
   type FinanceDecision,
 } from '../../lib/ascension/config';
-import { paydayDates } from '../../lib/ascension/payday';
+import { paydayDates, paydayOpen } from '../../lib/ascension/payday';
 import { gameDayParts } from '../../lib/questStreak';
 import { supabase } from '../../lib/supabase';
 
@@ -16,8 +16,8 @@ type Check = { payday: string; decision: FinanceDecision };
 export function FinancePanel() {
   const today = gameDayParts(new Date()).date;
   const dates = paydayDates();
-  const openDates = dates.filter((day) => day <= today);
-  const [payday, setPayday] = useState(openDates.at(-1) ?? dates[0]);
+  const openDates = dates.filter((day) => paydayOpen(day, today));
+  const [payday, setPayday] = useState(openDates.at(-1) ?? dates.find((day) => day > today) ?? dates[0]);
   const [decision, setDecision] = useState<FinanceDecision>('minimum_only');
   const [checks, setChecks] = useState<Check[]>([]);
   const [message, setMessage] = useState('');
@@ -50,6 +50,7 @@ export function FinancePanel() {
   async function complete() {
     if (busy || inFlight.current || saved) return;
     if (payday > today) { setMessage('This check opens on its payday. Nothing was awarded.'); return; }
+    if (!paydayOpen(payday, today)) { setMessage('This payday check closed 2 days after payday. No penalty.'); return; }
     inFlight.current = true;
     setBusy(true);
     try {
@@ -77,7 +78,7 @@ export function FinancePanel() {
       {next && <p>Next payday: {next}</p>}
       <label>Payday
         <select className="field" value={payday} onChange={(event) => setPayday(event.target.value)}>
-          {dates.map((day) => <option key={day} value={day} disabled={day > today}>{day}{day > today ? ' · not open yet' : ''}</option>)}
+          {dates.map((day) => <option key={day} value={day} disabled={day > today || (!paydayOpen(day, today) && !checks.some((check) => check.payday === day))}>{day}{day > today ? ' · not open yet' : !paydayOpen(day, today) && !checks.some((check) => check.payday === day) ? ' · window closed' : ''}</option>)}
         </select>
       </label>
       <label>Decision
