@@ -100,4 +100,6 @@ test('Home does not count completed or absent partner one-shot assignments as re
   assert.deepEqual(todayGlance([q], [], '2026-12-05'), { left: 0, done: 0 });
   assert.deepEqual(todayGlance([q], [{...i, status:'available'}], '2026-12-04'), { left: 1, done: 0 });
   assert.deepEqual(todayGlance([q], [i], '2026-12-04'), { left: 0, done: 1 });
+  assert.deepEqual(todayGlance([q], [{...i, status:'available'}], '2026-12-11'), { left: 1, done: 0 });
+  assert.deepEqual(todayGlance([q], [{...i, status:'available'}], '2026-12-12'), { left: 0, done: 0 });
 });

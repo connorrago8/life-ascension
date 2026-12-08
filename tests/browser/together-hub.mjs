@@ -7,11 +7,12 @@ import { readFileSync } from 'node:fs';
 const root=process.cwd();
 const fake=`
 import {gameDayParts} from './lib/questStreak';
+import {shiftDate} from './lib/ascension/dates';
 const izzy=new URLSearchParams(location.search).get('role')==='izzy';
 const user=izzy?'izzy':'connor', partner=izzy?'connor':'izzy';
 const today=gameDayParts(new Date()).date;
 const completed=new Set(JSON.parse(sessionStorage.getItem(user+'-hub')||'[]'));
-const quests=Array.from({length:8},(_,i)=>({id:'q'+i,title:'Fixture task '+i,description:null,dueOn:today,status:i===7||completed.has('q'+i)?'completed':'accepted',cadence:'daily',fromUser:partner,toUser:user}));
+const quests=Array.from({length:9},(_,i)=>({id:'q'+i,title:'Fixture task '+i,description:null,dueOn:i===0?shiftDate(today,-7):i===8?shiftDate(today,-8):today,status:i===7||completed.has('q'+i)?'completed':'accepted',cadence:'daily',fromUser:partner,toUser:user}));
 function from(){const q={select(){return q},eq(){return q},maybeSingle(){return Promise.resolve({data:{izzy_seen_at:today,connor_tip_seen_at:today}})}};return q;}
 export function supabase(){return {from,auth:{getUser:async()=>({data:{user:{id:user}},error:null})},rpc:async(name,args)=>{
  if(name==='companion_state')return {data:{userId:user,bond:{id:'bond',role:izzy?'companion':'inviter',status:'active',partnerName:partner},identity:{displayName:user,title:'Hero'},quests:quests.map(q=>({...q,status:completed.has(q.id)?'completed':q.status})),activities:[],tipsSeen:[]},error:null};
@@ -45,6 +46,9 @@ try{
   assert.equal(await queue.locator('article:visible').count(),3);
   assert.equal(await page.getByRole('heading',{name:'Plan a date',exact:true}).isVisible(),false);
   assert.equal(await page.getByRole('heading',{name:'Goals',exact:true}).isVisible(),false);
+  await queue.getByText('Expired (1)',{exact:true}).click();
+  assert.equal(await queue.locator('article').filter({hasText:'Fixture task 8'}).getByRole('button',{name:'Complete'}).count(),0);
+  await queue.getByText('Expired (1)',{exact:true}).click();
   await queue.getByRole('button',{name:'Show all 7 quests'}).click();
   assert.equal(await queue.locator('article:visible').count(),7);
   await queue.getByRole('button',{name:'Show fewer'}).click();

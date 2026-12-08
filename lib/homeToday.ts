@@ -5,6 +5,8 @@
 import { dueDayKey } from './dueDayKey.ts';
 import { dailyBoardIds, gameDayParts, weekStart, weeklyVisible } from './questStreak.ts';
 
+import { partnerQuestWindow } from './ascension/partnerWindow.ts';
+
 export type GlanceQuest = {
   id: string;
   cadence: string | null;
@@ -37,7 +39,7 @@ export function todayGlance(quests: readonly GlanceQuest[], instances: readonly 
       const originalDue = scheduled && quest.cadence === 'weekly' ? weekStart(scheduled) : scheduled;
       const original = mine.find(instance => dueDayKey(instance.due_date) === originalDue);
       if (original?.status === 'completed' && originalDue === today) done += 1;
-      if (original?.status === 'available' && originalDue === (quest.cadence === 'weekly' ? weekStart(today) : today)) left += 1;
+      if (original?.status === 'available' && partnerQuestWindow(scheduled, quest.cadence, today).state === 'current') left += 1;
       continue;
     }
     if (quest.cadence === 'daily' && quest.quest_type !== 'goal') {

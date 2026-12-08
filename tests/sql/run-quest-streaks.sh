@@ -37,6 +37,8 @@ psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/activity_xp_smoke.sql" |
 echo "PASS activity_xp_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/companion_b2_smoke.sql" | grep -q 'companion batch 2 smoke passed'
 echo "PASS companion_b2_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/partner_quest_grace_smoke.sql" | grep -q "partner quest grace smoke passed"
+echo "PASS partner_quest_grace_smoke.sql"
 DB="$db" bash "$root/tests/sql/companion_concurrency.sh"
 DB="$db" bash "$root/tests/sql/quest_streaks_concurrency.sh"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/quest_xp10_smoke.sql" | grep -q 'quest xp10 smoke passed'

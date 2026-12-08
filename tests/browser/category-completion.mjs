@@ -13,7 +13,7 @@ const actor=izzy?'izzy':'connor';
 const saved=JSON.parse(sessionStorage.getItem(actor+'-completed')||'[]');
 const done=new Set(saved);
 const commit=id=>{done.add(id);sessionStorage.setItem(actor+'-completed',JSON.stringify([...done]));};
-const yesterday=shiftDate(today,-1);
+const yesterday=shiftDate(today,-7);
 const personal=[...(izzy?[]:[{id:'weekly',title:'Weekly fixture task',domain:'career',cadence:'weekly',active:true}]),
  {id:'assigned',title:'One-time partner assignment',domain:'relationships',cadence:'daily',active:true,companion_one_shot:true,scheduled_for:yesterday},
  {id:'old-assigned',title:'Old completed assignment',domain:'relationships',cadence:'daily',active:true,companion_one_shot:true,scheduled_for:shiftDate(today,-5)}];
@@ -56,6 +56,8 @@ try{
  await page.route('**/*',route=>route.request().url().startsWith(base)?route.continue():route.abort());
  await page.goto(base+'/?role=connor');
  const assigned=page.locator('li').filter({hasText:'One-time partner assignment'});
+ await assigned.getByText(/Available through/).waitFor();
+ await page.getByText('Available this week',{exact:true}).waitFor();
  await assigned.getByRole('button',{name:'Complete',exact:true}).click();
  await assigned.waitFor({state:'detached'});
  await page.getByRole('status').filter({hasText:'One-time partner assignment — complete. XP already recorded.'}).waitFor();

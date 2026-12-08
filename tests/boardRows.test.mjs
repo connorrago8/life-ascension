@@ -92,7 +92,8 @@ test('partner daily assignments never become phantom daily occurrences after com
   assert.deepEqual(build([{ ...original, status: 'completed' }]), []);
   // Completed older instances are normally absent from the board query.
   assert.deepEqual(build([]), []);
-  assert.deepEqual(build([original], '2026-12-08'), []);
+  assert.equal(build([original], '2026-12-11')[0].graceUntil, '2026-12-11');
+  assert.deepEqual(build([original], '2026-12-12'), []);
 });
 
 test('partner weekly assignments do not reopen in a new week, real repeating quests do', () => {
@@ -102,5 +103,20 @@ test('partner weekly assignments do not reopen in a new week, real repeating que
   assert.equal(build(assignment, [original], today)[0].instanceId, original.id);
   assert.deepEqual(build(assignment, [{ ...original, status: 'completed' }], today), []);
   assert.deepEqual(build(assignment, [], '2026-12-08'), []);
+  assert.equal(build(assignment, [original], '2026-12-12')[0].instanceId, original.id);
+  assert.deepEqual(build(assignment, [original], '2026-12-13'), []);
   assert.equal(build(weekly, [], '2026-12-08')[0].status, 'available');
+});
+
+test('partner grace is inclusive and undated shared ideas have no false deadline', async () => {
+  const { partnerQuestWindow, partnerWindowLabel } = await import('../lib/ascension/partnerWindow.ts');
+  const { coupleAvailabilityLabel } = await import('../lib/coupleQuestView.ts');
+  assert.equal(partnerQuestWindow('2026-12-01', 'daily', '2026-12-08').state, 'current');
+  assert.equal(partnerQuestWindow('2026-12-01', 'daily', '2026-12-09').state, 'expired');
+  assert.equal(partnerQuestWindow('2026-12-01', 'daily', '2026-11-30').state, 'upcoming');
+  assert.equal(partnerQuestWindow(null, 'daily', today).state, 'unknown');
+  assert.equal(partnerWindowLabel(partnerQuestWindow('2026-12-01', 'daily', '2026-12-08')), 'Available through 2026-12-08');
+  assert.equal(coupleAvailabilityLabel('weekly'), 'Available this week');
+  assert.equal(coupleAvailabilityLabel('monthly'), 'Available this month');
+  assert.equal(coupleAvailabilityLabel('once'), 'Anytime');
 });

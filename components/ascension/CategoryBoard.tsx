@@ -18,7 +18,7 @@ import {
 } from '../../lib/ascension/config';
 import { healthRecordWindow } from '../../lib/ascension/lightsOut';
 import { isPayday, paydayDates } from '../../lib/ascension/payday';
-import { coupleBoardPlace, couplePeriodKey, parseCoupleQuest } from '../../lib/coupleQuestView';
+import { coupleAvailabilityLabel, coupleBoardPlace, couplePeriodKey, parseCoupleQuest } from '../../lib/coupleQuestView';
 import { companionTrackVisible } from '../../lib/companionAccess';
 import { useCompanionRole } from '../useCompanionRole';
 import { supabase } from '../../lib/supabase';
@@ -35,12 +35,16 @@ type Row = {
   category: QuestCategoryId;
   cadence: QuestCadence | null;
   completionPeriod?: string;
+  graceUntil?: string;
+  availabilityLabel?: string;
   place: 'current' | 'upcoming' | 'missed' | 'history';
 };
 
 function dueLabel(row: Row, today: string): string {
   const { due, status } = row;
   if (status === 'completed') return 'Done';
+  if (row.graceUntil && row.place === 'current') return `Available through ${row.graceUntil}`;
+  if (row.availabilityLabel) return row.availabilityLabel;
   if (row.cadence === 'weekly' && row.place === 'current') return 'This week';
   if (!due) return 'Due today';
   if (due < today) return `Overdue · ${due}`;
@@ -145,6 +149,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         instanceId: quest.id,
         questId: null,
         couple: true,
+        availabilityLabel: quest.dueAt ? undefined : coupleAvailabilityLabel(quest.cadence),
         kind: 'quest',
         category: 'companionship',
         cadence: null,

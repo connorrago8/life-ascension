@@ -14,7 +14,7 @@ import { DatePlans } from '../../../components/couple/DatePlans';
 import { GoalsPanel } from '../../../components/couple/GoalsPanel';
 import { CheckInCard } from '../../../components/couple/CheckInCard';
 import { HeartsMeter } from '../../../components/couple/HeartsMeter';
-import { gameDayParts, weekStart } from '../../../lib/questStreak';
+import { gameDayParts } from '../../../lib/questStreak';
 import { supabase } from '../../../lib/supabase';
 import { PixelAvatar } from '../../../components/PixelAvatar';
 import { Tutorial } from './Tutorial';
@@ -22,6 +22,8 @@ import { IzzyStoryTutorial } from '../../../components/companion/IzzyStoryTutori
 import { IzzyProfileCard } from '../../../components/companion/IzzyProfileCard';
 import { QuestDeck } from '../../../components/companion/QuestDeck';
 import { IZZY_TUTORIAL_STORAGE_KEY, izzyTutorialAlreadySeen } from '../../../lib/companionAccess';
+
+import { partnerQuestWindow, partnerWindowLabel } from '../../../lib/ascension/partnerWindow';
 
 const HUB_TABS = ['Quests', 'Dates', 'Goals', 'More'] as const;
 type HubTab = typeof HUB_TABS[number];
@@ -208,7 +210,10 @@ export default function CompanionPage() {
   }
 
   const shownQuests = board?.bond?.role === 'companion' ? collapseCompanionQuests(board.quests) : (board?.quests ?? []);
-  const activeQuests = shownQuests.filter((quest) => quest.status !== 'completed' && quest.status !== 'declined');
+  const today = gameDayParts(new Date()).date;
+  const pendingQuests = shownQuests.filter((quest) => quest.status !== 'completed' && quest.status !== 'declined');
+  const expiredQuests = pendingQuests.filter(quest => partnerQuestWindow(quest.dueOn, quest.cadence, today).state === 'expired');
+  const activeQuests = pendingQuests.filter(quest => !expiredQuests.includes(quest));
   const finishedQuests = shownQuests.filter((quest) => quest.status === 'completed');
 
   const connected = board?.bond?.status === 'active';
@@ -273,14 +278,13 @@ export default function CompanionPage() {
           <h2>Quests</h2>
           {activeQuests.length === 0 && <p className="muted">No active quests.</p>}
           {(showAllAssignments ? activeQuests : activeQuests.slice(0, 3)).map((quest) => {
-            const today = gameDayParts(new Date()).date;
-            const future = !!quest.dueOn && (quest.cadence === 'weekly' ? weekStart(quest.dueOn) > weekStart(today) : quest.dueOn > today);
+            const window = partnerQuestWindow(quest.dueOn, quest.cadence, today);
             return (
             <article className="companion-quest together-quest" key={quest.id}>
               <div className="together-quest-copy"><h3>{quest.title}</h3>
               {quest.description && <p>{quest.description}</p>}
-              <p className="muted">{board.bond?.role === 'companion' ? companionStatusLabel(quest.status) : quest.status}{quest.dueOn ? ` · due ${quest.dueOn}` : ''}{quest.reward?.body ? ` · Reward from Izzy: ${quest.reward.body}` : ''}</p></div>
-              {quest.toUser === board.userId && quest.status === 'accepted' && !future && (
+              <p className="muted">{board.bond?.role === 'companion' ? companionStatusLabel(quest.status) : quest.status}{` · ${partnerWindowLabel(window)}`}{quest.reward?.body ? ` · Reward from Izzy: ${quest.reward.body}` : ''}</p></div>
+              {quest.toUser === board.userId && quest.status === 'accepted' && window.state === 'current' && (
                 <button className="btn" type="button" disabled={busy} onClick={() => void run(async () => {
                   const { data, error } = await supabase().rpc('companion_complete_quest', { p_quest: quest.id });
                   fail(error);
@@ -290,13 +294,16 @@ export default function CompanionPage() {
                   setMessage(xp > 0 ? `Completed. +${xp} XP.` : 'Completed. No extra XP.');
                 })}>Complete</button>
               )}
-              {quest.toUser === board.userId && quest.status === 'accepted' && future && (
-                <p className="muted">Opens {quest.dueOn}</p>
-              )}
             </article>
             );
           })}
           {activeQuests.length > 3 && <button type="button" className="btn ghost" onClick={() => setShowAllAssignments(value => !value)}>{showAllAssignments ? 'Show fewer' : `Show all ${activeQuests.length} quests`}</button>}
+          {expiredQuests.length > 0 && <details>
+            <summary>Expired ({expiredQuests.length})</summary>
+            {expiredQuests.map(quest => <article className="companion-quest" key={quest.id}>
+              <h3>{quest.title}</h3><p className="muted">{partnerWindowLabel(partnerQuestWindow(quest.dueOn, quest.cadence, today))}</p>
+            </article>)}
+          </details>}
           {finishedQuests.length > 0 && (
             <details>
               <summary>Completed ({finishedQuests.length})</summary>

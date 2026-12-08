@@ -1,7 +1,9 @@
 import { dueDayKey } from '../dueDayKey.ts';
 import { weekStart } from '../questStreak.ts';
 import { questCategory, type BoardStatus } from './board.ts';
-import { insideCompletionWindow, placeOccurrence, type BoardPlace, type QuestCadence } from './missedBoard.ts';
+import { placeOccurrence, type BoardPlace, type QuestCadence } from './missedBoard.ts';
+
+import { partnerQuestWindow } from './partnerWindow.ts';
 
 export { dueDayKey };
 
@@ -34,6 +36,7 @@ export type CategoryQuestRow = {
   category: ReturnType<typeof questCategory>;
   cadence: QuestCadence;
   place: BoardPlace;
+  graceUntil?: string;
 };
 
 export function confirmedRowToken(key: string, due: string | null): string {
@@ -78,15 +81,14 @@ export function buildCategoryRows(input: {
       if (!original || (original.status !== 'available' && original.status !== 'deferred')) continue;
       const due = dueDayKey(original.due_date);
       if (!due) continue;
-      // Use the actual server completion window; old assignments are not
-      // recurring habits and must not pretend to be due again today.
-      const place: BoardPlace = due > input.today ? 'upcoming'
-        : (cadence === 'weekly' ? due === week : insideCompletionWindow(due, input.today)) ? 'current' : 'history';
-      if (place === 'history') continue;
+      const window = partnerQuestWindow(scheduled ?? due, cadence, input.today);
+      if (window.state === 'expired' || window.state === 'unknown') continue;
+      const place: BoardPlace = window.state;
       rows.push({
         key: `quest:${quest.id}`, title: quest.title, due, status: original.status,
         instanceId: original.id, questId: quest.id, couple: false, kind: 'quest',
         category: questCategory({ title: quest.title, domain: quest.domain }), cadence, place,
+        graceUntil: window.ends ?? undefined,
       });
       continue;
     }

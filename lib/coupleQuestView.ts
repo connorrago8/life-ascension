@@ -71,3 +71,11 @@ export function couplePeriodKey(cadence: string, gameDay: string): string {
   if (cadence === 'monthly') return gameDay.slice(0, 7) + '-01';
   return '0001-01-01';
 }
+
+/** Undated shared ideas are opportunities, not calendar deadlines. */
+export function coupleAvailabilityLabel(cadence: string): string {
+  if (cadence === 'weekly') return 'Available this week';
+  if (cadence === 'monthly') return 'Available this month';
+  if (cadence === 'daily') return 'Available today';
+  return 'Anytime';
+}
