@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import '../../app/couple.css';
-import { nextDate, planState, type PlannedDate } from '../../lib/dateNightView';
+import { datePlanFinished, nextDate, planState, type PlannedDate } from '../../lib/dateNightView';
 import { coupleMarkMessage } from '../../lib/coupleQuestView';
 import { supabase } from '../../lib/supabase';
 import { gameDayParts } from '../../lib/questStreak';
@@ -15,6 +15,9 @@ type DateRow = PlannedDate & {
   proposedByMe?: boolean;
   steps?: string[];
   kind?: string;
+  awarded?: boolean;
+  myDone?: boolean;
+  partnerDone?: boolean;
 };
 
 type Board = { quests?: DateRow[]; dates?: DateRow[] };
@@ -44,7 +47,8 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
   }, [load]);
 
   const agreed = (board?.quests ?? [])
-    .filter((row) => row.kind === 'date_night')
+    // A date both partners marked is finished. It leaves the Next date card.
+    .filter((row) => row.kind === 'date_night' && !datePlanFinished(row))
     .map((row) => ({ ...row, planStatus: 'agreed' }));
   const today = gameDayParts(new Date()).date;
   // A date stays markable for its whole game day, even after its start time passes.
@@ -88,7 +92,9 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
           <>
             <p>{upcoming.title}</p>
             {upcoming.dueAt && <p className="muted">{new Date(upcoming.dueAt).toLocaleString()}</p>}
-            {markOpen
+            {upcoming.myDone && !upcoming.partnerDone
+              ? <p className="muted">You marked your part. Waiting for {partnerName}.</p>
+              : markOpen
               ? <button className="btn" type="button" disabled={busy} onClick={() => void mark(upcoming.id)}>Mark my part</button>
               : <p className="muted">You can mark it done on the day of the date.</p>}
           </>

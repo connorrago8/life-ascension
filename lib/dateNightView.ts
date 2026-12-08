@@ -30,7 +30,7 @@ export function planState(row: { planStatus?: string | null }): 'proposed' | 'ag
 }
 
 /** Earliest agreed date still in the future. Declined and past nights stay off this card. */
-export function nextDate(rows: readonly PlannedDate[], nowIso: string): PlannedDate | null {
+export function nextDate<T extends PlannedDate>(rows: readonly T[], nowIso: string): T | null {
   const upcoming = rows
     .filter((row) => row.planStatus === 'agreed' && typeof row.dueAt === 'string' && row.dueAt > nowIso)
     .slice()
@@ -51,4 +51,9 @@ export function partnerLabel(role: string | null | undefined, name: string | nul
   if (role === 'companion') return 'Connor';
   if (role === 'adventurer' || role === 'inviter') return 'Izzy';
   return 'your partner';
+}
+
+/** Both partners marked it (the award exists). A finished date is no longer the next date. */
+export function datePlanFinished(row: { awarded?: boolean; myDone?: boolean; partnerDone?: boolean }): boolean {
+  return row.awarded === true || (row.myDone === true && row.partnerDone === true);
 }
