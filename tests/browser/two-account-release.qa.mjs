@@ -93,7 +93,7 @@ try {
     connor: connor.page,
     izzy: izzy.page,
     tag: randomBytes(5).toString('hex'),
-    fixtures: { finance: env.LA_FINANCE_FIXTURE, health: env.LA_HEALTH_FIXTURE, specialist: env.LA_SPECIALIST_FIXTURE },
+    fixtures: { shared: env.LA_SHARED_HEART_QUEST, finance: env.LA_FINANCE_FIXTURE, health: env.LA_HEALTH_FIXTURE, specialist: env.LA_SPECIALIST_FIXTURE },
   };
   for (const [index, [, run]] of trials.entries()) {
     if (index === 7 && fixtureNames.some(key => !env[key])) {

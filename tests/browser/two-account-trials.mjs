@@ -197,4 +197,58 @@ export const trials = [
     await izzy.goto('/izzy/quests?tab=rewards');
     await button(izzy.getByRole('article').filter({ hasText: secret }), 'Mark given').waitFor();
   }],
+  ['Hearts and couple check-in persistence', async ({ connor, izzy, tag, fixtures }) => {
+    async function open(page) {
+      const [hearts] = await Promise.all([responseFor(page, 'rpc/relationship_hearts'), hub(page, 'More')]);
+      assert.ok(Number.isInteger(hearts?.hearts), 'Heart count missing');
+      await page.getByText('Connection settings', { exact: true }).click();
+      await page.getByRole('region', { name: 'Shared moments' }).getByText(hearts.hearts + ' hearts', { exact: true }).first().waitFor();
+      const check = page.getByRole('region', { name: 'Check in' });
+      const [shared] = await Promise.all([responseFor(page, 'rpc/couple_checkins_shared'), button(check, 'Check in').click()]);
+      return { check, hearts, shared };
+    }
+
+    if (!fixtures.shared) return 'Set LA_SHARED_HEART_QUEST to the disposable pair’s ready shared quest.';
+    const privateNote = 'QA private check in ' + tag;
+    const sharedNote = 'QA shared check in ' + tag;
+    const first = await open(connor);
+    assert.ok(first.hearts.hearts < 10 && first.hearts.creditsTowardNext === 2,
+      'TEST bond must be one shared credit short of a heart');
+    const [ownerXP, companionXP] = await Promise.all([xp(connor), xp(izzy, true)]);
+    for (const page of [connor, izzy]) {
+      await page.goto('/quests/companionship');
+      const shared = page.getByRole('listitem').filter({ has: page.getByText(fixtures.shared, { exact: true }) });
+      await button(shared, 'Complete').click();
+      await status(page, /your part is complete/i);
+    }
+
+    const afterQuest = await open(connor);
+    assert.equal(afterQuest.hearts.hearts, first.hearts.hearts + 1);
+    assert.equal(afterQuest.hearts.credits, first.hearts.credits + 1);
+    assert.ok(await xp(connor) > ownerXP);
+    assert.ok(await xp(izzy, true) > companionXP);
+    const checkin = await open(connor);
+    const entry = checkin.check;
+    await entry.getByLabel('How are you feeling today?').fill(privateNote);
+    await button(entry, 'Save privately').click();
+    await entry.getByText(privateNote, { exact: true }).waitFor();
+    await entry.getByLabel('How are you feeling today?').fill(sharedNote);
+    await button(entry, 'Share with Izzy').click();
+    await entry.getByText(sharedNote, { exact: true }).waitFor();
+
+    const owner = await open(connor);
+    for (const note of [privateNote, sharedNote]) await owner.check.getByText(note, { exact: true }).waitFor();
+    const partner = await open(izzy);
+    await partner.check.getByText(sharedNote, { exact: true }).waitFor();
+    assert.ok(!JSON.stringify(partner.shared).includes(privateNote), 'Private check-in was sent to partner');
+    assert.equal(partner.shared.filter(item => item.feeling === sharedNote).length, 1);
+    assert.equal(owner.hearts.hearts, afterQuest.hearts.hearts);
+    assert.equal(partner.hearts.hearts, afterQuest.hearts.hearts);
+    assert.equal(partner.hearts.credits, afterQuest.hearts.credits);
+    for (const note of [privateNote, sharedNote]) {
+      const row = owner.check.getByRole('article').filter({ hasText: note });
+      await button(row, 'Delete').click();
+      await row.waitFor({ state: 'detached' });
+    }
+  }],
 ];
