@@ -327,4 +327,53 @@ export const trials = [
       if ((await load(izzy)).mission1y === partnerMarker) await edit(izzy, partner.mission1y ?? '');
     }
   }],
+  ['Finance, health, specialist and recap privacy', async ({ connor, izzy, fixtures }) => {
+    function contains(data, marker) {
+      return JSON.stringify(data).includes(marker);
+    }
+    const finance = await read(connor, '/finance', 'rpc/finance_week_summary');
+    assert.ok(finance.owner && contains(finance, fixtures.finance), 'Owner finance fixture missing from this week');
+    await connor.getByRole('region', { name: 'Finance import' }).getByText(fixtures.finance, { exact: true }).waitFor();
+
+    for (const [path, endpoint, marker] of [
+      ['/health', 'health_notes', fixtures.health],
+      ['/specialists', 'specialist_memory', fixtures.specialist],
+    ]) {
+      assert.ok(contains(await read(connor, path, endpoint, 'GET'), marker), 'Owner fixture missing for ' + endpoint);
+    }
+
+    const companionPrivateEndpoints = [];
+    const privateEndpoints = /\/rest\/v1\/(?:rpc\/(?:finance_week_summary|finance_due_board)|health_notes|health_sleep_ingest|health_nutrition_days|specialist_memory)(?:\?|$)/;
+    const record = request => {
+      if (privateEndpoints.test(request.url())) companionPrivateEndpoints.push(new URL(request.url()).pathname);
+    };
+    izzy.on('request', record);
+    try {
+      for (const path of ['/finance', '/health', '/specialists']) {
+        await izzy.goto(path);
+        await izzy.waitForURL(url => url.pathname === '/');
+        await izzy.getByRole('region', { name: 'Daily journal' }).waitFor();
+        for (const marker of [fixtures.finance, fixtures.health, fixtures.specialist]) {
+          assert.equal(await izzy.getByText(marker, { exact: false }).count(), 0, 'Private fixture on companion Home');
+        }
+      }
+      assert.equal(companionPrivateEndpoints.length, 0, 'Companion requested private data after redirect');
+    } finally {
+      izzy.off('request', record);
+    }
+
+    const ownRecap = await read(connor, '/', 'rpc/couple_weekly_recap');
+    const partnerRecap = await read(izzy, '/', 'rpc/couple_weekly_recap');
+    for (const marker of [fixtures.finance, fixtures.health, fixtures.specialist]) {
+      assert.ok(!contains(partnerRecap, marker), 'Private fixture included in companion recap');
+    }
+    if (!ownRecap.visible || !partnerRecap.visible) {
+      assert.equal(ownRecap.visible, false);
+      assert.equal(partnerRecap.visible, false);
+      assert.ok(!partnerRecap.partners?.some(item => item.role === 'adventurer'), 'Closed recap exposed owner totals');
+      return 'Private routes passed. The real weekly recap is closed.';
+    }
+    assert.ok(ownRecap.partners.some(item => item.role === 'adventurer' && Number.isFinite(item.xp)));
+    assert.deepEqual(partnerRecap.partners.map(item => item.role), ['companion']);
+  }],
 ];
