@@ -20,6 +20,6 @@ Implementation SHA `92ed6ff464ecc598f81e5f9007d49a135d253bd0`. All 926 unit test
 - Deployment `dpl_Aqpba2c8iL6QngWkgVvzPchnkMbp`, code SHA `cb6bebe9d74fb405103ba4e60bbf8061118a4b8c`.
 - First actionable error: `Supabase public URL and client key are required`.
 - Failing step: `npm run build` exited in `node scripts/verify-deployment-env.mjs`, before `next build` started.
-- The deployment log contains no secret values. This indicates `NEXT_PUBLIC_SUPABASE_URL` and/or `NEXT_PUBLIC_SUPABASE_ANON_KEY` was unavailable to that Preview build. The guard also requires `SUPABASE_PUBLIC_KEY_SHA256` to verify the public-key/project pairing once those variables are present.
+- The deployment log contains no secret values. A metadata-only Vercel lookup found no variables scoped to `codex/gambling-free-practice-20261208`; therefore the branch has no exact-branch Preview entries for `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, or `SUPABASE_PUBLIC_KEY_SHA256`. The guard needs the URL and public key, then requires the fingerprint pin to verify their project pairing.
 - The Vercel install-script and npm config messages were warnings; they were not the build-stopping error.
 - Hosted gameplay checks were not run. The synthetic PostgreSQL check passed separately; no hosted result is claimed.
