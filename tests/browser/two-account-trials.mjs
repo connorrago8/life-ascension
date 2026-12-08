@@ -376,4 +376,34 @@ export const trials = [
     assert.ok(ownRecap.partners.some(item => item.role === 'adventurer' && Number.isFinite(item.xp)));
     assert.deepEqual(partnerRecap.partners.map(item => item.role), ['companion']);
   }],
+  ['Journal completion and duplicate XP prevention', async ({ connor, izzy, tag }) => {
+    const title = 'Sort practice flashcards ' + tag;
+    const before = await xp(connor);
+    const partnerBefore = await xp(izzy, true);
+    await individualQuest(connor, title);
+    const second = await connor.context().newPage();
+    try {
+      const firstJournal = await journalReview(connor, title);
+      const staleJournal = await journalReview(second, title);
+      const [first] = await Promise.all([
+        responseFor(connor, 'rpc/complete_journal_quest'),
+        button(firstJournal, 'Complete 1 task').click(),
+      ]);
+      assert.equal(first.quest_completion_confirmed, true);
+      assert.ok(first.xp_awarded > 0, 'First journal completion awarded no XP');
+      await status(firstJournal, /1 quest confirmed.*XP/);
+      const [duplicate] = await Promise.all([
+        responseFor(second, 'rpc/complete_journal_quest'),
+        button(staleJournal, 'Complete 1 task').click(),
+      ]);
+      assert.equal(duplicate.quest_completion_confirmed, true);
+      assert.equal(duplicate.xp_awarded, 0);
+      assert.equal(duplicate.quest_instance_id, first.quest_instance_id);
+      assert.equal(duplicate.reward_status, 'already_awarded');
+      assert.equal(await xp(connor), before + first.xp_awarded, 'Duplicate completion changed XP');
+      assert.equal(await xp(izzy, true), partnerBefore, 'Journal changed partner XP');
+    } finally {
+      await second.close();
+    }
+  }],
 ];
