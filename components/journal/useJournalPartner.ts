@@ -15,8 +15,9 @@ export function useJournalPartner(enabled: boolean): JournalPartner {
       try {
         const { data, error } = await supabase().rpc('companion_state');
         if (!active || error || !data) return;
-        const bond = (data as { bond?: { status?: string; partnerName?: string | null } | null }).bond;
-        setPartner({ bonded: bond?.status === 'active', name: bond?.partnerName ?? null });
+        const bond = (data as { bond?: { status?: string; role?: string; partnerName?: string | null } | null }).bond;
+        // Same fallback as the partner quests page: the partner's display name, else Izzy for Connor and Connor for Izzy.
+        setPartner({ bonded: bond?.status === 'active', name: bond?.partnerName || (bond?.role === 'inviter' ? 'Izzy' : 'Connor') });
       } catch { /* stays unbonded */ }
     })();
     return () => { active = false; };

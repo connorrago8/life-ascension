@@ -128,3 +128,20 @@ test('UI saves first, then asks before completing or creating anything', () => {
   assert.match(card, /role="tablist"/);
   assert.doesNotMatch(card + review + diary, /fetch\(|openai|anthropic|api\/ai/i);
 });
+
+test('partner suggestions need an active bond and fall back to Izzy/Connor like the partner quests page', () => {
+  const hook = read('components/journal/useJournalPartner.ts');
+  assert.match(hook, /bonded: bond\?\.status === 'active'/);
+  assert.match(hook, /bond\?\.partnerName \|\| \(bond\?\.role === 'inviter' \? 'Izzy' : 'Connor'\)/);
+  assert.match(read('components/journal/JournalReview.tsx'), /idempotent/);
+});
+
+test('SQL smoke covers owner-only reads, forged writes, solo partner refusal and XP-safe delete', () => {
+  const smoke = read('tests/sql/journal_diary_smoke.sql');
+  assert.match(smoke, /entries hidden/);
+  assert.match(smoke, /completions hidden/);
+  assert.match(smoke, /assignments hidden/);
+  assert.match(smoke, /insufficient_privilege/);
+  assert.match(smoke, /Companion connection required/);
+  assert.match(smoke, /completion kept with no entry/);
+});

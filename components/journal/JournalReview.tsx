@@ -60,7 +60,7 @@ export function JournalReview({ entryId, text, today, partner, onApplied, onClos
     try {
       const { data: auth, error: authError } = await supabase().auth.getUser();
       if (authError || auth.user?.id !== account.current) { setPicks([]); setPlans([]); setMessage('Your account changed. Please review again.'); return; }
-      let done = 0, xp = 0, made = 0, sent = 0, failed = 0;
+      let done = 0, xp = 0, made = 0, sent = 0, already = 0, failed = 0;
       const leftPicks: Pick[] = [];
       for (const q of picks) {
         if (!q.checked) { leftPicks.push(q); continue; }
@@ -74,6 +74,7 @@ export function JournalReview({ entryId, text, today, partner, onApplied, onClos
         if (!s.checked || !s.title.trim()) { leftPlans.push(s); continue; }
         const result = await assign(entryId, { ...s, title: s.title.trim() }, addGameDays(today, s.dayOffset));
         if (!result.ok) { leftPlans.push(s); failed++; continue; }
+        if ((result.data as { idempotent?: boolean }).idempotent) { already++; continue; }
         if (s.kind === 'self') made++; else sent++;
       }
       setPicks(leftPicks); setPlans(leftPlans);
@@ -81,6 +82,7 @@ export function JournalReview({ entryId, text, today, partner, onApplied, onClos
         done ? `${done} quest${done === 1 ? '' : 's'} completed${xp ? ` · +${xp} XP` : ''}` : '',
         made ? `${made} new quest${made === 1 ? '' : 's'} added` : '',
         sent ? `${sent} sent to ${partner.name ?? 'your partner'}` : '',
+        already ? `${already} already added` : '',
       ].filter(Boolean);
       setMessage(`${bits.join(' · ') || 'Nothing changed'}.${failed ? ' Some could not be saved. Retry the unchecked rows.' : ''}`);
       if (done || made || sent) onApplied();
@@ -97,7 +99,7 @@ export function JournalReview({ entryId, text, today, partner, onApplied, onClos
     {plans.length > 0 && <fieldset className="jd-group" disabled={busy}>
       <legend>Add these as quests?</legend>
       {plans.map(s => <div key={s.id} className="jd-plan">
-        <label className="daily-journal-task"><input type="checkbox" checked={s.checked} aria-label={`${s.kind === 'self' ? 'Add' : 'Send'} ${s.title}`} onChange={e => setPlans(list => list.map(i => i.id === s.id ? { ...i, checked: e.target.checked } : i))} /><span className="jd-plan-meta">{s.kind === 'self' ? `For you · ${s.dayOffset ? 'tomorrow' : 'today'}` : `Send to ${partner.name ?? 'your partner'} · ${s.dayOffset ? 'tomorrow' : 'today'}`}</span></label>
+        <label className="daily-journal-task"><input type="checkbox" checked={s.checked} aria-label={`${s.kind === 'self' ? 'Add' : 'Send'} ${s.title}`} onChange={e => setPlans(list => list.map(i => i.id === s.id ? { ...i, checked: e.target.checked } : i))} /><span className="jd-plan-meta">{s.kind === 'self' ? `Add for you · ${s.dayOffset ? 'tomorrow' : 'today'}` : `Send to ${partner.name ?? 'your partner'} · ${s.dayOffset ? 'tomorrow' : 'today'}`}</span></label>
         <input className="field jd-plan-title" maxLength={120} aria-label="Quest title" value={s.title} onChange={e => setPlans(list => list.map(i => i.id === s.id ? { ...i, title: e.target.value } : i))} />
       </div>)}
     </fieldset>}
