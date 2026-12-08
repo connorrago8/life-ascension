@@ -27,14 +27,47 @@ async function reloadAndExpect(page, locator) {
   await locator.waitFor({state:'visible'});
   assert.equal(await locator.isVisible(), true);
 }
+async function xp(page) {
+  await page.goto(new URL('/',base).href);
+  const label = page.getByText(/\b\d[\d,]*\s*(?:lifetime|total)\s*XP\b|\b(?:lifetime|total)\s*XP\s*[:·]?\s*\d/i).first();
+  await label.waitFor();
+  const value = (await label.innerText()).match(/\d[\d,]*/);
+  assert.ok(value, 'Lifetime XP must be visible');
+  return Number(value[0].replaceAll(',',''));
+}
+async function trial1(connor, izzy) {
+  const before = await xp(connor), partnerBefore = await xp(izzy);
+  await connor.goto(new URL('/together',base).href);
+  const queue = connor.getByRole('region',{name:'Companion quests'});
+  await queue.waitFor();
+  const more = queue.getByRole('button',{name:/Show all .* quests/});
+  if (await more.isVisible()) await more.click();
+  const card = queue.locator('article').filter({has:connor.getByRole('button',{name:'Complete',exact:true})}).first();
+  await card.waitFor();
+  const title = await card.getByRole('heading').innerText();
+  await card.getByRole('button',{name:'Complete',exact:true}).click();
+  await connor.getByRole('status').filter({hasText:/Completed/}).waitFor();
+  await connor.reload();
+  const completed = queue.getByText(/^Completed \(\d+\)$/);
+  await completed.waitFor();
+  await completed.click();
+  await queue.getByRole('heading',{name:title,exact:true}).waitFor();
+  assert.ok(await xp(connor)>before,'Connor lifetime XP must increase');
+  await izzy.reload();
+  assert.equal(await xp(izzy),partnerBefore,'Izzy XP must remain unchanged');
+}
+const pages = {};
 try {
   for (const hero of ['CONNOR','IZZY']) {
     const ctx = await browser.newContext({viewport:{width:390,height:844}});
     contexts.push(ctx);
     const page = await login(ctx, process.env['LA_'+hero+'_EMAIL'], process.env['LA_'+hero+'_PASSWORD']);
+    pages[hero] = page;
     await reloadAndExpect(page, page.getByRole('link',{name:'Home',exact:true}).first());
     console.log('PASS login and authenticated Home navigation: '+hero);
   }
+  await trial1(pages.CONNOR,pages.IZZY);
+  console.log('PASS trial 1: individual XP isolation');
 } catch {
   console.error('FAIL two-account login or persistence; inspect locally without exposing credentials.');
   process.exitCode = 1;
