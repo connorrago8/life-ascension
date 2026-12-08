@@ -6,9 +6,12 @@ import { IZZY_QUEST_DECK } from '../../../../lib/izzyQuestDeck';
 import { RewardInbox } from '../../../../components/companion/RewardInbox';
 import { useCompanionBoard } from '../../companion/useCompanionBoard';
 import { supabase } from '../../../../lib/supabase';
+import { RewardPhotoPicker, type PickedPhoto } from '../../../../components/rewards/RewardPhotoPicker';
+import { RewardPhotoManage } from '../../../../components/rewards/RewardPhotoManage';
+import { discardRewardPhoto } from '../../../../lib/rewardPhotoClient';
 
 type Tab = 'ideas' | 'sent' | 'rewards';
-type Reward = { id: string; body: string; status: string; questTitle?: string };
+type Reward = { id: string; body: string; status: string; questTitle?: string; hasPhoto?: boolean };
 
 /** Izzy's quest deck, sent list, and secret reward inbox. Rewards pay 0 XP and stay hidden from Connor. */
 export default function PartnerQuestsPage() {
@@ -19,6 +22,7 @@ export default function PartnerQuestsPage() {
   const [note, setNote] = useState('');
   const [due, setDue] = useState('');
   const [reward, setReward] = useState('');
+  const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [rewards, setRewards] = useState<Reward[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -42,6 +46,7 @@ export default function PartnerQuestsPage() {
     setNote(card?.note ?? '');
     setDue('');
     setReward('');
+    setPhoto((current) => { if (current) { URL.revokeObjectURL(current.preview); void discardRewardPhoto(current.path); } return null; });
   }
 
   async function send(event: React.FormEvent) {
@@ -51,11 +56,13 @@ export default function PartnerQuestsPage() {
     setMessage('');
     const { error } = await supabase().rpc('companion_send_quest_v2', {
       p_title: title.trim(), p_description: note.trim() || null, p_due: due || null, p_cadence: 'daily',
-      p_card_key: openCard && openCard !== 'custom' ? openCard : null, p_reward_text: reward.trim() || null, p_draft: null,
+      p_card_key: openCard && openCard !== 'custom' ? openCard : null, p_reward_text: reward.trim() || null, p_draft: null, p_photo_path: photo?.path ?? null,
     });
     setBusy(false);
     if (error) { setMessage(error.message.includes('capacity') ? `${partner}'s board already has plenty from you. Try after one is done.` : "That quest wasn't confirmed. Check Sent before trying again."); return; }
-    setMessage(reward.trim() ? `Sent to ${partner}. Your reward stays secret until he finishes it.` : `Sent to ${partner}. It's on his board now.`);
+    setMessage(reward.trim() || photo ? `Sent to ${partner}. Your reward stays secret until he finishes it.` : `Sent to ${partner}. It's on his board now.`);
+    if (photo) URL.revokeObjectURL(photo.preview);
+    setPhoto(null);
     pick(null);
     await Promise.all([reload(), loadInbox()]);
   }
@@ -65,6 +72,7 @@ export default function PartnerQuestsPage() {
     const { error } = await supabase().rpc(fn, { p_id: id });
     setBusy(false);
     setMessage(error ? error.message : fn === 'companion_reward_fulfill' ? 'Marked as given.' : 'Reward withdrawn. The quest stays.');
+    if (!error && fn === 'companion_reward_withdraw') await discardRewardPhoto();
     await loadInbox();
   }
 
@@ -86,6 +94,7 @@ export default function PartnerQuestsPage() {
       <input id="pq-due" className="field" type="date" value={due} onChange={(event) => setDue(event.target.value)} />
       <label htmlFor="pq-reward">Secret reward (optional)</label>
       <input id="pq-reward" className="field" maxLength={200} placeholder="Only you see this until he finishes" value={reward} onChange={(event) => setReward(event.target.value)} />
+      <RewardPhotoPicker value={photo} onChange={setPhoto} disabled={busy} label="Add a hidden photo" />
       <div className="couple-actions">
         <button className="btn" type="submit" disabled={busy || !title.trim()}>{busy ? 'Sending…' : `Send to ${partner}`}</button>
         <button className="btn ghost" type="button" onClick={() => pick(null)}>Cancel</button>
@@ -127,7 +136,10 @@ export default function PartnerQuestsPage() {
       {tab === 'rewards' && (
         <RewardInbox drafts={[]} rewards={rewards}
           onWithdraw={(id) => void rewardAction('companion_reward_withdraw', id)}
-          onFulfill={(id) => void rewardAction('companion_reward_fulfill', id)} />
+          onFulfill={(id) => void rewardAction('companion_reward_fulfill', id)}
+          renderPhoto={(row) => (
+            <RewardPhotoManage rewardId={row.id} hasWords={row.body.trim().length > 0} editable={row.status === 'offered'} onChanged={() => void loadInbox()} />
+          )} />
       )}
     </main>
   );

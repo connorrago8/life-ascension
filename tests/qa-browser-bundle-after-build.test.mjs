@@ -40,6 +40,16 @@ test('protected QA Preview inspects emitted assets and returns scanner evidence'
   assert.deepEqual(result, { skipped: false, inspected: 2, qaMatches: 1 });
 });
 
+test('journal and photo stabilization previews pass the protected-branch gate', async () => {
+  for (const ref of ['codex/journal-stabilize-20261208', 'codex/photo-rewards-stabilize-20261208']) {
+    const result = await verifyQaBrowserBundleAfterBuild({
+      env: { VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: ref },
+      inspect: async () => ({ inspected: 1, qaMatches: 0 }),
+    });
+    assert.deepEqual(result, { skipped: false, inspected: 1, qaMatches: 0 });
+  }
+});
+
 test('protected QA Preview propagates scanner failure instead of passing', async () => {
   await assert.rejects(verifyQaBrowserBundleAfterBuild({
     env: { VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: protectedRef },
