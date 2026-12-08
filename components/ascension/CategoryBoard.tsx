@@ -24,6 +24,7 @@ import { useCompanionRole } from '../useCompanionRole';
 import { supabase } from '../../lib/supabase';
 import { usePersonalSetup } from '../usePersonalSetup';
 import { PERSONAL_SECTIONS } from '../../lib/personalSetup';
+import { MysteryCard, RewardRevealDialog, useRewardStates } from '../rewards/IzzyReward';
 
 type Row = {
   key: string;
@@ -345,6 +346,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     }
   }
 
+  const rewardStates = useRewardStates(rows.filter((row) => row.kind === 'quest' && !row.couple && row.instanceId && row.status !== 'completed').map((row) => row.instanceId as string));
   const hidePrivate = role.status === 'loading' || role.mode === 'companion';
   const categories = QUEST_CATEGORIES.filter((category) => !only || category.id === only)
     .filter((category) => !hidePrivate || companionTrackVisible('companion', category.id));
@@ -355,6 +357,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
   }
   return (
     <div className="ascension-board">
+      {rewardStates.reveal && <RewardRevealDialog reward={rewardStates.reveal} onClose={rewardStates.close} />}
       {!only && <header className="workspace-heading"><div><p className="eyebrow">QUESTS</p><h1>Your board</h1></div></header>}
       {only && <header className="workspace-heading"><div><p className="eyebrow">{categories[0]?.label.toUpperCase()}</p><h1>{categories[0]?.label}</h1></div></header>}
       {message && !messageCategory && <p className="message" role="status">{message}</p>}
@@ -399,6 +402,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
                       {busyKey === row.key ? 'Saving…' : row.kind === 'payday' && row.due && row.due > today ? 'Not open yet' : 'Complete'}
                     </button>
                   ) : null}
+                  {row.instanceId && !row.couple && rewardStates.states[row.instanceId]?.state === 'locked' && <MysteryCard />}
                 </li>
               ))}
             </ul>
