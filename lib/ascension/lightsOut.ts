@@ -15,11 +15,27 @@ export function lightsOutXp(priorConsecutiveNights: number): number {
   return LIGHTS_OUT_BASE_XP + bonus;
 }
 
-/** Consecutive recorded nights immediately before `gameDay`. The night itself is excluded. */
-export function priorLightsOutStreak(recorded: readonly string[], gameDay: string): number {
-  const days = new Set(recorded);
+/**
+ * Consecutive credited nights before `gameDay`. The night itself is excluded.
+ * A night in `missed` is a real miss (sleep was observed and did not qualify)
+ * and stops the run. A night in neither set is unknown: it is skipped, so the
+ * streak stays. Existing awarded rows are not rewritten; only a new claim uses this.
+ */
+export function priorLightsOutStreak(
+  recorded: readonly string[],
+  gameDay: string,
+  missed: readonly string[] = [],
+): number {
+  const hits = new Set(recorded.filter((day) => day < gameDay));
+  const misses = new Set(missed);
+  let earliest: string | null = null;
+  for (const day of hits) if (earliest === null || day < earliest) earliest = day;
   let prior = 0;
-  for (let day = shiftDate(gameDay, -1); days.has(day); day = shiftDate(day, -1)) prior += 1;
+  for (let day = shiftDate(gameDay, -1), steps = 0; steps < 400; steps += 1, day = shiftDate(day, -1)) {
+    if (hits.has(day)) { prior += 1; continue; }
+    if (misses.has(day)) break;
+    if (earliest === null || day <= earliest) break;
+  }
   return prior;
 }
 
@@ -56,9 +72,29 @@ export function claimLightsOut(
   rows: readonly LightsOutClaim[],
   gameDay: string,
   requestId: string,
+  missed: readonly string[] = [],
 ): { rows: LightsOutClaim[]; already: boolean; xpAwarded: number } {
   const existing = rows.find((row) => row.gameDay === gameDay || row.requestId === requestId);
   if (existing) return { rows: [...rows], already: true, xpAwarded: 0 };
-  const xp = lightsOutXp(priorLightsOutStreak(rows.map((row) => row.gameDay), gameDay));
+  const xp = lightsOutXp(priorLightsOutStreak(rows.map((row) => row.gameDay), gameDay, missed));
   return { rows: [...rows, { gameDay, requestId, xp }], already: false, xpAwarded: xp };
+}
+
+/**
+ * One-tap manual add from a no-data prompt. Same window and same once-only
+ * claim as Record lights out. A repeat request id or a night already claimed
+ * pays 0. A night outside the current game day and the previous two is refused.
+ */
+export function manualLightsOutFromPrompt(
+  rows: readonly LightsOutClaim[],
+  gameDay: string,
+  today: string,
+  requestId: string,
+  missed: readonly string[] = [],
+): { ok: boolean; rows: LightsOutClaim[]; already: boolean; xpAwarded: number; reason?: string } {
+  if (!healthNightAllowed(gameDay, today)) {
+    return { ok: false, rows: [...rows], already: false, xpAwarded: 0, reason: 'Choose an eligible lights-out night' };
+  }
+  const claim = claimLightsOut(rows, gameDay, requestId, missed);
+  return { ok: true, ...claim };
 }

@@ -1460,12 +1460,12 @@ html[data-delve-run='live'] vercel-live-feedback { display: none !important; }
   padding: 14px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
-.companion-shell .cq-hero-card { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; align-items: center; }
-.companion-shell .companion-hero { width: 160px; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+.companion-shell .cq-hero-card { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 12px; align-items: center; }
+.companion-shell .companion-hero { width: 128px; height: 192px; image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
 .companion-shell .cq-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
 .companion-shell button.cq-stage { width: 100%; cursor: zoom-in; color: inherit; font: inherit; }
-.companion-shell .cq-stage .companion-hero { width: 240px; }
-.companion-shell .cq-stage.is-zoomed .companion-hero { width: 320px; }
+.companion-shell .cq-stage .companion-hero { width: 192px; height: 288px; }
+.companion-shell .cq-stage.is-zoomed .companion-hero { width: 256px; height: 384px; }
 .companion-shell .cq-level-line { margin: 4px 0; font-weight: 700; color: var(--cq-gold); }
 .companion-shell .cq-xpbar { height: 10px; border-radius: 999px; background: #0c0e12; overflow: hidden; border: 1px solid var(--cq-line); }
 .companion-shell .cq-xpbar span { display: block; height: 100%; background: var(--la-mist, #d0d6e0); box-shadow: none; }
@@ -1553,7 +1553,7 @@ html[data-delve-run='live'] vercel-live-feedback { display: none !important; }
 .companion-shell .cq-done-panel.is-open .cq-done-inner { overflow: visible; padding-top: 10px; }
 .companion-shell .cq-meter { margin: 0; letter-spacing: 0.18em; color: var(--cq-gold); font-family: ui-monospace, monospace; }
 .companion-shell .cq-stage { display: grid; place-items: center; background: #0c0e12; border: 1px solid var(--cq-line); border-radius: 16px; padding: 8px; }
-.companion-shell .cq-stage .companion-hero { width: 180px; }
+.companion-shell .cq-stage .companion-hero { width: 192px; height: 288px; }
 .companion-shell .cq-track { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
 .companion-shell .cq-tier {
   display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 8px; align-items: center;
@@ -1636,3 +1636,26 @@ html[data-delve-run='live'] vercel-live-feedback { display: none !important; }
 .specialist-purpose dt { font-weight: 600; }
 .specialist-purpose dd { margin: 0; }
 .specialist-memory { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.rarity-badge { display: inline-block; margin-left: 6px; padding: 0 6px; background: #12141a; }
+.rarity-common { border: 1px solid #69727f; }
+.rarity-rare { border: 1px solid #00f0ff; box-shadow: 0 0 0 2px rgba(0, 240, 255, 0.25); }
+.rarity-epic { border: 2px solid #ff2bd6; }
+.rarity-legendary { border: 2px solid #c9a227; box-shadow: inset 0 0 0 1px #ff2bd6, inset 0 0 0 2px #00f0ff; }
+@media (prefers-reduced-motion: reduce) {
+  .rarity-rare, .rarity-epic, .rarity-legendary { box-shadow: none; }
+}
+.izzy-profile { display: grid; grid-template-columns: 128px 1fr; gap: 12px; border: 1px solid #c9a227; padding: 12px; background: #07080a; }
+
+/* Private daily journal: a calm, compact space to reflect and confirm. */
+.daily-journal { display: grid; gap: 10px; padding: 16px; border-color: #695936; }
+.daily-journal-kicker { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .72rem; letter-spacing: .08em; color: #e3b968; }
+.daily-journal-kicker .muted { letter-spacing: 0; }
+.daily-journal h2, .daily-journal h3, .daily-journal p { margin: 0; }
+.daily-journal-input { display: block; margin: 0; }
+.daily-journal textarea { display: block; width: 100%; box-sizing: border-box; min-height: 110px; border: 1px solid var(--border); border-radius: 10px; background: rgba(255,255,255,.035); padding: 12px; color: var(--text); font: inherit; resize: vertical; }
+.daily-journal-note { font-size: .78rem; }
+.daily-journal-review { width: 100%; min-height: 44px; }
+.daily-journal-suggestions { display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; }
+.daily-journal-task { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; }
+.daily-journal-task input { width: 20px; height: 20px; flex-shrink: 0; accent-color: #e3b968; }
+.daily-journal-task small { display: block; }

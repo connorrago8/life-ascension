@@ -219,14 +219,14 @@ declare req uuid := gen_random_uuid(); r jsonb; net bigint; n integer;
 begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000c101', true);
   r := public.companion_log_activity(req, 'Finished her project', 'Recorded by Connor');
-  assert (r->>'xpAwarded')::int = 10 and (r->>'already')::boolean = false, r::text;
+  assert (r->>'xpAwarded')::int = 5 and (r->>'already')::boolean = false, r::text;
   r := public.companion_log_activity(req, 'Finished her project', 'Recorded by Connor');
   assert (r->>'already')::boolean and (r->>'xpAwarded')::int = 0, 'request replay';
   r := public.companion_log_activity(gen_random_uuid(), 'Finished her project', null);
   assert (r->>'already')::boolean and (r->>'xpAwarded')::int = 0, 'same activity deduped';
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000c102', true);
   net := public.get_lifetime_xp();
-  assert net = 10, net::text;
+  assert net = 5, net::text;
   r := public.companion_state();
   assert exists (
     select 1 from jsonb_array_elements(r->'activities') a
@@ -238,8 +238,8 @@ begin
   ));
   assert public.get_lifetime_xp() = 0, 'void did not reverse XP';
   select count(*) into n from public.xp_ledger where owner_id = auth.uid();
-  assert n = 1, 'void deleted history';
-  assert (select count(*) from public.xp_ledger_adjustments where owner_id = auth.uid()) = 1;
+  assert n = 0, 'v1 wrote quest XP';
+  assert (select count(*) from public.xp_ledger_adjustments where owner_id = auth.uid()) = 0;
   perform public.companion_void_activity((
     select id from public.companion_activities where subject_id = auth.uid() limit 1
   ));

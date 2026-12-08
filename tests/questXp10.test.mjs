@@ -10,13 +10,13 @@ const receipt = (xp, fire, first) => ({ schema_version: 1, status: 'completed', 
 
 test('founder base-10 formula and integer half-up rounding', () => {
   assert.equal(QUEST_BASE_XP, 10);
-  for (const [fire, expected] of [[0,10],[1,11],[5,15],[7,17],[10,20]]) {
+  for (const [fire, expected] of [[0,10],[1,11],[2,12],[3,13],[5,13],[7,13],[10,13],[30,13]]) {
     assert.equal(streakXp(10, fire, false), expected);
   }
-  assert.equal(streakXp(10, 14, false), 24);
+  assert.equal(streakXp(10, 14, false), 13);
   assert.equal(streakXp(15, 1, false), 17, '15 × 1.1 = 16.5 rounds half up to 17');
   for (const fire of [0, 7, 14]) assert.equal(streakXp(10, fire, true), 10, 'first quest never receives a bonus');
-  assert.equal(streakHint({fire: 7, doneToday: true, today: '', timeZone: ''}), '🔥 7 · next quests 17 XP');
+  assert.equal(streakHint({fire: 7, doneToday: true, today: '', timeZone: ''}), '🔥 7 · next quests 13 XP');
 });
 
 test('toast renders and validates the server base-10 receipt, with no legacy rounding hint', () => {

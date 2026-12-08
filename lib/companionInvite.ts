@@ -3,7 +3,7 @@
 export const COMPANION_INVITE_STORAGE_KEY = 'life-ascension-companion-invite';
 
 export function companionInvitePath(code: string): string {
-  return `/companion?invite=${encodeURIComponent(code.trim().toLowerCase())}`;
+  return `/izzy?invite=${encodeURIComponent(code.trim().toLowerCase())}`;
 }
 
 export function readInviteCode(search: string): string {

@@ -33,19 +33,59 @@ psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/quest_game_day_smoke.sql
 echo "PASS quest_game_day_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/companion_b1_smoke.sql" | grep -q 'companion batch 1 smoke passed'
 echo "PASS companion_b1_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/activity_xp_smoke.sql" | grep -q 'activity xp smoke passed'
+echo "PASS activity_xp_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/companion_b2_smoke.sql" | grep -q 'companion batch 2 smoke passed'
 echo "PASS companion_b2_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/partner_quest_grace_smoke.sql" | grep -q "partner quest grace smoke passed"
+echo "PASS partner_quest_grace_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/home_journal_smoke.sql" | grep -q "home journal smoke passed"
+echo "PASS home_journal_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/supabase/rollbacks/202612080020_home_journal_down.sql" >/dev/null
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/supabase/rollbacks/202612080010_partner_quest_grace_down.sql" >/dev/null
+echo "PASS journal and partner grace rollback"
 DB="$db" bash "$root/tests/sql/companion_concurrency.sh"
 DB="$db" bash "$root/tests/sql/quest_streaks_concurrency.sh"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/quest_xp10_smoke.sql" | grep -q 'quest xp10 smoke passed'
 echo "PASS quest_xp10_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/quest_streak_xp_cap_smoke.sql" | grep -q 'quest streak xp cap smoke passed'
+echo "PASS quest_streak_xp_cap_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/shared_lifetime_xp_smoke.sql" | grep -q 'shared lifetime xp smoke passed'
+echo "PASS shared_lifetime_xp_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/wardrobe_rarity_smoke.sql" | grep -q 'wardrobe rarity smoke passed'
+echo "PASS wardrobe_rarity_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/season_events_smoke.sql" | grep -q 'season events smoke passed'
+echo "PASS season_events_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/appearance_smoke.sql" | grep -q 'appearance smoke passed'
+echo "PASS appearance_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/reward_inbox_smoke.sql" | grep -q 'reward inbox smoke passed'
+echo "PASS reward_inbox_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/wardrobe_stacking_smoke.sql" | grep -q 'wardrobe stacking smoke passed'
+echo "PASS wardrobe_stacking_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/couple_features_smoke.sql" | grep -q 'couple features smoke passed'
 echo "PASS couple_features_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/recap_privacy_smoke.sql" | grep -q 'recap privacy smoke passed'
+echo "PASS recap_privacy_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/recap_math_smoke.sql" | grep -q 'recap math smoke passed'
+echo "PASS recap_math_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/izzy_profile_smoke.sql" | grep -q 'izzy profile smoke passed'
+echo "PASS izzy_profile_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/couple_goals_smoke.sql" | grep -q 'couple goals smoke passed'
+echo "PASS couple_goals_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/couple_checkins_smoke.sql" | grep -q 'couple checkins smoke passed'
+echo "PASS couple_checkins_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/relationship_hearts_smoke.sql" | grep -q 'relationship hearts smoke passed'
+echo "PASS relationship_hearts_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/life_map_v14_smoke.sql" | grep -q 'life map v14 smoke passed'
+echo "PASS life_map_v14_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/life_map_smoke.sql" | grep -q 'life map smoke passed'
+echo "PASS life_map_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/companion_self_log_smoke.sql" | grep -q "companion self log smoke passed"
 echo "PASS companion_self_log_smoke.sql"
 DB="$db" bash "$root/tests/sql/streak_shield_concurrency.sh"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/supabase/rollbacks/20261112034218_companion_self_activity_logging_down.sql" >/dev/null
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/supabase/rollbacks/20261112021439_design_pack_v2_down.sql" >/dev/null
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/supabase/rollbacks/202612060030_couple_goals_date_plans_down.sql" >/dev/null
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/supabase/rollbacks/20261112020810_couple_features_down.sql" >/dev/null
 psql -v ON_ERROR_STOP=1 -q -d "$db" <<'SQL'
 do $$ begin

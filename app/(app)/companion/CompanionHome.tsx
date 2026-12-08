@@ -112,7 +112,16 @@ export function CompanionHome({
         <section className="panel companion-card" aria-label="Your quests for Connor">
           <h2>Your quests for Connor</h2>
           {tip('izzy-board', 'This list is only the quests you sent. His other quests stay private.')}
-          {groups.map(([label, rows]) => (
+          {groups.map(([label, rows]) => label.endsWith('done') ? (
+            <details key={label}>
+              <summary>{label} ({rows.length})</summary>
+              {rows.map((quest) => (
+                <div className="companion-quest" key={quest.id}>
+                  <p>{quest.title}</p><p className="muted">Done · {quest.dueOn}</p>
+                </div>
+              ))}
+            </details>
+          ) : (
             <div key={label}>
               <h3>{label}</h3>
               {rows.length === 0 && <p className="muted">None.</p>}
@@ -139,7 +148,7 @@ export function CompanionHome({
         {(board.notices ?? []).length === 0 && <p className="muted">Nothing new.</p>}
         {(board.notices ?? []).map((item) => (
           <div className="companion-quest" key={item.id}>
-            {item.kind === 'completed' && <PixelAvatar who="izzy" size={40} alt="Izzy, smiling in her tiara" />}
+            {item.kind === 'completed' && <PixelAvatar who="izzy" size={40} alt="Izzy" />}
             <p>{item.kind === 'thanks' ? `Thank you for ${item.title ?? 'that quest'}` : `Marked done: ${item.title ?? 'A quest'}`}</p>
             {izzy && item.kind === 'completed' && item.questId && (
               <button className="btn" type="button" disabled={busy} onClick={() => void call(async () => {
@@ -160,7 +169,7 @@ export function CompanionHome({
       {board.recap?.visible && (
         <section className="panel companion-card companion-greeting" aria-label="Sunday recap">
           <PixelAvatar who="izzy" size={72} alt="Izzy, your companion" />
-          <SundayRecapCard />
+          <SundayRecapCard viewer="companion" />
         </section>
       )}
       <section className="panel companion-card" aria-label="Milestones">

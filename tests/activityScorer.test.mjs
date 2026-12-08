@@ -35,9 +35,11 @@ test('uncertain wording and a long duration stay at the lower tier', () => {
 
 test('level-up copy and the 50 reveals stay on the existing ids', () => {
   const izzy = PASS_TIERS.filter((item) => item.grantKind === 'level');
-  const connor = ADVENTURER_COSMETICS;
+  const connor = ADVENTURER_COSMETICS.filter((item) => item.grantKind !== 'event');
   assert.equal(izzy.length, 25);
   assert.equal(connor.length, 25);
+  assert.equal(PASS_TIERS.length, 39);
+  assert.equal(ADVENTURER_COSMETICS.length, 37);
   for (const item of izzy) {
     assert.equal(revealForCosmetic('izzy', item.id), 'From the midnight glow, a new piece of your legend emerges.');
   }

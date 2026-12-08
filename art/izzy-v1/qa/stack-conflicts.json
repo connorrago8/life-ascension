@@ -1,0 +1,22 @@
+{
+ "wear_slot": "body_tattoo",
+ "frames": "0-15",
+ "rule": "intersection > 0 opaque pixels",
+ "pairs": [
+  {
+   "a": "arm-sleeve-tattoo",
+   "b": "wrist-tattoo",
+   "pixels": 3
+  },
+  {
+   "a": "hand-tattoos",
+   "b": "wrist-tattoo",
+   "pixels": 2
+  },
+  {
+   "a": "arm-sleeve-tattoo",
+   "b": "back-tattoo",
+   "pixels": 14
+  }
+ ]
+}

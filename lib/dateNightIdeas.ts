@@ -11,6 +11,7 @@ export type DateNightIdea = {
   cost: DateCost;
   duration: DateDuration;
   setting: DateSetting;
+  rainy?: boolean;
 };
 
 export const DATE_DURATION_LABEL: Record<DateDuration, string> = {
@@ -55,4 +56,14 @@ export const DATE_NIGHT_IDEAS: readonly DateNightIdea[] = [
   { id: 28, title: 'Botanical garden wander', cost: '$$', duration: 'full_day', setting: 'out', blurb: 'Spend a slow day somewhere green and unfamiliar.' },
   { id: 29, title: 'Hotel staycation', cost: '$$$', duration: 'full_day', setting: 'out', blurb: 'Explore your own city as though you\'ve just arrived.' },
   { id: 30, title: 'Plan a dream trip', cost: '$', duration: 'evening', setting: 'home', blurb: 'Build a fantasy itinerary, then choose one affordable piece to make real.' },
+  { id: 31, title: 'Candleless Café', cost: '$', duration: 'short', setting: 'home', rainy: true, blurb: 'Brew your favorite drinks and invent a tiny café menu together.' },
+  { id: 32, title: 'Window-Seat Stories', cost: '$', duration: 'short', setting: 'home', rainy: true, blurb: 'Sit by the window and each tell a favorite childhood story.' },
+  { id: 33, title: 'Pantry Challenge', cost: '$', duration: 'evening', setting: 'home', blurb: 'Make a snack from what you already have and name your creation.' },
+  { id: 34, title: 'Living-Room Gallery', cost: '$', duration: 'evening', setting: 'home', blurb: 'Choose five favorite photos and give each a playful exhibition title.' },
+  { id: 35, title: 'Blanket-Fort Cinema', cost: '$', duration: 'evening', setting: 'home', rainy: true, blurb: 'Turn your couch into a tiny theater with homemade tickets.' },
+  { id: 36, title: 'Two-Person Trivia', cost: '$', duration: 'short', setting: 'home', blurb: 'Write five questions each and discover something surprising.' },
+  { id: 37, title: 'Rain Soundtrack', cost: '$', duration: 'short', setting: 'home', rainy: true, blurb: 'Build a playlist for the weather and listen together.' },
+  { id: 38, title: 'Future Postcard', cost: '$', duration: 'evening', setting: 'home', blurb: 'Write a postcard to your future selves without mailing it yet.' },
+  { id: 39, title: 'The Great Rewatch', cost: '$', duration: 'evening', setting: 'home', blurb: 'Revisit a favorite show episode and discuss what changed for you.' },
+  { id: 40, title: 'At-Home Stargazing', cost: '$', duration: 'short', setting: 'home', blurb: 'Turn off the lights and explore a free sky map or tell constellation stories.' },
 ];

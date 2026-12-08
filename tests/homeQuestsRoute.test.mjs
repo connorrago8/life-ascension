@@ -38,21 +38,21 @@ test('quest board back-links point at /quests, not Home', () => {
   assert.match(read('app/settings/password/page.tsx'), /<a href="\/quests">Quest board<\/a> · <a href="\/quests\/journal">Quest notes<\/a>/);
 });
 
-test('Home is character-first, read-only, and does not duplicate the nav', () => {
+test('Home is character-first, and the journal replaces redundant dashboard rows', () => {
   assert.match(home, /export default function Home\(\)/);
   assert.match(home, /<HomeCharacter /);
-  assert.match(home, /attributeEntries\(/);
+  assert.doesNotMatch(home, /hub-summary|hub-today|StreakShieldNote/);
   assert.match(home, /role="progressbar"/);
   assert.match(home, /get_lifetime_xp/);
   assert.match(home, /verifiedLifetimeXp\(/);
-  assert.equal((home.match(/<Link /g) ?? []).length, 2);
-  assert.match(home, /<Link href="\/quests" className="hub-card hub-today"/);
+  assert.equal((home.match(/<Link /g) ?? []).length, 1);
+  assert.match(home, /<DailyJournal /);
   assert.match(home, /View upgrades & unlocks/);
   assert.match(home, /XP to the next level/);
   assert.match(home, /CharacterPlaceholder/);
   assert.match(home, /QuestScheduleBanner/);
   assert.doesNotMatch(home, /Enter (the )?Crypt|Go to Quest Board|href="\/play/i);
-  // Home never writes: no completes, ensures, equips, or inserts.
+  // Home shell itself does not write; only the explicit journal confirmation does.
   assert.doesNotMatch(home, /set_quest_instance_status|ensure_quest_instance|equip_earned_armor|\.insert\(|\.update\(|\.upsert\(|\.delete\(/);
 });
 
@@ -85,4 +85,21 @@ test('today glance counts left and done without creating instances', () => {
   assert.equal(todayGlanceLabel({ left: 2, done: 2 }), '2 left · 2 done');
   assert.equal(todayGlanceLabel({ left: 0, done: 3 }), 'All done · 3 completed');
   assert.equal(todayGlanceLabel({ left: 0, done: 0 }), 'No quests due today');
+  const iso = todayGlance(
+    [{ id: 'iso', cadence: 'daily', quest_type: 'scheduled', scheduled_for: null }],
+    [{ quest_id: 'iso', due_date: '2026-12-05T00:00:00.000Z', status: 'completed' }],
+    '2026-12-05',
+  );
+  assert.deepEqual(iso, { left: 0, done: 1 });
+});
+
+test('Home does not count completed or absent partner one-shot assignments as recurring quests', () => {
+  const q = { id: 'assignment', cadence: 'daily', quest_type: 'scheduled', scheduled_for: '2026-12-04', companion_one_shot: true };
+  const i = { quest_id: q.id, due_date: q.scheduled_for, status: 'completed' };
+  assert.deepEqual(todayGlance([q], [i], '2026-12-05'), { left: 0, done: 0 });
+  assert.deepEqual(todayGlance([q], [], '2026-12-05'), { left: 0, done: 0 });
+  assert.deepEqual(todayGlance([q], [{...i, status:'available'}], '2026-12-04'), { left: 1, done: 0 });
+  assert.deepEqual(todayGlance([q], [i], '2026-12-04'), { left: 0, done: 1 });
+  assert.deepEqual(todayGlance([q], [{...i, status:'available'}], '2026-12-11'), { left: 1, done: 0 });
+  assert.deepEqual(todayGlance([q], [{...i, status:'available'}], '2026-12-12'), { left: 0, done: 0 });
 });

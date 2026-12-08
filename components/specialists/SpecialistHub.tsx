@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { gameDayParts } from '../../lib/questStreak';
 import { supabase } from '../../lib/supabase';
-import { CLAIM_MESSAGE, classifyJournalClaim } from '../../lib/specialists/journalClaim';
+import { CLAIM_MESSAGE, classifyQuestJournalClaim, matchJournalActivities, type JournalCandidate } from '../../lib/specialists/journalClaim';
 import { memoryTextAllowed, purposeLines, stageLabel, type QuestPurposeRow } from '../../lib/specialists/purpose';
 
 type Auth = { specialist_id: string; enabled: boolean; max_active: number };
@@ -12,6 +13,7 @@ type Correction = { id: string; instance_id: string; kind: string; signed_delta:
 
 const SPECIALISTS = [
   { id: 'companionship', label: 'Izzy (Companionship)', note: 'Izzy can give you quests with no approval step.' },
+  { id: 'health', label: 'Health Director', note: 'Supports your bedtime routine and sustainable health habits.' },
   { id: 'finance', label: 'Finance Director', note: 'Creates the payday money check on scheduled paydays. No amounts.' },
 ] as const;
 
@@ -26,6 +28,9 @@ export function SpecialistHub() {
   const [memory, setMemory] = useState<Memory[]>([]);
   const [corrections, setCorrections] = useState<Correction[]>([]);
   const [journal, setJournal] = useState<Record<string, string>>({});
+  const [dailyJournal, setDailyJournal] = useState('');
+  const [matches, setMatches] = useState<JournalCandidate[]>([]);
+  const [journalReviewed, setJournalReviewed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -89,13 +94,45 @@ export function SpecialistHub() {
 
   function submitJournal(instance: string) {
     const text = journal[instance] ?? '';
-    const claim = classifyJournalClaim(text);
-    setJournal((j) => ({ ...j, [instance]: '' }));
+    const quest = quests.find((q) => q.instance_id === instance);
+    const claim = classifyQuestJournalClaim(text, quest?.title ?? '');
     void call('complete_assigned_quest_from_claim', { p_instance: instance, p_claim: claim, p_request_id: rid(`journal:${instance}:${claim}`) },
-      (d) => (d.ok ? `${CLAIM_MESSAGE.completed} +${Number(d.xp_awarded ?? 0)} XP${d.restored ? ' (restored)' : ''}` : CLAIM_MESSAGE[claim]));
+      (d) => {
+        if (d.ok && claim === 'completed') {
+          setJournal((j) => ({ ...j, [instance]: '' }));
+          return `${CLAIM_MESSAGE.completed} +${Number(d.xp_awarded ?? 0)} XP${d.restored ? ' (restored)' : ''}`;
+        }
+        return CLAIM_MESSAGE[claim];
+      });
   }
 
   const active = quests.filter((q) => q.state === 'active');
+  function reviewDailyJournal() {
+    const today = gameDayParts(new Date()).date;
+    setMatches(matchJournalActivities(dailyJournal, active.filter(q => q.game_day === today && q.status !== 'completed').map(q => ({ id: q.instance_id, title: q.title }))));
+    setJournalReviewed(true);
+  }
+
+  async function confirmDailyJournal() {
+    if (busy || !matches.length) return;
+    setBusy(true);
+    const failed: JournalCandidate[] = [];
+    let completed = 0;
+    try {
+      for (const match of matches) {
+        try {
+          const { data, error } = await supabase().rpc('complete_assigned_quest_from_claim', { p_instance: match.id, p_claim: 'completed', p_request_id: rid(`journal:${match.id}:completed`) });
+          if (error || !data?.ok) failed.push(match);
+          else completed++;
+        } catch { failed.push(match); }
+      }
+      setMatches(failed);
+      setMessage(`Journal: ${completed} quest receipt(s) recorded.${failed.length ? ' Some could not be saved; retry the remaining matches.' : ''}`);
+      if (!failed.length) { setDailyJournal(''); setJournalReviewed(false); }
+      await load();
+    } finally { setBusy(false); }
+  }
+
   const history = quests.filter((q) => q.state !== 'active');
 
   return (
@@ -123,6 +160,25 @@ export function SpecialistHub() {
           </div>
         );
       })}
+
+      <h2>Life Journal</h2>
+      <div className="card">
+        <label>Tell me about your day
+          <textarea rows={4} maxLength={2000} value={dailyJournal} disabled={busy}
+            placeholder="What happened today? Describe completed activities in separate sentences."
+            onChange={e => { setDailyJournal(e.target.value); setMatches([]); setJournalReviewed(false); }} />
+        </label>
+        <small className="muted">Your words stay on this device. Only confirmed quest receipts are saved.</small>
+        <div className="row-actions">
+          <button type="button" disabled={busy || !dailyJournal.trim()} onClick={reviewDailyJournal}>Review activities</button>
+        </div>
+        {journalReviewed && <div>
+          <p>{matches.length ? 'Here’s what I picked up. Confirm the activities that happened.' : 'No clear matches for today’s assigned quests. Nothing has been completed.'}</p>
+          {matches.map(m => <label key={m.id}><input type="checkbox" checked disabled={busy}
+            onChange={() => setMatches(list => list.filter(x => x.id !== m.id))} /> {m.title}</label>)}
+          {matches.length > 0 && <button type="button" disabled={busy} onClick={() => void confirmDailyJournal()}>Confirm {matches.length} activities</button>}
+        </div>}
+      </div>
 
       <h2>Assigned quests</h2>
       {active.length === 0 && <p className="muted">Nothing assigned right now.</p>}
@@ -197,7 +253,7 @@ export function SpecialistHub() {
           () => { setDraft({ ...draft, key: '', body: '' }); return 'Memory saved.'; });
       }}>
         <select value={draft.specialist} onChange={(e) => setDraft({ ...draft, specialist: e.target.value })}>
-          <option value="companionship">Izzy (Companionship)</option><option value="finance">Finance</option>
+          <option value="companionship">Izzy (Companionship)</option><option value="finance">Finance</option><option value="health">Health</option>
         </select>
         <select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value })}>
           {['preference', 'routine', 'strategy', 'habit', 'context'].map((k) => <option key={k} value={k}>{k}</option>)}

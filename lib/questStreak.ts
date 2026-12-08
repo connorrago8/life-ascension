@@ -43,15 +43,16 @@ export function fnv1a32(text: string): number {
   return hash >>> 0;
 }
 
-/** XP for any positive integer base. Integer math only; nearest integer, half up. */
+/** XP for any positive integer base. Half up, streak bonus capped at 25%. */
 export function streakXp(base: number, fire: number, firstOfDay: boolean): number {
   const b = Math.max(0, Math.floor(base));
   const f = Math.max(0, Math.floor(fire));
   if (firstOfDay) return b;
-  return Math.floor((b * (10 + f) + 5) / 10);
+  const factor = Math.min(100 + 10 * f, 125);
+  return Math.floor((b * factor + 50) / 100);
 }
 
-/** Bonus percent shown in the hint ("next quests +70%"). */
+/** Streak length as a percent. The XP formula caps the payout at 25 percent. */
 export function streakBonusPercent(fire: number): number {
   return Math.max(0, Math.floor(fire)) * 10;
 }
@@ -62,11 +63,27 @@ function addDays(date: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** F from the set of local days that had a completion. Today is ignored. */
-export function fireFromDays(daysWithCompletion: Iterable<string>, today: string): number {
+/**
+ * F from the set of local days that had a completion. Today is ignored.
+ * With no `unknownDays`, a gap resets F. That matches public.quest_streak_fire,
+ * which still resets on a game day with no quest completion. Quest-fire XP is
+ * unchanged.
+ * Days passed in `unknownDays` are sensor or journal gaps. They are skipped,
+ * so F stays. A day in neither set is still a real gap.
+ */
+export function fireFromDays(
+  daysWithCompletion: Iterable<string>,
+  today: string,
+  unknownDays: Iterable<string> = [],
+): number {
   const days = new Set(daysWithCompletion);
+  const unknown = new Set(unknownDays);
   let fire = 0;
-  for (let day = addDays(today, -1); days.has(day); day = addDays(day, -1)) fire += 1;
+  for (let day = addDays(today, -1), steps = 0; steps < 400; steps += 1, day = addDays(day, -1)) {
+    if (days.has(day)) fire += 1;
+    else if (unknown.has(day)) continue;
+    else break;
+  }
   return fire;
 }
 

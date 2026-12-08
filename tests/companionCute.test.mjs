@@ -27,7 +27,7 @@ test('battle pass uses the dark style track and the tactical Nightcat Headset', 
   assert.doesNotMatch(applied, /fingerless-gloves/);
   const sql = read('supabase/migrations/20261112013453_companion_dark_catalog.sql');
   for (const tier of PASS_TIERS) {
-    if (tier.id === 'nightcat-headset') continue;
+    if (tier.id === 'nightcat-headset' || tier.grantKind === 'event') continue;
     assert.match(sql, new RegExp(`'${tier.id}'`));
   }
   assert.doesNotMatch(sql, /cat-ear-headset|nightcat-headset/);
@@ -77,9 +77,17 @@ test('open quests stay above a collapsed completed section', () => {
   assert.match(wear, /grant select on public\.adventurer_worn to authenticated/);
   assert.doesNotMatch(wear, /grant select, insert, update, delete/);
   const hero = read('components/companion/CompanionHero.tsx');
+  const sheet = read('public/sprites/izzy/izzy-sprite.json');
   assert.doesNotMatch(hero, /#f4f4f4|#c07080|cat-ear-headset/);
-  assert.match(hero, /nightcat-headset/);
-  assert.match(hero, /on.has\('nightcat'\)/);
+  assert.doesNotMatch(sheet, /cat-ear-headset/);
+  assert.match(sheet, /nightcat-headset/);
+  assert.match(hero, /64 \* size/);
+  assert.match(hero, /96 \* size/);
+  assert.doesNotMatch(hero, /viewBox="0 0 80 112"/);
+  assert.match(hero, /useSpriteFrame/);
+  assert.match(read('components/companion/useSpriteFrame.ts'), /prefers-reduced-motion: reduce/);
+  const cosmetics = JSON.parse(sheet).cosmetics;
+  assert.equal(Object.keys(cosmetics).length, 27);
   assert.doesNotMatch(read('app/adventurer-dark.css'), /^\.screen,|^\.btn \{/m);
   assert.doesNotMatch(read('app/polish.css'), /\.screen \*/);
 });

@@ -262,7 +262,7 @@ begin
     v_start := extract(hour from v_pref.quiet_start)::integer * 60
       + extract(minute from v_pref.quiet_start)::integer;
     v_end := extract(hour from v_pref.quiet_end)::integer * 60
-      + extract(minute from v_pref.quiet_end)::integer
+      + extract(minute from v_pref.quiet_end)::integer;
   end if;
   if v_start = v_end then return false; end if;
   v_mins := public.engagement_local_minutes(p_owner, p_at);

@@ -38,6 +38,11 @@
 
 .couple-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
+.hearts-pips { display: flex; gap: 4px; margin: 8px 0; }
+.hearts-pip { width: 14px; height: 14px; border: 1px solid #c9a227; }
+.hearts-pip.on { background: #c9a227; }
+.hearts-compact { margin: 8px 0 0; }
+
 .couple-page .btn {
   background: var(--la-mist, #d0d6e0);
   color: var(--la-iron, #454647);
@@ -67,3 +72,22 @@
 
 .couple-partner strong { display: block; color: #ff2bd6; font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; }
 .couple-partner span { display: block; margin-top: 4px; }
+
+/* Together: one focused workspace at a time, on either player's phone. */
+.together-heading h1 { margin: 0; }
+.together-heading p { margin: 4px 0 0; }
+.together-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.together-tabs button { min-width: 0; min-height: 44px; padding: 5px 3px; border: 1px solid #414750; border-radius: 8px; background: transparent; color: #e9ebef; font-size: 0.85rem; cursor: pointer; }
+.together-tabs button[aria-pressed="true"] { background: #d0d6e0; color: #26292e; border-color: #d0d6e0; font-weight: 700; }
+.together-panel { display: grid; gap: 10px; min-width: 0; }
+.together-panel[hidden] { display: none !important; }
+.together-hub .couple-card { margin: 0; min-width: 0; }
+.together-disclosure { border: 1px solid #353b44; border-radius: 10px; padding: 0 12px; min-width: 0; }
+.together-disclosure > summary { cursor: pointer; min-height: 44px; padding: 11px 0; font-weight: 600; overflow-wrap: anywhere; }
+.together-disclosure[open] { padding-bottom: 12px; }
+.together-disclosure > .companion-card { margin: 0; }
+.together-hub .together-quest { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.together-quest-copy { min-width: 0; overflow-wrap: anywhere; }
+.together-quest-copy h3 { margin: 0 0 4px; font-size: 1rem; }
+.together-quest-copy p { margin: 2px 0; font-size: 0.85rem; }
+.together-hub .together-quest > .btn { min-height: 44px; }

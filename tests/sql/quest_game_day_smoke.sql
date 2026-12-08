@@ -208,7 +208,7 @@ rollback;
 
 -- A stored profile time zone, when the column exists, selects the game day. Rolled back.
 begin;
-alter table public.profiles add column timezone text;
+alter table public.profiles add column if not exists timezone text;
 insert into auth.users(id) values ('00000000-0000-0000-0000-00000000e306');
 insert into public.profiles(id, timezone) values ('00000000-0000-0000-0000-00000000e306', 'America/New_York');
 call pg_temp.freeze_clock('2026-11-06 10:30:00+00');

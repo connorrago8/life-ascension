@@ -71,7 +71,7 @@ test('unequip fallback: removing real gear returns the slot to its Rusty item, n
   assert.match(screen, /const itemName = item\?\.name \?\? starter\?\.name \?\? 'Empty';/);
   assert.match(screen, /starterItemForSlot\(slot\.key\)/);
   const home = read('app/(app)/page.tsx');
-  assert.match(home, /starterSlots\(/);
+  assert.match(home, /homeCharacterModel\(/);
   assert.doesNotMatch(home, /Starter clothes/);
 });
 

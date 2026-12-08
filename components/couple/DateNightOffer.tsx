@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import '../../app/couple.css';
 import type { DateNightPlan } from '../../lib/dateNightPlan';
+import { datePlanError } from '../../lib/dateNightView';
 import { supabase } from '../../lib/supabase';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-export function DateNightOffer({ plan, onSaved }: { plan: DateNightPlan; onSaved?: (id: string) => void }) {
+export function DateNightOffer({ plan, partnerName = 'your partner', onSaved }: { plan: DateNightPlan; partnerName?: string; onSaved?: (id: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const when = `${DAYS[plan.due.weekday - 1]} ${((plan.due.hour + 11) % 12) + 1}:${String(plan.due.minute).padStart(2, '0')} ${plan.due.hour < 12 ? 'AM' : 'PM'}`;
@@ -24,10 +25,10 @@ export function DateNightOffer({ plan, onSaved }: { plan: DateNightPlan; onSaved
     });
     setBusy(false);
     if (error) {
-      setNote(error.message);
+      setNote(datePlanError(error.message, partnerName));
       return;
     }
-    setNote('Saved. Both of you mark the night done when it happens.');
+    setNote(`Sent to ${partnerName}. They can accept, decline, or pick another time. Planning earns no XP.`);
     if (typeof data === 'string') onSaved?.(data);
   }
 
@@ -40,7 +41,7 @@ export function DateNightOffer({ plan, onSaved }: { plan: DateNightPlan; onSaved
         {plan.steps.map((step) => <li key={step}>{step}</li>)}
       </ol>
       <div className="couple-actions">
-        <button className="btn" type="button" disabled={busy} onClick={() => void save()}>Save this night</button>
+        <button className="btn" type="button" disabled={busy} onClick={() => void save()}>Propose this night</button>
       </div>
       {note && <p className="message" role="status">{note}</p>}
     </section>

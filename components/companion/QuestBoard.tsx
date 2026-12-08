@@ -11,6 +11,7 @@ export type BoardQuest = {
   nudgedToday?: boolean;
   description?: string | null;
   rewardText?: string | null;
+  reward?: { body?: string; status?: string } | null;
   dueOn?: string | null;
   toUser?: string;
 };
@@ -126,7 +127,7 @@ function QuestCard({
         <div className="cq-card-main">
           <p className={expanded ? 'cq-title' : 'cq-title is-one'}>{quest.title}</p>
           {quest.description && <p className="muted">{quest.description}</p>}
-          {quest.rewardText && <p className="muted">Reward: {quest.rewardText}</p>}
+          {quest.reward?.body && <p className="muted">Reward from Izzy: {quest.reward.body}</p>}
           {quest.dueOn && <p className="muted">Due {quest.dueOn}</p>}
         </div>
         {long && (
@@ -144,7 +145,7 @@ function QuestCard({
       <div className="cq-card-main">
         <p className={expanded || !long ? 'cq-title' : 'cq-title is-clamped'}>{quest.title}</p>
         {quest.description && <p className="muted">{quest.description}</p>}
-        {quest.rewardText && <p className="muted">Reward: {quest.rewardText}</p>}
+        {quest.reward?.body && <p className="muted">Reward from Izzy: {quest.reward.body}</p>}
         {quest.dueOn && <p className="muted">Due {quest.dueOn}</p>}
         {long && (
           <button className="cq-more" type="button" aria-expanded={expanded} onClick={onToggle}>

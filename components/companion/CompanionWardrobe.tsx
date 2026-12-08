@@ -1,6 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { WEAR_SLOT_LABEL, WEAR_SLOTS, piecesReplaced } from '../../lib/cosmeticLayers';
+import { rarityForLevel, type Rarity } from '../../lib/cosmeticRarity';
+import { filterItems, stateCopy } from '../../lib/wardrobeView';
+import { RarityBadge } from '../wardrobe/RarityBadge';
+import { WardrobeFilters } from '../wardrobe/WardrobeFilters';
 import { nextLevelTier, PASS_TIERS } from '../../lib/companionPass';
 import { levelProgress } from '../../lib/level';
 import { cosmeticTitle } from '../../lib/levelTitles';
@@ -20,6 +25,13 @@ export type WardrobeItem = {
   activityKey?: string | null;
   activityNeed?: number | null;
   description?: string | null;
+  wearSlot?: string;
+  wearSlotLabel?: string;
+  layerRole?: string;
+  conflicts?: string[];
+  replaces?: string | null;
+  rarity?: Rarity;
+  unlockedAt?: string | null;
 };
 
 export type Wardrobe = {
@@ -27,6 +39,7 @@ export type Wardrobe = {
   xp: number;
   xpForNext: number;
   items: WardrobeItem[];
+  favoriteId?: string | null;
 };
 
 export function useCompanionWardrobe() {
@@ -44,10 +57,11 @@ export function useCompanionWardrobe() {
     const next = data as Wardrobe;
     setWardrobe(next);
     const fresh = (next.items ?? []).filter((item) => item.fresh).map((item) => item.label);
-    if (fresh.length > 0) {
-      setBanner(fresh);
-      await supabase().rpc('companion_mark_cosmetics_seen');
-    }
+    if (fresh.length > 0) setBanner(fresh);
+  }
+
+  async function markSeen() {
+    await supabase().rpc('companion_mark_cosmetics_seen');
   }
 
   useEffect(() => { void load(); }, []);
@@ -58,13 +72,16 @@ export function useCompanionWardrobe() {
     const { data, error } = await supabase().rpc('companion_wear_cosmetic', { p_id: id, p_wear: on });
     setBusy(false);
     if (error) {
-      setNote("Gear didn't save. Your previous outfit remains equipped.");
+      setNote("Outfit didn't save. Your previous gear is still on.");
       return;
     }
-    setWardrobe(data as Wardrobe);
+    const next = data as Wardrobe;
+    const label = next.items?.find((item) => item.id === id)?.label ?? 'Gear';
+    setNote(on ? `${label} equipped` : '');
+    setWardrobe(next);
   }
 
-  return { wardrobe, banner, note, busy, wear, reload: load };
+  return { wardrobe, banner, note, busy, wear, reload: load, markSeen };
 }
 
 export function CompanionPassView({
@@ -82,6 +99,7 @@ export function CompanionPassView({
 }) {
   const [zoom, setZoom] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [filters, setFilters] = useState<{ state: 'all' | 'worn' | 'new' | 'unlocked' | 'locked'; wearSlot: string; query: string }>({ state: 'all', wearSlot: '', query: '' });
   const items = wardrobe?.items ?? [];
   const worn = items.filter((item) => item.worn).map((item) => item.id);
   const fraction = wardrobe ? levelProgress(wardrobe.xp) : 0;
@@ -111,6 +129,7 @@ export function CompanionPassView({
           <p className="muted">{wardrobe.xp} XP · {wardrobe.xpForNext} to the next level</p>
         </div>
       )}
+      <HideToggles />
       {equipped.length > 0 && (
         <p>Wearing {equipped.map((item) => item.label).join(', ')}.</p>
       )}
@@ -120,18 +139,29 @@ export function CompanionPassView({
           New gear unlocked: {banner.join(', ')}.
         </p>
       )}
-      <h2 className="cq-section">Slots</h2>
+      <h2 className="cq-section">Currently worn</h2>
       <ul className="cq-list">
         {equipped.map((item) => (
-          <li key={item.id} className="muted">{item.slot}: {item.label}</li>
+          <li key={item.id}>
+            <span className="muted">{item.wearSlotLabel ?? WEAR_SLOT_LABEL[item.wearSlot ?? ''] ?? item.slot}: {item.label}</span>
+            <button className="btn ghost" type="button" disabled={busy} onClick={() => onWear?.(item.id, false)}>Take off</button>
+          </li>
         ))}
       </ul>
+      <WardrobeFilters
+        state={filters.state}
+        wearSlot={filters.wearSlot}
+        query={filters.query}
+        slots={WEAR_SLOTS.map((slot) => ({ id: slot.wearSlot, label: slot.label }))}
+        onChange={setFilters}
+      />
       <h2 className="cq-section">Level 2 to 50</h2>
       <ol className="cq-track">
-        {ordered.filter((item) => item.grantKind !== 'activity').map((item) => (
+        {filterItems(ordered.filter((item) => item.grantKind !== 'activity'), filters).map((item) => (
           <Tier
             key={item.id}
             item={item}
+            items={items}
             busy={busy}
             previewing={previewId === item.id}
             onWear={onWear}
@@ -142,7 +172,7 @@ export function CompanionPassView({
       <h2 className="cq-section">From her days</h2>
       <ol className="cq-track">
         {ordered.filter((item) => item.grantKind === 'activity').map((item) => (
-          <Tier key={item.id} item={item} busy={busy} onWear={onWear} />
+          <Tier key={item.id} item={item} items={items} busy={busy} onWear={onWear} />
         ))}
       </ol>
       {ownedGear.length === 0 && <p className="empty-state">Your first piece of gear unlocks at Level 2.</p>}
@@ -165,31 +195,69 @@ export function CompanionWardrobe() {
   );
 }
 
+function HideToggles() {
+  const [tattoo, setTattoo] = useState(true);
+  const [aura, setAura] = useState(true);
+  useEffect(() => {
+    setTattoo(window.localStorage.getItem('la.wardrobe.hide.tattoo') !== '1');
+    setAura(window.localStorage.getItem('la.wardrobe.hide.aura') !== '1');
+  }, []);
+  function save(key: string, show: boolean) {
+    if (show) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, '1');
+    window.dispatchEvent(new Event('la:wardrobe-hide'));
+  }
+  return (
+    <div className="cq-hide">
+      <label><input type="checkbox" checked={tattoo} onChange={(event) => { setTattoo(event.target.checked); save('la.wardrobe.hide.tattoo', event.target.checked); }} /> Show tattoos</label>
+      <label><input type="checkbox" checked={aura} onChange={(event) => { setAura(event.target.checked); save('la.wardrobe.hide.aura', event.target.checked); }} /> Show aura</label>
+    </div>
+  );
+}
+
+function replaceLine(item: WardrobeItem, items: readonly WardrobeItem[]): string {
+  if (item.worn) return '';
+  const wornIds = items.filter((row) => row.worn).map((row) => row.id);
+  const ids = item.conflicts?.length ? item.conflicts : piecesReplaced(item.id, wornIds, 'companion');
+  const labels = ids.map((id) => items.find((row) => row.id === id)?.label ?? id);
+  return labels.length > 0 ? `Replaces ${labels.join(', ')}` : '';
+}
+
 function Tier({
   item,
+  items,
   busy,
   previewing,
   onWear,
   onPreview,
 }: {
   item: WardrobeItem;
+  items: readonly WardrobeItem[];
   busy?: boolean;
   previewing?: boolean;
   onWear?: (id: string, on: boolean) => void;
   onPreview?: (id: string) => void;
 }) {
+  const replaces = replaceLine(item, items);
+  const slotLabel = item.wearSlotLabel ?? WEAR_SLOT_LABEL[item.wearSlot ?? ''] ?? item.slot;
   return (
     <li className={item.owned ? 'cq-tier is-owned' : 'cq-tier'}>
       <span className="cq-tier-level">{item.grantKind === 'activity' ? '★' : item.unlockLevel}</span>
       <span>
         <strong>{item.label}</strong>
+        <RarityBadge rarity={item.rarity ?? rarityForLevel(item.unlockLevel, item.grantKind === 'activity' ? 'activity' : 'level')} />
         <small>
+          {stateCopy(item.worn ? 'worn' : item.owned && item.fresh ? 'new' : item.owned ? 'unlocked' : 'locked', item.unlockLevel)}
+          {' · '}
+          {slotLabel}
           {item.description
-            ? item.description
+            ? ` · ${item.description}`
             : item.grantKind === 'activity'
-            ? `Log ${item.activityKey} ${item.activityNeed} times`
-            : `Level ${item.unlockLevel}`}
+            ? ` · Log ${item.activityKey} ${item.activityNeed} times`
+            : ` · Level ${item.unlockLevel}`}
         </small>
+        {replaces && <small>{replaces}</small>}
+        {item.id.startsWith('evt-') && <small>Art coming soon</small>}
       </span>
       {item.owned ? (
         <button className="btn ghost" type="button" aria-pressed={item.worn} disabled={busy} onClick={() => onWear?.(item.id, !item.worn)}>

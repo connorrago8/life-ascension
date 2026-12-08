@@ -16,13 +16,63 @@ export function roleFromCompanionState(input: {
   return 'adventurer';
 }
 
-/** One primary nav. Play is omitted for companion accounts; the route still softens instead of dead-ending. */
+/** One primary nav. Play stays off this list. The fourth tab is Together; History is how she returns to a log. */
 export const COMPANION_NAV = [
-  { href: '/', label: 'Home' },
-  { href: '/quests', label: 'Quests' },
-  { href: '/character', label: 'Character' },
-  { href: '/izzy', label: 'Izzy' },
+  { id: 'home', href: '/', label: 'Home' },
+  { id: 'quests', href: '/quests', label: 'Quests' },
+  { id: 'character', href: '/character', label: 'Character' },
+  { id: 'izzy', href: '/izzy', label: 'Together' },
+  { id: 'history', href: '/more/history', label: 'History' },
 ] as const;
+
+/** Connor's private surfaces. Companion UI redirects these home. RLS is unchanged. */
+export const COMPANION_HIDDEN_ROUTES = [
+  '/health',
+  '/finance',
+  '/specialists',
+  '/settings/api-keys',
+  '/settings/apple-health',
+  '/settings/wellness',
+] as const;
+
+export const COMPANION_HIDDEN_TRACKS = ['health', 'finance', 'pharmacy'] as const;
+
+export function companionTrackVisible(role: SessionRole, categoryId: string): boolean {
+  if (role !== 'companion') return true;
+  return !(COMPANION_HIDDEN_TRACKS as readonly string[]).includes(categoryId);
+}
+
+export function companionLeaves(pathname: string, role: SessionRole): boolean {
+  if (role !== 'companion') return false;
+  return COMPANION_HIDDEN_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+}
+
+export function visibleMoreHrefs(role: SessionRole, hrefs: readonly string[]): string[] {
+  if (role !== 'companion') return [...hrefs];
+  return hrefs.filter((href) => !companionLeaves(href, role));
+}
+
+export type ActivityReceipt = { xpAwarded: number; already: boolean };
+
+export const COMPANION_LOG_RECEIPT_KEY = 'la.companion-log-receipt';
+
+/** Companion returns home with the award. Every other session keeps the history destination. */
+export function postLogPath(role: SessionRole): string {
+  return role === 'companion' ? '/' : '/more/history';
+}
+
+export function activityReceiptMessage(receipt: ActivityReceipt): string {
+  if (receipt.already) return 'Already logged for this game day.';
+  const xp = Number.isFinite(receipt.xpAwarded) && receipt.xpAwarded > 0 ? Math.round(receipt.xpAwarded) : 0;
+  return `This activity earned ${xp} XP.`;
+}
+
+export const IZZY_TUTORIAL_STORAGE_KEY = 'life-ascension-tutorial-izzy';
+
+/** Same once-only flag the relationship page already writes. A database stamp or the stored user id counts as seen. */
+export function izzyTutorialAlreadySeen(userId: string, storedUserId: string | null, dbSeenAt: string | null | undefined): boolean {
+  return Boolean(dbSeenAt) || storedUserId === userId;
+}
 
 const LEGACY_EXACT: Record<string, string> = {
   '/companion/home': '/',
@@ -59,7 +109,8 @@ export function isAdventurerPath(pathname: string): boolean {
   return ['/quests', '/play', '/character', '/more', '/health', '/finance', '/izzy', '/settings', '/log'].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
-export function companionRedirect(pathname: string, _role: SessionRole, search = ''): string | null {
+export function companionRedirect(pathname: string, role: SessionRole, search = ''): string | null {
+  if (companionLeaves(pathname, role)) return '/';
   return legacyDestination(pathname, search);
 }
 

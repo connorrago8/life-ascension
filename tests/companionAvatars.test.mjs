@@ -15,11 +15,16 @@ test('companion avatars are small cosmetic portraits with pixelated rendering an
   const avatar = read('components/PixelAvatar.tsx');
   const home = read('app/(app)/companion/CompanionHome.tsx');
   const page = read('app/(app)/companion/page.tsx');
+  const story = read('components/companion/IzzyStoryTutorial.tsx');
   const board = read('components/quests/PersonalQuestBoard.tsx');
   assert.match(css, /image-rendering:\s*pixelated/);
   assert.match(avatar, /alt=\{alt\}/);
-  assert.match(page, /alt="Izzy, a pixel princess with a silver tiara"/);
-  assert.match(page, /alt="Connor's hero, a pixel knight in silver armor"/);
+  assert.match(page, /alt="Izzy"/);
+  assert.doesNotMatch(page, /tiara/);
+  assert.doesNotMatch(read('components/companion/CompanionLook.tsx'), /tiara/);
+  assert.doesNotMatch(home, /tiara/);
+  assert.match(story, /alt="Connor's hero, a pixel knight in silver armor"/);
+  assert.match(page, /IzzyStoryTutorial/);
   assert.match(home, /who="connor"/);
   assert.match(home, /Sunday recap/);
   assert.match(read('lib/questWorkspace.ts'), /From Izzy/);

@@ -1,0 +1,36 @@
+name: TEST branch CI
+on:
+  push:
+    branches: [grok/consolidated-20261128]
+  pull_request:
+    branches: [grok/consolidated-20261128, main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event_name == 'push' || github.head_ref == 'grok/consolidated-20261128'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://njqwwimzrsunheehnnnt.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-not-a-real-key
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests
+        run: npm test
+      - name: Next build (no deployment)
+        run: npx next build
+      - name: Verify QA browser bundle
+        run: node scripts/verify-qa-browser-bundle-after-build.mjs

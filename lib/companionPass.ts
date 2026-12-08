@@ -1,3 +1,6 @@
+import { rarityForLevel, type Rarity } from './cosmeticRarity.ts';
+import { SEASON_EVENTS } from './seasonEvents.ts';
+
 /** Cosmetic battle pass. Levels follow lib/level.ts. The server grants rows; this list is the art and the order.
  * Approved Style Track: Baldur’s Gate 3 × dark cyberpunk. Adult proportions. Nothing auto-equips.
  * Level 1 default (not an unlock): plain white tank, baggy brown pants, scuffed boots.
@@ -17,7 +20,9 @@ export type PassSlot =
   | 'aura'
   | 'companion'
   | 'back'
-  | 'accessory';
+  | 'accessory'
+  | 'held'
+  | 'scarf';
 
 export type PassTier = {
   id: string;
@@ -25,12 +30,13 @@ export type PassTier = {
   description?: string;
   slot: PassSlot;
   unlockLevel: number;
-  grantKind: 'level' | 'activity';
+  grantKind: 'level' | 'activity' | 'event';
   activityKey?: string;
   activityNeed?: number;
+  rarity: Rarity;
 };
 
-export const PASS_TIERS: readonly PassTier[] = [
+const PASS_TIER_ROWS: readonly Omit<PassTier, 'rarity'>[] = [
   // Streetborn (L2–L20). IDs stay stable so owned and worn rows survive the rename.
   { id: 'fingerless-gloves', label: 'Nightgrip Gloves', description: 'Fingerless black gloves worn by the city’s wanderers.', slot: 'gloves', unlockLevel: 2, grantKind: 'level' },
   { id: 'nose-ring', label: 'Silver Thorn', description: 'A delicate silver nose ring with a rebellious edge.', slot: 'face', unlockLevel: 4, grantKind: 'level' },
@@ -65,6 +71,21 @@ export const PASS_TIERS: readonly PassTier[] = [
   // Activity drops (re-themed)
   { id: 'neon-yoga-wrap', label: 'Neon yoga wrap', slot: 'accessory', unlockLevel: 1, grantKind: 'activity', activityKey: 'yoga', activityNeed: 5 },
   { id: 'rune-cleaning-drone', label: 'Rune cleaning drone', slot: 'companion', unlockLevel: 1, grantKind: 'activity', activityKey: 'dishes', activityNeed: 10 },
+];
+
+export const PASS_TIERS: readonly PassTier[] = [
+  ...PASS_TIER_ROWS.map((tier) => ({
+    ...tier,
+    rarity: rarityForLevel(tier.unlockLevel, tier.grantKind),
+  })),
+  ...SEASON_EVENTS.map((event) => ({
+    id: event.id,
+    label: event.label,
+    slot: event.legacySlot as PassSlot,
+    unlockLevel: 1,
+    grantKind: 'event' as const,
+    rarity: event.rarity,
+  })),
 ];
 
 export const COMPLETED_OPEN_KEY = 'la.companion.completedOpen';

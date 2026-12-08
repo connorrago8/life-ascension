@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { draftSourceLabel } from '../../../lib/companionAccess';
 import { collapseCompanionQuests, companionStatusLabel, COMPANION_COLORS, COMPANION_TITLES } from '../../../lib/companion';
 import { CompanionHome, type CompanionView } from './CompanionHome';
@@ -9,10 +9,24 @@ import { COMPANION_INVITE_STORAGE_KEY, companionInvitePath, readInviteCode } fro
 import { fallbackQuestDrafts, type QuestCadence, type QuestDraft } from '../../../lib/companionQuestDraft';
 import { parseDateNight, sanitizeDateNight, type DateNightPlan } from '../../../lib/dateNightPlan';
 import { DateNightOffer } from '../../../components/couple/DateNightOffer';
-import { gameDayParts, weekStart } from '../../../lib/questStreak';
+import { DatePlanner } from '../../../components/couple/DatePlanner';
+import { DatePlans } from '../../../components/couple/DatePlans';
+import { GoalsPanel } from '../../../components/couple/GoalsPanel';
+import { CheckInCard } from '../../../components/couple/CheckInCard';
+import { HeartsMeter } from '../../../components/couple/HeartsMeter';
+import { gameDayParts } from '../../../lib/questStreak';
 import { supabase } from '../../../lib/supabase';
 import { PixelAvatar } from '../../../components/PixelAvatar';
 import { Tutorial } from './Tutorial';
+import { IzzyStoryTutorial } from '../../../components/companion/IzzyStoryTutorial';
+import { IzzyProfileCard } from '../../../components/companion/IzzyProfileCard';
+import { QuestDeck } from '../../../components/companion/QuestDeck';
+import { IZZY_TUTORIAL_STORAGE_KEY, izzyTutorialAlreadySeen } from '../../../lib/companionAccess';
+
+import { partnerQuestWindow, partnerWindowLabel } from '../../../lib/ascension/partnerWindow';
+
+const HUB_TABS = ['Quests', 'Dates', 'Goals', 'More'] as const;
+type HubTab = typeof HUB_TABS[number];
 
 type Bond = {
   id: string;
@@ -29,6 +43,7 @@ type QuestRow = {
   description: string | null;
   dueOn: string | null;
   rewardText: string | null;
+  reward?: { body?: string; status?: string } | null;
   status: 'sent' | 'accepted' | 'declined' | 'completed';
   cadence?: string | null;
   instanceId?: string | null;
@@ -59,6 +74,8 @@ type Board = {
 };
 
 export default function CompanionPage() {
+  const [hubTab, setHubTab] = useState<HubTab>('Quests');
+  const [showAllAssignments, setShowAllAssignments] = useState(false);
   const [ready, setReady] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [board, setBoard] = useState<Board | null>(null);
@@ -77,6 +94,7 @@ export default function CompanionPage() {
   const [questReward, setQuestReward] = useState('');
   const [activityTitle, setActivityTitle] = useState('');
   const [activityNote, setActivityNote] = useState('');
+  const [activityTier, setActivityTier] = useState<'small' | 'medium' | 'big'>('small');
   const [justType, setJustType] = useState(false);
   const [brainDump, setBrainDump] = useState('');
   const [drafts, setDrafts] = useState<QuestDraft[]>([]);
@@ -85,10 +103,19 @@ export default function CompanionPage() {
   const [showTutorial, setShowTutorial] = useState(false);
   const [showConnorTip, setShowConnorTip] = useState(false);
 
+  const loadSequence = useRef(0);
+  const confirmedAssignments = useRef(new Set<string>());
+  const currentAccount = useRef<string | null>(null);
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     const client = supabase();
     const { data: authData, error: authError } = await client.auth.getUser();
+    if (sequence !== loadSequence.current) return;
     const user = authError ? null : authData.user;
+    if (currentAccount.current !== (user?.id ?? null)) {
+      currentAccount.current = user?.id ?? null;
+      confirmedAssignments.current.clear();
+    }
     setSignedIn(!!user);
     setReady(true);
     if (!user) {
@@ -96,12 +123,13 @@ export default function CompanionPage() {
       return;
     }
     const { data, error } = await client.rpc('companion_state');
+    if (sequence !== loadSequence.current) return;
     if (error) {
       setMessage(error.message);
       return;
     }
     const next = data as Board;
-    setBoard(next);
+    setBoard({ ...next, quests: next.quests.map((quest) => confirmedAssignments.current.has(quest.id) ? { ...quest, status: 'completed' } : quest) });
     if (next.identity) {
       setName(next.identity.displayName);
       setTitle(next.identity.title);
@@ -109,7 +137,17 @@ export default function CompanionPage() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const refresh = () => { if (!document.hidden) void load(); };
+    refresh();
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      loadSequence.current += 1;
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [load]);
 
   useEffect(() => {
     const fromLink = readInviteCode(window.location.search);
@@ -128,9 +166,9 @@ export default function CompanionPage() {
     void supabase().from('companion_tutorial_seen').select('izzy_seen_at, connor_tip_seen_at').eq('user_id', board.userId).maybeSingle()
       .then(({ data }) => {
         if (cancel) return;
-        if (data?.izzy_seen_at) localStorage.setItem('life-ascension-tutorial-izzy', board.userId);
+        if (data?.izzy_seen_at) localStorage.setItem(IZZY_TUTORIAL_STORAGE_KEY, board.userId);
         if (data?.connor_tip_seen_at) localStorage.setItem('life-ascension-tutorial-connor', board.userId);
-        const izzySeen = localStorage.getItem('life-ascension-tutorial-izzy') === board.userId;
+        const izzySeen = izzyTutorialAlreadySeen(board.userId, localStorage.getItem(IZZY_TUTORIAL_STORAGE_KEY), data?.izzy_seen_at);
         const connorSeen = localStorage.getItem('life-ascension-tutorial-connor') === board.userId;
         if (board.bond?.role === 'companion' && !izzySeen) setShowTutorial(true);
         if (board.bond?.role === 'inviter' && !connorSeen && board.quests.some((quest) => quest.status === 'accepted' || quest.status === 'completed')) {
@@ -142,7 +180,7 @@ export default function CompanionPage() {
 
   function rememberTutorial(which: 'izzy' | 'connor') {
     if (!board) return;
-    const key = which === 'izzy' ? 'life-ascension-tutorial-izzy' : 'life-ascension-tutorial-connor';
+    const key = which === 'izzy' ? IZZY_TUTORIAL_STORAGE_KEY : 'life-ascension-tutorial-connor';
     localStorage.setItem(key, board.userId);
     const patch = which === 'izzy' ? { izzy_seen_at: new Date().toISOString() } : { connor_tip_seen_at: new Date().toISOString() };
     void supabase().from('companion_tutorial_seen').upsert({ user_id: board.userId, ...patch });
@@ -171,21 +209,33 @@ export default function CompanionPage() {
     return (board?.tipsSeen ?? []).includes(key);
   }
 
+  const shownQuests = board?.bond?.role === 'companion' ? collapseCompanionQuests(board.quests) : (board?.quests ?? []);
+  const today = gameDayParts(new Date()).date;
+  const pendingQuests = shownQuests.filter((quest) => quest.status !== 'completed' && quest.status !== 'declined');
+  const expiredQuests = pendingQuests.filter(quest => partnerQuestWindow(quest.dueOn, quest.cadence, today).state === 'expired');
+  const activeQuests = pendingQuests.filter(quest => !expiredQuests.includes(quest));
+  const finishedQuests = shownQuests.filter((quest) => quest.status === 'completed');
+
+  const connected = board?.bond?.status === 'active';
   return (
-    <main className="wrap companion-page">
-      <Link className="btn ghost companion-back" href="/">Back</Link>
-      <header>
+    <main className={`wrap companion-page${connected ? ' together-hub' : ''}`}>
+      {!connected && <Link className="btn ghost companion-back" href="/">Back</Link>}
+      {connected ? <header className="together-heading"><h1>Together</h1><p className="muted">Connected with {board?.bond?.partnerName || 'your partner'}</p></header> : <header>
         <div className="eyebrow">LIFE ASCENSION</div>
-        <h1>Companion</h1>
-        <p className="muted">Invite one person. They use their own account. Quests use the normal 10 XP streak.</p>
-      </header>
+        <h1>Izzy</h1>
+        <p className="muted">Invite one person. They use their own account. Her activities are 5, 10, or 20 XP. A couple quest pays her 10.</p>
+      </header>}
+      {connected && <nav className="together-tabs" aria-label="Together sections">
+        {HUB_TABS.map((tab) => <button key={tab} type="button" aria-pressed={hubTab === tab} onClick={() => setHubTab(tab)}>{tab}{tab === 'Quests' && activeQuests.length > 0 ? ` (${activeQuests.length})` : ''}</button>)}
+      </nav>}
+      {message && <p className="message" role="status">{message}</p>}
       {!ready && <p>Loading…</p>}
       {ready && !signedIn && (
         <section className="panel companion-card">
           <h2>Sign in first</h2>
           <p className="muted">An invitation does not share your account.</p>
-          <Link className="btn" href={`/login?mode=signup&next=${encodeURIComponent(code ? companionInvitePath(code) : '/companion')}`}>Create account</Link>
-          <Link className="btn ghost" href={`/login?next=${encodeURIComponent(code ? companionInvitePath(code) : '/companion')}`}>Sign in</Link>
+          <Link className="btn" href={`/login?mode=signup&next=${encodeURIComponent(code ? companionInvitePath(code) : '/izzy')}`}>Create account</Link>
+          <Link className="btn ghost" href={`/login?next=${encodeURIComponent(code ? companionInvitePath(code) : '/izzy')}`}>Sign in</Link>
         </section>
       )}
       {board && (!board.bond || board.bond.status === 'revoked') && (
@@ -222,54 +272,55 @@ export default function CompanionPage() {
           </form>
         </section>
       )}
-      {board?.bond && board.bond.status !== 'revoked' && (
-        <section className="panel companion-card">
-          <h2>{board.bond.status === 'active' ? 'Connected' : board.bond.status === 'pending' ? 'Invitation pending' : 'Connection closed'}</h2>
-          {board.bond.partnerName && <p>{board.bond.partnerName}{board.bond.partnerTitle ? ` · ${board.bond.partnerTitle}` : ''}</p>}
-          {freshCode && board.bond.status === 'pending' && (
-            <div>
-              <p className="companion-code" role="status">Code: {freshCode}</p>
-              <button className="btn" type="button" onClick={() => {
-                const link = `${window.location.origin}${companionInvitePath(freshCode)}`;
-                void navigator.clipboard?.writeText(link);
-                setMessage('Link copied. Text it to her.');
-              }}>Copy link</button>
-            </div>
+      <div className="together-panel" hidden={connected && hubTab !== 'Quests'}>
+      {board && (connected || board.quests.length > 0) && (
+        <section className="panel companion-card" aria-label="Companion quests">
+          <h2>Quests</h2>
+          {activeQuests.length === 0 && <p className="muted">No active quests.</p>}
+          {(showAllAssignments ? activeQuests : activeQuests.slice(0, 3)).map((quest) => {
+            const window = partnerQuestWindow(quest.dueOn, quest.cadence, today);
+            return (
+            <article className="companion-quest together-quest" key={quest.id}>
+              <div className="together-quest-copy"><h3>{quest.title}</h3>
+              {quest.description && <p>{quest.description}</p>}
+              <p className="muted">{board.bond?.role === 'companion' ? companionStatusLabel(quest.status) : quest.status}{` · ${partnerWindowLabel(window)}`}{quest.reward?.body ? ` · Reward from Izzy: ${quest.reward.body}` : ''}</p></div>
+              {quest.toUser === board.userId && quest.status === 'accepted' && window.state === 'current' && (
+                <button className="btn" type="button" disabled={busy} onClick={() => void run(async () => {
+                  const { data, error } = await supabase().rpc('companion_complete_quest', { p_quest: quest.id });
+                  fail(error);
+                  confirmedAssignments.current.add(quest.id);
+                  setBoard((current) => current ? { ...current, quests: current.quests.map((item) => item.id === quest.id ? { ...item, status: 'completed' } : item) } : current);
+                  const xp = Number((data as { xp_awarded?: number }).xp_awarded ?? 0);
+                  setMessage(xp > 0 ? `Completed. +${xp} XP.` : 'Completed. No extra XP.');
+                })}>Complete</button>
+              )}
+            </article>
+            );
+          })}
+          {activeQuests.length > 3 && <button type="button" className="btn ghost" onClick={() => setShowAllAssignments(value => !value)}>{showAllAssignments ? 'Show fewer' : `Show all ${activeQuests.length} quests`}</button>}
+          {expiredQuests.length > 0 && <details>
+            <summary>Expired ({expiredQuests.length})</summary>
+            {expiredQuests.map(quest => <article className="companion-quest" key={quest.id}>
+              <h3>{quest.title}</h3><p className="muted">{partnerWindowLabel(partnerQuestWindow(quest.dueOn, quest.cadence, today))}</p>
+            </article>)}
+          </details>}
+          {finishedQuests.length > 0 && (
+            <details>
+              <summary>Completed ({finishedQuests.length})</summary>
+              {finishedQuests.map((quest) => (
+                <article className="companion-quest" key={quest.id}>
+                  <h3>{quest.title}</h3>
+                  {quest.description && <p>{quest.description}</p>}
+                  <p className="muted">Done{quest.dueOn ? ` · due ${quest.dueOn}` : ''}{quest.reward?.body ? ` · Reward from Izzy: ${quest.reward.body}` : ''}</p>
+                </article>
+              ))}
+            </details>
           )}
-          <div className="companion-actions">
-            <button className="btn ghost" type="button" disabled={busy} onClick={() => void run(async () => {
-              const { error } = await supabase().rpc('companion_revoke', { p_bond: board.bond!.id });
-              fail(error);
-            })}>Revoke</button>
-          </div>
         </section>
       )}
+      {connected && <Link className="btn ghost" href="/quests/companionship">Shared quest board</Link>}
       {board?.bond?.status === 'active' && board.bond.role === 'companion' && (
-        <>
-          <section className="panel companion-card">
-            <h2>Your identity</h2>
-            <PixelAvatar who="izzy" size={72} alt="Izzy, a pixel princess with a silver tiara" />
-            <form onSubmit={(event) => {
-              event.preventDefault();
-              void run(async () => {
-                const { error } = await supabase().rpc('companion_set_identity', { p_name: name, p_title: title, p_color: color });
-                fail(error);
-                setMessage('Identity saved.');
-              });
-            }}>
-              <label htmlFor="companion-name">Display name</label>
-              <input id="companion-name" className="field" maxLength={40} value={name} onChange={(event) => setName(event.target.value)} required />
-              <label htmlFor="companion-title">Title</label>
-              <select id="companion-title" className="field" value={title} onChange={(event) => setTitle(event.target.value)}>
-                {COMPANION_TITLES.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-              <label htmlFor="companion-color">Quest color</label>
-              <select id="companion-color" className="field" value={color} onChange={(event) => setColor(event.target.value)}>
-                {COMPANION_COLORS.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-              <button className="btn" type="submit" disabled={busy}>Save identity</button>
-            </form>
-          </section>
+        <details className="together-disclosure"><summary>Send Connor a quest</summary>
           <section className="panel companion-card" id="send-quest">
             <h2>Send Connor a quest</h2>
             <button className="btn ghost" type="button" aria-pressed={justType} onClick={() => setJustType((value) => !value)}>
@@ -306,7 +357,7 @@ export default function CompanionPage() {
                 <textarea id="brain-dump" className="field" maxLength={1000} value={brainDump} onChange={(event) => setBrainDump(event.target.value)} />
                 <button className="btn" type="submit" disabled={busy || brainDump.trim().length < 1}>Turn into quests</button>
                 {draftSourceLabel(draftSource) && <p className="companion-draft-source" role="status">{draftSourceLabel(draftSource)}</p>}
-                {dateNight && <DateNightOffer plan={dateNight} />}
+                {dateNight && <DateNightOffer plan={dateNight} partnerName={board?.bond?.partnerName || 'your partner'} />}
               </form>
             ) : (
             <form onSubmit={(event) => {
@@ -396,20 +447,91 @@ export default function CompanionPage() {
               </form>
             )}
           </section>
-        </>
+        </details>
+      )}
+      {board?.bond?.status === 'active' && board.bond.role === 'companion' && (
+        <details className="together-disclosure"><summary>Quest ideas</summary><QuestDeck onReview={() => { window.location.assign('/companion/quests'); }} onEdit={() => { window.location.assign('/companion/quests'); }} /></details>
+      )}
+      </div>
+      {connected && board?.bond && <>
+        <div className="together-panel" hidden={hubTab !== 'Dates'}>
+          <DatePlans partnerName={board.bond.partnerName || 'your partner'} />
+          <DatePlanner partnerName={board.bond.partnerName || 'your partner'} compact />
+        </div>
+        <div className="together-panel" hidden={hubTab !== 'Goals'}><GoalsPanel compact /></div>
+      </>}
+      <div className="together-panel" hidden={connected && hubTab !== 'More'}>
+      {board?.bond && board.bond.status !== 'revoked' && (
+        <details className="together-disclosure" open={!connected ? true : undefined}><summary>{connected ? 'Connection settings' : 'Invitation status'}</summary><section className="panel companion-card">
+          <h2>{board.bond.status === 'active' ? 'Connected' : board.bond.status === 'pending' ? 'Invitation pending' : 'Connection closed'}</h2>
+          {board.bond.status === 'active' && <HeartsMeter />}
+          {board.bond.partnerName && <p>{board.bond.partnerName}{board.bond.partnerTitle ? ` · ${board.bond.partnerTitle}` : ''}</p>}
+          {freshCode && board.bond.status === 'pending' && (
+            <div>
+              <p className="companion-code" role="status">Code: {freshCode}</p>
+              <button className="btn" type="button" onClick={() => {
+                const link = `${window.location.origin}${companionInvitePath(freshCode)}`;
+                void navigator.clipboard?.writeText(link);
+                setMessage('Link copied. Text it to her.');
+              }}>Copy link</button>
+            </div>
+          )}
+          <div className="companion-actions">
+            <button className="btn ghost" type="button" disabled={busy} onClick={() => void run(async () => {
+              const { error } = await supabase().rpc('companion_revoke', { p_bond: board.bond!.id });
+              fail(error);
+            })}>Revoke</button>
+          </div>
+          {board.bond.status === 'active' && board.bond.role === 'inviter' && (
+            <details>
+              <summary>Izzy's profile</summary>
+              <PartnerIzzyProfile />
+            </details>
+          )}
+        </section></details>
+      )}
+      {board?.bond?.status === 'active' && board.bond.role === 'companion' && (
+        <details className="together-disclosure"><summary>Your identity</summary>
+          <section className="panel companion-card">
+            <h2>Your identity</h2>
+            <PixelAvatar who="izzy" size={72} alt="Izzy" />
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              void run(async () => {
+                const { error } = await supabase().rpc('companion_set_identity', { p_name: name, p_title: title, p_color: color });
+                fail(error);
+                setMessage('Identity saved.');
+              });
+            }}>
+              <label htmlFor="companion-name">Display name</label>
+              <input id="companion-name" className="field" maxLength={40} value={name} onChange={(event) => setName(event.target.value)} required />
+              <label htmlFor="companion-title">Title</label>
+              <select id="companion-title" className="field" value={title} onChange={(event) => setTitle(event.target.value)}>
+                {COMPANION_TITLES.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+              <label htmlFor="companion-color">Quest color</label>
+              <select id="companion-color" className="field" value={color} onChange={(event) => setColor(event.target.value)}>
+                {COMPANION_COLORS.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+              <button className="btn" type="submit" disabled={busy}>Save identity</button>
+            </form>
+          </section>
+        </details>
       )}
       {board?.bond?.status === 'active' && board.bond.role === 'inviter' && (
-        <section className="panel companion-card">
+        <details className="together-disclosure"><summary>Log their activity</summary><section className="panel companion-card">
           <h2>Log their real-life activity</h2>
-          <p className="muted">This awards their normal quest XP on their account. You can void it later.</p>
+          <p className="muted">Small is 5, medium is 10, and a big effort is 20. You can void it later.</p>
           <form onSubmit={(event) => {
             event.preventDefault();
             const requestId = crypto.randomUUID();
             void run(async () => {
-              const { data, error } = await supabase().rpc('companion_log_activity', {
+              const { data, error } = await supabase().rpc('companion_log_activity_v2', {
                 p_request: requestId,
                 p_title: activityTitle,
                 p_note: activityNote,
+                p_tier: activityTier,
+                p_recorded_on: null,
               });
               fail(error);
               const awarded = Number((data as { xpAwarded?: number }).xpAwarded ?? 0);
@@ -422,39 +544,18 @@ export default function CompanionPage() {
             <input id="activity-title" className="field" maxLength={120} value={activityTitle} onChange={(event) => setActivityTitle(event.target.value)} required />
             <label htmlFor="activity-note">Note (optional)</label>
             <textarea id="activity-note" className="field" maxLength={500} value={activityNote} onChange={(event) => setActivityNote(event.target.value)} />
+            <label htmlFor="activity-tier">Size</label>
+            <select id="activity-tier" className="field" value={activityTier} onChange={(event) => setActivityTier(event.target.value as 'small' | 'medium' | 'big')}>
+              <option value="small">Small · 5</option>
+              <option value="medium">Medium · 10</option>
+              <option value="big">Big · 20</option>
+            </select>
             <button className="btn" type="submit" disabled={busy || !activityTitle.trim()}>Log activity</button>
           </form>
-        </section>
-      )}
-      {board && board.quests.length > 0 && (
-        <section className="panel companion-card" aria-label="Companion quests">
-          <h2>Quests</h2>
-          {(board.bond?.role === 'companion' ? collapseCompanionQuests(board.quests) : board.quests).map((quest) => {
-            const today = gameDayParts(new Date()).date;
-            const future = !!quest.dueOn && (quest.cadence === 'weekly' ? weekStart(quest.dueOn) > weekStart(today) : quest.dueOn > today);
-            return (
-            <article className="companion-quest" key={quest.id}>
-              <h3>{quest.title}</h3>
-              {quest.description && <p>{quest.description}</p>}
-              <p className="muted">{board.bond?.role === 'companion' ? companionStatusLabel(quest.status) : quest.status}{quest.dueOn ? ` · due ${quest.dueOn}` : ''}{quest.rewardText ? ` · reward: ${quest.rewardText}` : ''}</p>
-              {board.bond?.role === 'inviter' && quest.status === 'accepted' && !future && (
-                <button className="btn" type="button" disabled={busy} onClick={() => void run(async () => {
-                  const { data, error } = await supabase().rpc('companion_complete_quest', { p_quest: quest.id });
-                  fail(error);
-                  const xp = Number((data as { xp_awarded?: number }).xp_awarded ?? 0);
-                  setMessage(xp > 0 ? `Completed. +${xp} XP.` : 'Completed. No extra XP.');
-                })}>Complete</button>
-              )}
-              {board.bond?.role === 'inviter' && quest.status === 'accepted' && future && (
-                <p className="muted">Opens {quest.dueOn}</p>
-              )}
-            </article>
-            );
-          })}
-        </section>
+        </section></details>
       )}
       {board && board.activities.length > 0 && (
-        <section className="panel companion-card" aria-label="Logged activities">
+        <details className="together-disclosure"><summary>Activity history</summary><section className="panel companion-card" aria-label="Logged activities">
           <h2>Activities</h2>
           {board.activities.map((activity) => (
             <article className="companion-activity" key={activity.id}>
@@ -470,64 +571,25 @@ export default function CompanionPage() {
               )}
             </article>
           ))}
-        </section>
+        </section></details>
       )}
       {board?.bond?.status === 'active' && (
-        <CompanionHome board={board} busy={busy} reload={load} />
+        <details className="together-disclosure"><summary>More relationship tools</summary><CompanionHome board={board} busy={busy} reload={load} /></details>
       )}
       {board?.bond?.status === 'active' && (
         <button className="btn ghost" type="button" onClick={() => board.bond?.role === 'companion' ? setShowTutorial(true) : setShowConnorTip(true)}>How it works</button>
       )}
-      {message && <p className="message" role="status">{message}</p>}
-      {showTutorial && (
-        <Tutorial
-          cards={[
-            { title: 'Your story starts here, Izzy.', body: 'Small things count. Every moment you log adds to your journey, and every level brings a new way to make your character your own.', nextLabel: 'Enter my story', jumpTo: 3, secondary: 'How it works', secondaryIndex: 1, art: (
-              <div className="avatar-pair">
-                <PixelAvatar who="izzy" size={72} alt="Izzy, a pixel princess with a silver tiara" />
-                <PixelAvatar who="connor" size={72} alt="Connor's hero, a pixel knight in silver armor" />
-              </div>
-            ) },
-            { title: 'Live it.', body: 'Cook, move, rest, create, or do something that matters to you.' },
-            { title: 'Log it.', body: 'Write what you did. See your XP before you save it.' },
-            { title: 'Make it yours.', body: 'Level up, unlock new gear, and choose what to wear. Nothing equips itself.' },
-          ]}
-          finishLabel="Start my journey"
-          lastCard={(
-            <form onSubmit={(event) => {
-              event.preventDefault();
-              void run(async () => {
-                const saved = await supabase().rpc('companion_set_identity', { p_name: name, p_title: title, p_color: color });
-                fail(saved.error);
-                const { error } = await supabase().rpc('companion_send_quest', {
-                  p_title: questTitle,
-                  p_description: '',
-                  p_due: questDue || null,
-                  p_reward: '',
-                  p_cadence: questCadence,
-                });
-                fail(error);
-                setQuestTitle('');
-                rememberTutorial('izzy');
-              });
-            }}>
-              <label htmlFor="tutorial-name">Your name</label>
-              <input id="tutorial-name" className="field" maxLength={40} value={name} onChange={(event) => setName(event.target.value)} required />
-              <label htmlFor="tutorial-title">Title</label>
-              <select id="tutorial-title" className="field" value={title} onChange={(event) => setTitle(event.target.value)}>
-                {COMPANION_TITLES.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-              <label htmlFor="tutorial-color">Quest color</label>
-              <select id="tutorial-color" className="field" value={color} onChange={(event) => setColor(event.target.value)}>
-                {COMPANION_COLORS.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-              <label htmlFor="tutorial-quest">First quest</label>
-              <input id="tutorial-quest" className="field" maxLength={120} value={questTitle} onChange={(event) => setQuestTitle(event.target.value)} required />
-              <button className="btn" type="submit" disabled={busy || !questTitle.trim() || !name.trim()}>Start my journey</button>
-            </form>
-          )}
-          onClose={() => rememberTutorial('izzy')}
-          onFinish={() => rememberTutorial('izzy')}
+      {board?.bond?.status === 'active' && (
+        <CheckInCard partnerName={board.bond.partnerName || 'your partner'} />
+      )}
+      </div>
+      {showTutorial && board && (
+        <IzzyStoryTutorial
+          userId={board.userId}
+          initialName={name}
+          initialTitle={title}
+          initialColor={color}
+          onDismiss={() => { setShowTutorial(false); void load(); }}
         />
       )}
       {showConnorTip && (
@@ -539,5 +601,36 @@ export default function CompanionPage() {
         />
       )}
     </main>
+  );
+}
+
+function PartnerIzzyProfile() {
+  const [card, setCard] = useState<{
+    level: number;
+    xp: number;
+    xpForNext: number;
+    favoriteId: string | null;
+    items: { id: string; label: string; unlockLevel: number; worn?: boolean; owned?: boolean; wearSlotLabel?: string; rarity?: string; unlockedAt?: string | null }[];
+  } | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    void supabase().rpc('companion_partner_wardrobe').then(({ data, error }) => {
+      if (error || !data) setFailed(true);
+      else setCard(data as NonNullable<typeof card>);
+    });
+  }, []);
+  if (failed) return <p role="status">Profile couldn't load. Try again.</p>;
+  if (!card) return <p role="status">Checking wardrobe…</p>;
+  return (
+    <IzzyProfileCard
+      level={card.level}
+      xp={card.xp}
+      xpForNext={card.xpForNext}
+      worn={card.items.filter((item) => item.worn).map((item) => item.id)}
+      gear={card.items.filter((item) => item.owned)}
+      favoriteId={card.favoriteId}
+      activeDays={null}
+      readOnly
+    />
   );
 }

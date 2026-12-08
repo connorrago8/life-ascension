@@ -15,7 +15,7 @@ test('dinner and a movie Friday at 7 becomes two steps at 7pm', () => {
 test('explicit morning times stay in the morning and extra fields are rejected', () => {
   const morning = parseDateNight('coffee and a walk Saturday at 10:30am', NOW);
   assert.deepEqual(morning?.due, { weekday: 6, hour: 10, minute: 30 });
-  assert.equal(parseDateNight('just dinner Friday at 7', NOW), null);
+  assert.deepEqual(parseDateNight('just dinner Friday at 7', NOW)?.steps, ['Just dinner']);
   assert.equal(parseDateNight('dinner and a movie and ice cream and a walk and dessert and karaoke Friday at 8', NOW), null);
   assert.equal(parseDateNight('<script>dinner</script> and a movie Friday at 7', NOW)?.steps[0], 'Dinner');
   assert.equal(sanitizeDateNight({

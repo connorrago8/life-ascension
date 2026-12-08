@@ -13,13 +13,16 @@ test('the design pack is stored verbatim', () => {
 });
 
 test('Izzy welcome and three steps use the pack copy', () => {
-  assert.match(page, /Your story starts here, Izzy\./);
-  assert.match(page, /Enter my story/);
+  const story = readFileSync(new URL('../components/companion/IzzyStoryTutorial.tsx', import.meta.url), 'utf8');
+  assert.match(story, /Your story starts here, Izzy\./);
+  assert.match(story, /Enter my story/);
+  assert.match(story, /How it works/);
+  assert.match(story, /Live it\./);
+  assert.match(story, /Log it\./);
+  assert.match(story, /Make it yours\./);
+  assert.match(story, /Start my journey/);
+  assert.match(page, /IzzyStoryTutorial/);
   assert.match(page, /How it works/);
-  assert.match(page, /Live it\./);
-  assert.match(page, /Log it\./);
-  assert.match(page, /Make it yours\./);
-  assert.match(page, /Start my journey/);
 });
 
 test('titles show the most recent milestone', () => {

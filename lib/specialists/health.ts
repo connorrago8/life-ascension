@@ -1,5 +1,6 @@
 import { shiftDate } from '../ascension/dates.ts';
 import { LIGHTS_OUT_TITLE, LIGHTS_OUT_WEEK_NIGHTS } from '../ascension/config.ts';
+import { classifyDay, setbackStreak, type DayEvidence } from '../ascension/dayEvidence.ts';
 import { HEALTH_FOLLOW_UP_UNLOCK, HEALTH_TEMPLATES, healthFollowUpsUnlocked, type TemplateState } from '../ascension/templates.ts';
 import { weekStart } from '../questStreak.ts';
 import { assignmentKey } from './keys.ts';
@@ -10,7 +11,9 @@ import type { Assignment, BoardPresence, Evaluation, MemoryEntry, ProgressionSta
  * Health specialist, first slice: the beginner habit is Lights Out by 11 PM
  * (Health v2). Lights Out XP is untouched (5 + streak bonus capped at +5, set
  * in lib/ascension). This module only decides what to assign, why, at which
- * stage, and how to adapt. It never changes XP and never penalises a miss.
+ * stage, and how to adapt. It never changes XP. A real miss can simplify the
+ * next step. A night with no record and no observed miss is unknown: it does
+ * not move the stage, the mastery run, or the setback counter.
  */
 
 /** Finished game weeks in a row with the nightly goal, needed for each stage (all-time best, so a stage never regresses). */
@@ -18,7 +21,7 @@ export const HEALTH_STAGE_WEEKS = { building: 0, consistency: 2, independence: 4
 /** A mastered habit re-opens when this many past weekly (Sunday) checks were all missed and fewer than HEALTH_REACTIVATE_BELOW of the last 7 nights are recorded. */
 export const HEALTH_REACTIVATE_MISSED_CHECKS = 2;
 export const HEALTH_REACTIVATE_BELOW = 4;
-/** Last N game days (not counting today) all unrecorded counts as a setback. */
+/** This many consecutive observed misses (unknown nights skipped) is a setback. */
 export const HEALTH_SETBACK_DAYS = 3;
 export const HEALTH_MASTERED_KEY = 'lights_out_mastered';
 
@@ -38,22 +41,36 @@ function lastSundays(day: string, count: number): string[] {
   return out;
 }
 
-function nightsInWeek(days: ReadonlySet<string>, monday: string): number {
-  let count = 0;
-  for (let offset = 0; offset < LIGHTS_OUT_WEEK_NIGHTS; offset += 1) if (days.has(shiftDate(monday, offset))) count += 1;
-  return count;
+function weekMark(hits: ReadonlySet<string>, misses: ReadonlySet<string>, monday: string): 'met' | 'missed' | 'unknown' {
+  let hit = 0;
+  let unknown = 0;
+  for (let offset = 0; offset < LIGHTS_OUT_WEEK_NIGHTS; offset += 1) {
+    const day = shiftDate(monday, offset);
+    if (hits.has(day)) hit += 1;
+    else if (!misses.has(day)) unknown += 1;
+  }
+  if (hit >= HEALTH_FOLLOW_UP_UNLOCK.nightsRequired) return 'met';
+  if (hit + unknown < HEALTH_FOLLOW_UP_UNLOCK.nightsRequired) return 'missed';
+  return 'unknown';
 }
 
-/** Longest run of finished game weeks that each met the weekly goal. Today's week is not finished. */
-export function longestMetWeekRun(recorded: readonly string[], today: string): number {
+/**
+ * Longest run of finished game weeks that met the weekly goal. Today's week is
+ * not finished. An unknown week pauses the run. Only a week that cannot meet
+ * the goal even if every unknown night were a hit resets it.
+ */
+export function longestMetWeekRun(recorded: readonly string[], today: string, missed: readonly string[] = []): number {
   if (recorded.length === 0) return 0;
-  const days = new Set(recorded);
+  const hits = new Set(recorded);
+  const misses = new Set(missed);
   const first = weekStart([...recorded].sort()[0]);
   const lastFinished = shiftDate(weekStart(today), -7);
   let best = 0;
   let run = 0;
   for (let monday = first; monday <= lastFinished; monday = shiftDate(monday, 7)) {
-    if (nightsInWeek(days, monday) >= HEALTH_FOLLOW_UP_UNLOCK.nightsRequired) { run += 1; best = Math.max(best, run); } else run = 0;
+    const mark = weekMark(hits, misses, monday);
+    if (mark === 'met') { run += 1; best = Math.max(best, run); }
+    else if (mark === 'missed') run = 0;
   }
   return best;
 }
@@ -77,6 +94,11 @@ export type HealthContext = {
   gameDay: string;
   /** Game days with a recorded Lights Out. Dates only, no notes. */
   recordedNights: readonly string[];
+  /**
+   * Nights with an observed miss, such as sleep that synced and started after
+   * 11 PM. A night in neither list is unknown.
+   */
+  missedNights?: readonly string[];
   memory?: readonly MemoryEntry[];
   /** Existing optional follow-up states (start/finish/skip). */
   followUps?: readonly TemplateState[];
@@ -84,27 +106,37 @@ export type HealthContext = {
   sleepSignalConnected?: boolean;
 };
 
-export function evaluateHealth(ctx: HealthContext): Evaluation & { setback: boolean; rolling7: number } {
+function nightEvidence(day: string, recorded: ReadonlySet<string>, missed: ReadonlySet<string>): DayEvidence {
+  return classifyDay(recorded.has(day), missed.has(day) && !recorded.has(day));
+}
+
+export function evaluateHealth(ctx: HealthContext): Evaluation & { setback: boolean; rolling7: number; rollingObserved: number } {
   const recorded = new Set(ctx.recordedNights.filter((day) => day <= ctx.gameDay));
-  const rolling7 = [...recorded].filter((day) => day > shiftDate(ctx.gameDay, -LIGHTS_OUT_WEEK_NIGHTS)).length;
-  const bestRun = longestMetWeekRun([...recorded], ctx.gameDay);
+  const missed = new Set((ctx.missedNights ?? []).filter((day) => day <= ctx.gameDay && !recorded.has(day)));
+  const calendar = Array.from({ length: LIGHTS_OUT_WEEK_NIGHTS }, (_, index) => shiftDate(ctx.gameDay, -index));
+  const rolling7 = calendar.filter((day) => recorded.has(day)).length;
+  const rollingObserved = calendar.filter((day) => recorded.has(day) || missed.has(day)).length;
+  const bestRun = longestMetWeekRun([...recorded], ctx.gameDay, [...missed]);
   const stage = stageFor(recorded.size, bestRun);
   const wasMastered = memoryFor(ctx.memory ?? [], 'health', HEALTH_MASTERED_KEY)?.epistemic === 'verified';
   const mastered = stage === 'mastery' || stage === 'maintenance';
-  // A habit on the weekly check is not recorded nightly, so a quiet week is not a setback there.
-  const setback = !mastered && recorded.size > 0
-    && Array.from({ length: HEALTH_SETBACK_DAYS }, (_, i) => shiftDate(ctx.gameDay, -(i + 1))).every((day) => !recorded.has(day));
-  const missedChecks = lastSundays(ctx.gameDay, HEALTH_REACTIVATE_MISSED_CHECKS).every((day) => !recorded.has(day));
+  const pastNewestLast = Array.from({ length: 400 }, (_, index) => nightEvidence(shiftDate(ctx.gameDay, -(400 - index)), recorded, missed));
+  const setback = !mastered && recorded.size > 0 && setbackStreak(pastNewestLast) >= HEALTH_SETBACK_DAYS;
+  const pastWeek = Array.from({ length: LIGHTS_OUT_WEEK_NIGHTS }, (_, index) => shiftDate(ctx.gameDay, -(index + 1)));
+  const observedHits = pastWeek.filter((day) => recorded.has(day)).length;
+  const observed = pastWeek.filter((day) => recorded.has(day) || missed.has(day)).length;
+  const missedChecks = lastSundays(ctx.gameDay, HEALTH_REACTIVATE_MISSED_CHECKS).every((day) => missed.has(day));
+  const lowKnown = observed > 0 && observedHits < HEALTH_REACTIVATE_BELOW;
 
-  if (wasMastered && missedChecks && rolling7 < HEALTH_REACTIVATE_BELOW) {
-    return { stage: 'building', reminder: 'full', presence: 'daily', suggestedSize: 'small', action: 'reactivate', setback, rolling7 };
+  if (wasMastered && missedChecks && lowKnown) {
+    return { stage: 'building', reminder: 'full', presence: 'daily', suggestedSize: 'small', action: 'reactivate', setback, rolling7, rollingObserved };
   }
   const reminder = reminderFor(stage);
   const presence: BoardPresence = mastered ? 'weekly_check' : 'daily';
-  if (setback) return { stage, reminder, presence, suggestedSize: 'small', action: 'simplify', setback, rolling7 };
-  if (mastered) return { stage, reminder, presence, suggestedSize: 'normal', action: 'retire_from_daily', setback, rolling7 };
-  if (reminder !== 'full') return { stage, reminder, presence, suggestedSize: 'normal', action: 'reduce_reminders', setback, rolling7 };
-  return { stage, reminder, presence, suggestedSize: 'normal', action: 'keep', setback, rolling7 };
+  if (setback) return { stage, reminder, presence, suggestedSize: 'small', action: 'simplify', setback, rolling7, rollingObserved };
+  if (mastered) return { stage, reminder, presence, suggestedSize: 'normal', action: 'retire_from_daily', setback, rolling7, rollingObserved };
+  if (reminder !== 'full') return { stage, reminder, presence, suggestedSize: 'normal', action: 'reduce_reminders', setback, rolling7, rollingObserved };
+  return { stage, reminder, presence, suggestedSize: 'normal', action: 'keep', setback, rolling7, rollingObserved };
 }
 
 function lightsOutPurpose(evaluation: Evaluation, ctx: HealthContext): QuestPurpose {
@@ -168,10 +200,13 @@ export function healthSpecialist(ctx: HealthContext): SpecialistRun {
   }
 
   const memoryProposals: MemoryEntry[] = [];
-  if (ctx.recordedNights.length > 0) {
+  if (ctx.recordedNights.length > 0 && base.rollingObserved > 0) {
+    const body = base.rollingObserved === LIGHTS_OUT_WEEK_NIGHTS
+      ? `Recorded ${base.rolling7} of the last ${LIGHTS_OUT_WEEK_NIGHTS} nights.`
+      : `Recorded ${base.rolling7} of ${base.rollingObserved} known nights. Nights with no data are not counted.`;
     memoryProposals.push({
       key: 'recent_follow_through', specialist: 'health', kind: 'habit', epistemic: 'verified', confidence: 'high',
-      body: `Recorded ${base.rolling7} of the last ${LIGHTS_OUT_WEEK_NIGHTS} nights.`,
+      body,
     });
   }
   if (evaluation.action === 'simplify' || evaluation.action === 'reactivate') {
