@@ -1,9 +1,4 @@
 {
-  "git": {
-    "deploymentEnabled": {
-      "grok/consolidated-20261128": false
-    }
-  },
   "crons": [
     {
       "path": "/api/push/cron",
