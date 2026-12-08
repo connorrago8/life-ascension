@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { DailyJournal } from '../../../../components/home/DailyJournal';
 import { CompanionHero } from '../../../../components/companion/CompanionHero';
 import { useCompanionWardrobe } from '../../../../components/companion/CompanionWardrobe';
 import { HeartsMeter } from '../../../../components/couple/HeartsMeter';
@@ -106,6 +107,7 @@ export default function CompanionModeHome() {
       {banner.length > 0 && (
         <p className="companion-fanfare" role="status">New gear unlocked: {banner.join(', ')}.</p>
       )}
+      <DailyJournal name={name} onComplete={() => void reload()} />
       {showTutorial && board && (
         <IzzyStoryTutorial
           userId={board.userId}

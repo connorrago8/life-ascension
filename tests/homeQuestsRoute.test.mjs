@@ -38,21 +38,21 @@ test('quest board back-links point at /quests, not Home', () => {
   assert.match(read('app/settings/password/page.tsx'), /<a href="\/quests">Quest board<\/a> · <a href="\/quests\/journal">Quest notes<\/a>/);
 });
 
-test('Home is character-first, read-only, and does not duplicate the nav', () => {
+test('Home is character-first, and the journal replaces redundant dashboard rows', () => {
   assert.match(home, /export default function Home\(\)/);
   assert.match(home, /<HomeCharacter /);
-  assert.match(home, /attributeEntries\(/);
+  assert.doesNotMatch(home, /hub-summary|hub-today|StreakShieldNote/);
   assert.match(home, /role="progressbar"/);
   assert.match(home, /get_lifetime_xp/);
   assert.match(home, /verifiedLifetimeXp\(/);
-  assert.equal((home.match(/<Link /g) ?? []).length, 2);
-  assert.match(home, /<Link href="\/quests" className="hub-card hub-today"/);
+  assert.equal((home.match(/<Link /g) ?? []).length, 1);
+  assert.match(home, /<DailyJournal /);
   assert.match(home, /View upgrades & unlocks/);
   assert.match(home, /XP to the next level/);
   assert.match(home, /CharacterPlaceholder/);
   assert.match(home, /QuestScheduleBanner/);
   assert.doesNotMatch(home, /Enter (the )?Crypt|Go to Quest Board|href="\/play/i);
-  // Home never writes: no completes, ensures, equips, or inserts.
+  // Home shell itself does not write; only the explicit journal confirmation does.
   assert.doesNotMatch(home, /set_quest_instance_status|ensure_quest_instance|equip_earned_armor|\.insert\(|\.update\(|\.upsert\(|\.delete\(/);
 });
 

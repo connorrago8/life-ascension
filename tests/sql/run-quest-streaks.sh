@@ -39,6 +39,11 @@ psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/companion_b2_smoke.sql" 
 echo "PASS companion_b2_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/partner_quest_grace_smoke.sql" | grep -q "partner quest grace smoke passed"
 echo "PASS partner_quest_grace_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/home_journal_smoke.sql" | grep -q "home journal smoke passed"
+echo "PASS home_journal_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/supabase/rollbacks/202612080020_home_journal_down.sql" >/dev/null
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/supabase/rollbacks/202612080010_partner_quest_grace_down.sql" >/dev/null
+echo "PASS journal and partner grace rollback"
 DB="$db" bash "$root/tests/sql/companion_concurrency.sh"
 DB="$db" bash "$root/tests/sql/quest_streaks_concurrency.sh"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/quest_xp10_smoke.sql" | grep -q 'quest xp10 smoke passed'

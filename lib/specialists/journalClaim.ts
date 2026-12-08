@@ -11,7 +11,7 @@ const NEGATION = /\b(didn'?t|did not|haven'?t|have not|hasn'?t|not yet|never|cou
 const INTENTION = /\b(need to|needs to|going to|gonna|will|plan to|planning to|want to|should|have to|tomorrow|later|tonight i'?ll|i'?ll)\b/;
 const HEDGE = /\b(maybe|i think|probably|sort of|kind of|partly|partially|almost|tried to|attempted|half)\b/;
 const FIRST_PERSON = /\b(i|we|i'?ve|we'?ve|me and|together)\b/;
-const PAST_DONE = /\b(did|done|finished|completed|wrapped up|took care of|handled|made|cleaned|cooked|walked|called|went|paid|planned|booked|picked up|put away|washed|organized|fixed|bought|texted|wrote|read|ran|worked out|[a-z]{3,}ed)\b/;
+const PAST_DONE = /\b(did|done|finished|completed|wrapped up|took care of|took out|brushed|folded|recycled|did the|handled|made|cleaned|cooked|walked|called|went|paid|planned|booked|picked up|put away|washed|organized|fixed|bought|texted|wrote|read|ran|worked out|[a-z]{3,}ed)\b/;
 const OTHER_SUBJECT = /^\s*(she|he|they|izzy|my partner|her|his)\b/;
 
 export function classifyJournalClaim(raw: string): JournalClaim {
@@ -47,7 +47,7 @@ export function classifyQuestJournalClaim(raw: string, title: string): JournalCl
   const words = (title.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter(word => !stop.has(word));
   const tokens = new Set((text.match(/[a-z]{3,}/g) ?? []).flatMap(word => [word, ...(word.endsWith('ed') ? [word.slice(0, -2), word.slice(0, -1)] : [])]));
   const matching = words.filter(word => tokens.has(word));
-  const explicitAction = /\b(did|finished|completed|reviewed|checked|cleaned|washed|prepared|called|paid|picked up|put away|went|made|took care of|handled)\b/.test(text);
+  const explicitAction = /\b(did|finished|completed|reviewed|checked|cleaned|washed|prepared|called|paid|picked up|put away|went|made|took out|brushed|folded|recycled|took care of|handled)\b/.test(text);
   if (explicitAction && words.length > 0 && matching.length === words.length) return 'completed';
   return 'uncertain';
 }

@@ -1645,3 +1645,17 @@ html[data-delve-run='live'] vercel-live-feedback { display: none !important; }
   .rarity-rare, .rarity-epic, .rarity-legendary { box-shadow: none; }
 }
 .izzy-profile { display: grid; grid-template-columns: 128px 1fr; gap: 12px; border: 1px solid #c9a227; padding: 12px; background: #07080a; }
+
+/* Private daily journal: a calm, compact space to reflect and confirm. */
+.daily-journal { display: grid; gap: 10px; padding: 16px; border-color: #695936; }
+.daily-journal-kicker { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .72rem; letter-spacing: .08em; color: #e3b968; }
+.daily-journal-kicker .muted { letter-spacing: 0; }
+.daily-journal h2, .daily-journal h3, .daily-journal p { margin: 0; }
+.daily-journal-input { display: block; margin: 0; }
+.daily-journal textarea { display: block; width: 100%; box-sizing: border-box; min-height: 110px; border: 1px solid var(--border); border-radius: 10px; background: rgba(255,255,255,.035); padding: 12px; color: var(--text); font: inherit; resize: vertical; }
+.daily-journal-note { font-size: .78rem; }
+.daily-journal-review { width: 100%; min-height: 44px; }
+.daily-journal-suggestions { display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; }
+.daily-journal-task { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; }
+.daily-journal-task input { width: 20px; height: 20px; flex-shrink: 0; accent-color: #e3b968; }
+.daily-journal-task small { display: block; }

@@ -100,7 +100,7 @@ test('migration is additive, keeps the 05:00 streak award, and the board exposes
   const down = read('supabase/rollbacks/20261112011949_pharmacy_weekly_autopilot_down.sql');
   const smoke = read('tests/sql/pharmacy_weekly_smoke.sql');
   const board = read('components/quests/PersonalQuestBoard.tsx');
-  const home = read('app/(app)/page.tsx');
+  const home = read('lib/status/loadPill.ts');
   assert.match(sql, /add column if not exists fixed_reveal boolean/);
   assert.match(sql, /add column if not exists weekly_weekday smallint/);
   assert.match(sql, /interval '5 hours'/);
