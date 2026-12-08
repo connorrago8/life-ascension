@@ -16,7 +16,7 @@ import { CheckInCard } from '../../../components/couple/CheckInCard';
 import { HeartsMeter } from '../../../components/couple/HeartsMeter';
 import { gameDayParts } from '../../../lib/questStreak';
 import { supabase } from '../../../lib/supabase';
-import { PixelAvatar } from '../../../components/PixelAvatar';
+import { CompanionPortrait } from '../../../components/companion/CompanionPortrait';
 import { Tutorial } from './Tutorial';
 import { IzzyStoryTutorial } from '../../../components/companion/IzzyStoryTutorial';
 import { IzzyProfileCard } from '../../../components/companion/IzzyProfileCard';
@@ -507,7 +507,7 @@ export default function CompanionPage() {
         <details className="together-disclosure"><summary>Your identity</summary>
           <section className="panel companion-card">
             <h2>Your identity</h2>
-            <PixelAvatar who="izzy" size={72} alt="Izzy" />
+            <CompanionPortrait />
             <form onSubmit={(event) => {
               event.preventDefault();
               void run(async () => {
