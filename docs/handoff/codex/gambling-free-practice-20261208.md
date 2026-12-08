@@ -9,3 +9,7 @@ The coverage table accepts evidence from a trusted reconciler with server-side a
 ## Next hosted check
 
 Apply migration `202612080110_gambling_free_practice.sql` to TEST through the reviewed migration process. For a disposable owner, create a closed practice-day fixture and exercise missing coverage, pending deposit, posted deposit plus withdrawal, and a clean covered day. Use separate owners or practice weeks to keep an earned result out of later scenarios. Confirm the XP ledger changes once on the clean fixture. The rollback removes practice and coverage state while retaining quest and XP history.
+
+## Verification
+
+Implementation SHA `92ed6ff464ecc598f81e5f9007d49a135d253bd0`. All 926 unit tests passed. A guarded Preview build with synthetic environment and local font fixtures passed. On disposable PostgreSQL 16, the synthetic practice smoke passed before and after rollback and reapply. It verifies missing coverage, a pending deposit, a posted deposit with an offsetting withdrawal, one lifetime XP award, replay after practice-state removal, and companion and solo isolation. Hosted TEST remains unrun.
