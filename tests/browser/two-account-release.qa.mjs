@@ -1,112 +1,129 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { chromium } from 'playwright';
+import { testProject, trials } from './two-account-trials.mjs';
 
-const required = ['LA_BASE_URL','LA_CONNOR_EMAIL','LA_CONNOR_PASSWORD','LA_IZZY_EMAIL','LA_IZZY_PASSWORD'];
-const missing = required.filter(key => !process.env[key]);
-if (missing.length) {
-  console.error('Missing required environment variables: ' + missing.join(', '));
-  process.exit(2);
-}
-const base = new URL(process.env.LA_BASE_URL);
-assert.equal(base.protocol, 'https:', 'Use an HTTPS TEST preview');
-assert.match(base.hostname, /^life-ascension-.+\.vercel\.app$/, 'Use a dedicated TEST preview, never production');
-const browser = await chromium.launch({headless:true});
+const env = process.env;
+const required = ['LA_BASE_URL', 'LA_CONNOR_EMAIL', 'LA_CONNOR_PASSWORD', 'LA_IZZY_EMAIL', 'LA_IZZY_PASSWORD'];
+const fixtureNames = ['LA_FINANCE_FIXTURE', 'LA_HEALTH_FIXTURE', 'LA_SPECIALIST_FIXTURE'];
+const results = trials.map(([name]) => ({ name, outcome: 'NOT RUN' }));
 const contexts = [];
-async function login(ctx, email, pw) {
-  const page = await ctx.newPage();
-  await page.goto(new URL('/login', base).href);
-  await page.getByRole('textbox', {name:/email/i}).fill(email);
-  await page.getByLabel(/password/i).fill(pw);
-  await page.getByRole('button', {name:/sign in|log in/i}).click();
-  await page.waitForURL(url => url.origin === base.origin && !url.pathname.startsWith('/login'));
-  await page.getByRole('link', {name:'Home',exact:true}).first().waitFor();
-  return page;
-}
-async function reloadAndExpect(page, locator) {
-  await page.reload();
-  await locator.waitFor({state:'visible'});
-  assert.equal(await locator.isVisible(), true);
-}
-async function xp(page) {
-  await page.goto(new URL('/',base).href);
-  const label = page.getByText(/\b\d[\d,]*\s*(?:lifetime|total)\s*XP\b|\b(?:lifetime|total)\s*XP\s*[:·]?\s*\d/i).first();
-  await label.waitFor();
-  const value = (await label.innerText()).match(/\d[\d,]*/);
-  assert.ok(value, 'Lifetime XP must be visible');
-  return Number(value[0].replaceAll(',',''));
-}
-async function trial1(connor, izzy) {
-  const before = await xp(connor), partnerBefore = await xp(izzy);
-  await connor.goto(new URL('/together',base).href);
-  const queue = connor.getByRole('region',{name:'Companion quests'});
-  await queue.waitFor();
-  const more = queue.getByRole('button',{name:/Show all .* quests/});
-  if (await more.isVisible()) await more.click();
-  const card = queue.locator('article').filter({has:connor.getByRole('button',{name:'Complete',exact:true})}).first();
-  await card.waitFor();
-  const title = await card.getByRole('heading').innerText();
-  await card.getByRole('button',{name:'Complete',exact:true}).click();
-  await connor.getByRole('status').filter({hasText:/Completed/}).waitFor();
-  await connor.reload();
-  const completed = queue.getByText(/^Completed \(\d+\)$/);
-  await completed.waitFor();
-  await completed.click();
-  await queue.getByRole('heading',{name:title,exact:true}).waitFor();
-  assert.ok(await xp(connor)>before,'Connor lifetime XP must increase');
-  await izzy.reload();
-  assert.equal(await xp(izzy),partnerBefore,'Izzy XP must remain unchanged');
-}
-async function trial2(connor, izzy) {
-  for (const [sender, recipient, name] of [[connor,izzy,'Izzy'],[izzy,connor,'Connor']]) {
-    const senderXP = await xp(sender), recipientXP = await xp(recipient);
-    const title = 'QA assignment for '+name+' '+Date.now();
-    await sender.goto(new URL('/together',base).href);
-    const disclosure = sender.getByText(new RegExp('^(Send|Assign).*'+name+'.*quest','i')).first();
-    await disclosure.waitFor();
-    await disclosure.click();
-    await sender.getByLabel(/quest title|^title$/i).first().fill(title);
-    await sender.getByRole('button',{name:/^(send|assign)( quest)?$/i}).first().click();
-    await recipient.goto(new URL('/together',base).href);
-    const queue = recipient.getByRole('region',{name:'Companion quests'});
-    await queue.waitFor();
-    const more = queue.getByRole('button',{name:/Show all .* quests/});
-    if (await more.isVisible()) await more.click();
-    const card = queue.locator('article').filter({has:recipient.getByRole('heading',{name:title,exact:true})});
-    await card.waitFor();
-    const accept = card.getByRole('button',{name:'Accept',exact:true});
-    if (await accept.isVisible()) await accept.click();
-    await card.getByRole('button',{name:'Complete',exact:true}).click();
-    await recipient.getByRole('status').filter({hasText:/Completed/}).waitFor();
-    for (const page of [sender,recipient]) {
-      await page.reload();
-      const region = page.getByRole('region',{name:'Companion quests'});
-      const completed = region.getByText(/^Completed \(\d+\)$/);
-      await completed.waitFor();
-      await completed.click();
-      await region.getByRole('heading',{name:title,exact:true}).waitFor();
+let browser;
+let harnessFailed = false;
+
+async function login(baseURL, email, password) {
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+    serviceWorkers: 'block',
+  });
+  contexts.push(context);
+  context.setDefaultTimeout(15_000);
+  await context.route('**/*', route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin === testProject ||
+        (url.origin === baseURL && !(url.pathname === '/login' && request.method() === 'POST'))) {
+      return route.continue();
     }
-    assert.equal(await xp(sender),senderXP,'Sender XP must not change');
-    assert.ok(await xp(recipient)>recipientXP,'Assignee XP must increase');
-  }
+    return route.abort();
+  });
+
+  const page = await context.newPage();
+  await page.goto('/login');
+  assert.equal(new URL(page.url()).origin, baseURL);
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  const [authentication] = await Promise.all([
+    page.waitForResponse(response =>
+      new URL(response.url()).origin === testProject &&
+      new URL(response.url()).pathname === '/auth/v1/token' &&
+      response.request().method() === 'POST',
+    ),
+    page.getByRole('button', { name: 'Sign in', exact: true }).click(),
+  ]);
+  assert.ok(authentication.ok(), 'TEST sign-in failed');
+  const { user } = await authentication.json();
+  assert.ok(user?.id, 'TEST sign-in did not identify a user');
+  await page.waitForURL(url => url.origin === baseURL && !url.pathname.startsWith('/login'));
+  return { page, userId: user.id };
 }
-const pages = {};
+
+async function verifyBond(page, userId, partnerId, role) {
+  const [response] = await Promise.all([
+    page.waitForResponse(item => item.url() === testProject + '/rest/v1/rpc/companion_state'),
+    page.goto('/together'),
+  ]);
+  assert.ok(response.ok(), 'Could not verify the TEST bond');
+  const state = await response.json();
+  assert.equal(state.userId === userId, true, 'Wrong signed-in account');
+  assert.equal(state.bond?.status, 'active', 'Active TEST bond required');
+  assert.equal(state.bond?.role, role, 'Wrong TEST bond role');
+  assert.equal(state.bond?.partnerId === partnerId, true, 'The two TEST accounts are not bonded to each other');
+  await page.getByRole('region', { name: 'Companion quests' }).waitFor();
+}
+
+const missing = required.filter(key => !env[key]);
+let preflight = 'Check immutable TEST preview URL and disposable account acknowledgement.';
 try {
-  for (const hero of ['CONNOR','IZZY']) {
-    const ctx = await browser.newContext({viewport:{width:390,height:844}});
-    contexts.push(ctx);
-    const page = await login(ctx, process.env['LA_'+hero+'_EMAIL'], process.env['LA_'+hero+'_PASSWORD']);
-    pages[hero] = page;
-    await reloadAndExpect(page, page.getByRole('link',{name:'Home',exact:true}).first());
-    console.log('PASS login and authenticated Home navigation: '+hero);
+  if (missing.length) {
+    preflight = 'Missing ' + missing.join(', ') + '.';
+    throw new Error('Missing TEST configuration');
   }
-  await trial1(pages.CONNOR,pages.IZZY);
-  console.log('PASS trial 1: individual XP isolation');
-  await trial2(pages.CONNOR,pages.IZZY);
-  console.log('PASS trial 2: quest assigning both directions');
+  const base = new URL(env.LA_BASE_URL);
+  assert.equal(base.protocol, 'https:');
+  assert.match(base.hostname, /^life-ascension-[a-z0-9]+(?:-[a-z0-9]+)+\.vercel\.app$/);
+  assert.ok(!base.username && !base.password && !base.port && base.pathname === '/' && !base.search && !base.hash);
+  assert.equal(env.LA_DISPOSABLE_TEST_ACCOUNTS, 'yes');
+  assert.notEqual(env.LA_CONNOR_EMAIL.trim().toLowerCase(), env.LA_IZZY_EMAIL.trim().toLowerCase());
+
+  preflight = 'Launch Chromium and sign in to both disposable TEST accounts.';
+  browser = await chromium.launch({
+    headless: true,
+    ...(env.CHROMIUM_PATH ? { executablePath: env.CHROMIUM_PATH } : {}),
+  });
+  const connor = await login(base.origin, env.LA_CONNOR_EMAIL, env.LA_CONNOR_PASSWORD);
+  const izzy = await login(base.origin, env.LA_IZZY_EMAIL, env.LA_IZZY_PASSWORD);
+  assert.notEqual(connor.userId, izzy.userId);
+  preflight = 'Verify that the two TEST identities are bonded to each other.';
+  await verifyBond(connor.page, connor.userId, izzy.userId, 'inviter');
+  await verifyBond(izzy.page, izzy.userId, connor.userId, 'companion');
+
+  const input = {
+    connor: connor.page,
+    izzy: izzy.page,
+    tag: randomBytes(5).toString('hex'),
+    fixtures: { finance: env.LA_FINANCE_FIXTURE, health: env.LA_HEALTH_FIXTURE, specialist: env.LA_SPECIALIST_FIXTURE },
+  };
+  for (const [index, [, run]] of trials.entries()) {
+    if (index === 7 && fixtureNames.some(key => !env[key])) {
+      results[index].detail = 'Set ' + fixtureNames.filter(key => !env[key]).join(', ') + '.';
+      continue;
+    }
+    try {
+      const pending = await run(input);
+      if (pending) results[index].detail = pending;
+      else results[index].outcome = 'PASS';
+    } catch (error) {
+      // Playwright messages and assertion diffs can contain fixture text or credentials.
+      // File and line are enough to locate the failing assertion without printing either.
+      const location = /two-account-trials\.mjs:\d+:\d+/.exec(error?.stack ?? '')?.[0];
+      results[index].outcome = 'FAIL';
+      results[index].detail = location ? 'See ' + location + '.' : 'Browser action or assertion failed.';
+    }
+  }
 } catch {
-  console.error('FAIL two-account login or persistence; inspect locally without exposing credentials.');
-  process.exitCode = 1;
+  harnessFailed = true;
+  console.error('TEST preflight blocked. ' + preflight);
 } finally {
-  await Promise.all(contexts.map(ctx => ctx.close()));
-  await browser.close();
+  if (browser) {
+    const cleanup = await Promise.allSettled(contexts.map(context => context.close()));
+    harnessFailed ||= cleanup.some(result => result.status === 'rejected');
+    await browser.close();
+  }
+  for (const [index, { outcome, name, detail }] of results.entries()) {
+    console.log(`${outcome} Trial ${index + 1} — ${name}${detail ? ' · ' + detail : ''}`);
+  }
+  process.exitCode = results.some(result => result.outcome === 'FAIL') ? 1 :
+    harnessFailed || results.some(result => result.outcome === 'NOT RUN') ? 2 : 0;
 }
