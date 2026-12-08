@@ -22,6 +22,8 @@ import { coupleAvailabilityLabel, coupleBoardPlace, couplePeriodKey, parseCouple
 import { companionTrackVisible } from '../../lib/companionAccess';
 import { useCompanionRole } from '../useCompanionRole';
 import { supabase } from '../../lib/supabase';
+import { usePersonalSetup } from '../usePersonalSetup';
+import { PERSONAL_SECTIONS } from '../../lib/personalSetup';
 
 type Row = {
   key: string;
@@ -54,7 +56,9 @@ function dueLabel(row: Row, today: string): string {
 
 export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; limit?: number | null }) {
   const role = useCompanionRole();
-  const owner = role.status === 'ready' && role.mode === 'adventurer';
+  const personal = usePersonalSetup();
+  // Lights Out, payday checks and payment sync are Connor's personal setup. Clean accounts skip them.
+  const owner = role.status === 'ready' && role.mode === 'adventurer' && personal === true;
   const [sleepReceipt, setSleepReceipt] = useState<string | null>(null);
   const [paymentComplete, setPaymentComplete] = useState<boolean | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
@@ -356,6 +360,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
       {message && !messageCategory && <p className="message" role="status">{message}</p>}
       {categories.map((category) => {
         const ranked = prioritizeQuests(rows.filter((row) => row.category === category.id && row.place !== 'missed'), today, limit);
+        if (!only && personal === false && PERSONAL_SECTIONS.has(category.id) && ranked.length === 0) return null;
         const items = category.id === 'finance' ? ranked.slice(0, 3) : ranked;
         const accent = category.id === 'health' ? 'magenta' : category.id === 'finance' ? 'gold' : category.id === 'companionship' ? 'cyan' : 'muted';
         return (
