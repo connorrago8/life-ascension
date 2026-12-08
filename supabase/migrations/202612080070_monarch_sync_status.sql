@@ -11,6 +11,7 @@ create table public.finance_monarch_sync_status (
 alter table public.finance_monarch_sync_status enable row level security;
 revoke all on public.finance_monarch_sync_status from public, anon, authenticated;
 grant select on public.finance_monarch_sync_status to authenticated;
+grant execute on function public.finance_caller_is_companion() to authenticated;
 create policy finance_monarch_sync_status_owner on public.finance_monarch_sync_status
   for select to authenticated using (owner_id = (select auth.uid()) and not public.finance_caller_is_companion());
 
