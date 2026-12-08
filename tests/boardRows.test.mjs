@@ -62,3 +62,23 @@ test('a confirmed completion stays gone when a later load is aborted', () => {
   const stale = rows([{ id: 'd1', quest_id: 'walk', due_date: today, status: 'available' }]);
   assert.equal(dropConfirmedRows(stale, confirmed).some((row) => row.questId === 'walk'), false);
 });
+
+test('parallel reads cannot turn a confirmed completion back into an available row', async () => {
+  const { mergeCategoryInstances } = await import('../lib/ascension/boardRows.ts');
+  const stale = { id: 'w1', quest_id: 'review', due_date: weekStart(today), status: 'available' };
+  const done = { ...stale, status: 'completed' };
+  for (const reads of [[[done], [stale]], [[stale], [done]]]) {
+    assert.deepEqual(mergeCategoryInstances(reads), [done]);
+    assert.equal(rows(mergeCategoryInstances(reads)).some((row) => row.questId === 'review'), false);
+  }
+});
+
+test('shared completion confirmations only suppress the completed period, not next week', async () => {
+  const { couplePeriodKey } = await import('../lib/coupleQuestView.ts');
+  const current = { key: 'couple:shared', due: null, completionPeriod: couplePeriodKey('weekly', today) };
+  const next = { ...current, completionPeriod: couplePeriodKey('weekly', '2026-12-08') };
+  const confirmed = new Set([current.key + '|' + current.completionPeriod]);
+  assert.deepEqual(dropConfirmedRows([current, next], confirmed), [next]);
+  assert.equal(couplePeriodKey('monthly', today), '2026-12-01');
+  assert.equal(couplePeriodKey('once', today), '0001-01-01');
+});

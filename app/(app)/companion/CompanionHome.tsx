@@ -112,7 +112,16 @@ export function CompanionHome({
         <section className="panel companion-card" aria-label="Your quests for Connor">
           <h2>Your quests for Connor</h2>
           {tip('izzy-board', 'This list is only the quests you sent. His other quests stay private.')}
-          {groups.map(([label, rows]) => (
+          {groups.map(([label, rows]) => label.endsWith('done') ? (
+            <details key={label}>
+              <summary>{label} ({rows.length})</summary>
+              {rows.map((quest) => (
+                <div className="companion-quest" key={quest.id}>
+                  <p>{quest.title}</p><p className="muted">Done · {quest.dueOn}</p>
+                </div>
+              ))}
+            </details>
+          ) : (
             <div key={label}>
               <h3>{label}</h3>
               {rows.length === 0 && <p className="muted">None.</p>}

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { prioritizeQuests, type BoardStatus } from '../../lib/ascension/board';
-import { buildCategoryRows, confirmedRowToken, dropConfirmedRows, type CategoryInstanceInput } from '../../lib/ascension/boardRows';
+import { buildCategoryRows, confirmedRowToken, dropConfirmedRows, mergeCategoryInstances, type CategoryInstanceInput } from '../../lib/ascension/boardRows';
 import { showsCompleteButton, type QuestCadence } from '../../lib/ascension/missedBoard';
 import { gameDayParts, weekStart } from '../../lib/questStreak';
 import { lightsOutReceipt } from '../../lib/ascension/appleHealth';
@@ -18,7 +18,7 @@ import {
 } from '../../lib/ascension/config';
 import { healthRecordWindow } from '../../lib/ascension/lightsOut';
 import { isPayday, paydayDates } from '../../lib/ascension/payday';
-import { coupleBoardPlace, parseCoupleQuest } from '../../lib/coupleQuestView';
+import { coupleBoardPlace, couplePeriodKey, parseCoupleQuest } from '../../lib/coupleQuestView';
 import { companionTrackVisible } from '../../lib/companionAccess';
 import { useCompanionRole } from '../useCompanionRole';
 import { supabase } from '../../lib/supabase';
@@ -34,6 +34,7 @@ type Row = {
   kind: 'quest' | 'lights_out' | 'payday';
   category: QuestCategoryId;
   cadence: QuestCadence | null;
+  completionPeriod?: string;
   place: 'current' | 'upcoming' | 'missed' | 'history';
 };
 
@@ -55,6 +56,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
   const [rows, setRows] = useState<Row[]>([]);
   const [today, setToday] = useState('');
   const [message, setMessage] = useState('');
+  const [messageCategory, setMessageCategory] = useState<QuestCategoryId | null>(null);
   const [busyKey, setBusyKey] = useState('');
   const [decision, setDecision] = useState<FinanceDecision>('minimum_only');
   const [missedDate, setMissedDate] = useState<Record<string, string>>({});
@@ -62,8 +64,9 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
   const inFlight = useRef(false);
   const loadSequence = useRef(0);
   const confirmedRows = useRef(new Set<string>());
+  const account = useRef<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (preserveMessage = false) => {
     const sequence = ++loadSequence.current;
     const gameDay = gameDayParts(new Date()).date;
     setToday(gameDay);
@@ -71,6 +74,15 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     const { data: auth } = await client.auth.getUser();
     if (sequence !== loadSequence.current) return;
     const user = auth.user;
+    if (account.current !== (user?.id ?? null)) {
+      confirmedRows.current.clear();
+      account.current = user?.id ?? null;
+      setRows([]);
+      setSleepReceipt(null);
+      setPaymentComplete(null);
+      setMessage('');
+      setMessageCategory(null);
+    }
     if (!user) {
       setRows([]);
       setSleepReceipt(null);
@@ -112,16 +124,13 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     setSleepReceipt(synced ? `${lightsOutReceipt(synced.source_name)} · ${synced.game_day}` : null);
     setPaymentComplete(paymentResult && !paymentResult.error ? paymentResult.data?.status === 'complete' : null);
     const checks = new Set((checksResult?.data ?? []).map((row) => row.payday));
-    const byId = new Map<string, CategoryInstanceInput>();
-    for (const instance of [...(dayResult.data ?? []), ...(weekResult.data ?? []), ...(openResult.data ?? [])]) {
-      if (instance?.id) byId.set(instance.id, instance);
-    }
-    const next: Row[] = dropConfirmedRows(buildCategoryRows({
+    const instances = mergeCategoryInstances([dayResult.data ?? [], weekResult.data ?? [], openResult.data ?? []]);
+    const next: Row[] = buildCategoryRows({
       quests: (questsResult.data ?? []) as { id: string; title: string; domain: string; cadence?: string; quest_type?: string }[],
-      instances: [...byId.values()],
+      instances,
       today: gameDay,
-    }), confirmedRows.current);
-    const couplePayload = coupleResult.data as { quests?: unknown[] } | null;
+    });
+    const couplePayload = coupleResult.data as { quests?: unknown[]; gameDay?: string } | null;
     const coupleRows = Array.isArray(couplePayload?.quests) ? couplePayload.quests : [];
     for (const raw of coupleRows) {
       const quest = parseCoupleQuest(raw);
@@ -129,6 +138,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
       const placed = coupleBoardPlace(quest);
       next.push({
         key: `couple:${quest.id}`,
+        completionPeriod: couplePeriodKey(quest.cadence, couplePayload?.gameDay ?? gameDay),
         title: quest.title,
         due: quest.dueAt ? quest.dueAt.slice(0, 10) : null,
         status: placed.status,
@@ -192,8 +202,8 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         place: 'current',
       });
     }
-    setRows(next);
-    setMessage('');
+    setRows(dropConfirmedRows(next, confirmedRows.current));
+    if (!preserveMessage) { setMessage(''); setMessageCategory(null); }
   }, [only, owner]);
 
   useEffect(() => {
@@ -219,13 +229,14 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
   }
 
   function rememberCompletion(row: Row) {
-    const token = confirmedRowToken(row.key, row.due);
+    const token = confirmedRowToken(row.key, row.completionPeriod ?? row.due);
     confirmedRows.current.add(token);
-    setRows((current) => current.filter((item) => confirmedRowToken(item.key, item.due) !== token));
+    setRows((current) => current.filter((item) => confirmedRowToken(item.key, item.completionPeriod ?? item.due) !== token));
   }
 
   async function complete(row: Row) {
     if (inFlight.current || busyKey) return;
+    setMessageCategory(row.category);
     if (row.kind === 'payday' && row.due && row.due > today) {
       setMessage('This payday check opens on its date. Scheduling it early awards no XP.');
       return;
@@ -243,11 +254,13 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         });
         if (error) { setMessage(error.message); return; }
         const payload = data as { already?: boolean; xp_awarded?: number };
+        rememberCompletion(row);
         setMessage(payload.already ? 'Already recorded. No additional XP.' : `Payday check complete. +${payload.xp_awarded ?? 0} XP.`);
       } else if (row.couple && row.instanceId) {
         const { error } = await client.rpc('couple_quest_mark', { p_quest: row.instanceId });
         if (error) { setMessage(error.message); return; }
-        setMessage('Your part is recorded.');
+        rememberCompletion(row);
+        setMessage(`${row.title} — your part is complete. Your partner’s part stays separate.`);
       } else if (row.kind === 'quest' && row.place !== 'current') {
         setMessage('This quest is outside the completion window.');
         return;
@@ -260,7 +273,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         const payload = data as { reward_status?: string; xp_awarded?: number };
         setMessage(payload.reward_status === 'already_awarded' || payload.xp_awarded === 0
           ? 'Already recorded. No additional XP.'
-          : `Quest complete. +${payload.xp_awarded ?? 0} XP.`);
+          : `${row.title} — complete. +${payload.xp_awarded ?? 0} XP.`);
       } else if (row.instanceId) {
         const { data, error } = await client.rpc('set_quest_instance_status_v2', { p_instance_id: row.instanceId, p_action: 'complete' });
         if (error) { setMessage(error.message); return; }
@@ -268,12 +281,12 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         const payload = data as { reward_status?: string; xp_awarded?: number };
         setMessage(payload.reward_status === 'already_awarded' || payload.xp_awarded === 0
           ? 'Already recorded. No additional XP.'
-          : `Quest complete. +${payload.xp_awarded ?? 0} XP.`);
+          : `${row.title} — complete. +${payload.xp_awarded ?? 0} XP.`);
       } else {
         setMessage('This quest has no open instance yet.');
         return;
       }
-      await load();
+      await load(true);
     } catch {
       setMessage('That did not confirm. Refresh before trying again. XP is not awarded twice.');
     } finally {
@@ -286,13 +299,14 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     if (!row.instanceId || inFlight.current) return;
     inFlight.current = true;
     setBusyKey(row.key);
+    setMessageCategory(null);
     setMessage('');
     try {
       const date = missedDate[row.key] || today;
       const { error } = await supabase().rpc('reschedule_missed_quest', { p_instance: row.instanceId, p_date: date });
       if (error) { setMessage(error.message); return; }
       setMessage('Rescheduled. Completing it awards XP once.');
-      await load();
+      await load(true);
     } catch {
       setMessage('Reschedule was not confirmed. Nothing was deleted.');
     } finally {
@@ -305,12 +319,13 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     if (!row.instanceId || inFlight.current) return;
     inFlight.current = true;
     setBusyKey(row.key);
+    setMessageCategory(null);
     setMessage('');
     try {
       const { error } = await supabase().rpc('dismiss_missed_quest', { p_instance: row.instanceId });
       if (error) { setMessage(error.message); return; }
       setMessage('Dismissed. The quest stays in your history. No XP was removed.');
-      await load();
+      await load(true);
     } catch {
       setMessage('Dismiss was not confirmed. Nothing was deleted.');
     } finally {
@@ -331,6 +346,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     <div className="ascension-board">
       {!only && <header className="workspace-heading"><div><p className="eyebrow">QUESTS</p><h1>Your board</h1></div></header>}
       {only && <header className="workspace-heading"><div><p className="eyebrow">{categories[0]?.label.toUpperCase()}</p><h1>{categories[0]?.label}</h1></div></header>}
+      {message && !messageCategory && <p className="message" role="status">{message}</p>}
       {categories.map((category) => {
         const ranked = prioritizeQuests(rows.filter((row) => row.category === category.id && row.place !== 'missed'), today, limit);
         const items = category.id === 'finance' ? ranked.slice(0, 3) : ranked;
@@ -349,6 +365,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
                 {' · '}<Link href="/finance#finance-import">Finance sync</Link>
               </p>
             )}
+            {message && messageCategory === category.id && <p className="message" role="status">{message}</p>}
             {items.length === 0 && <p className="muted">No open quests in this section.</p>}
             <ul className="ascension-rows">
               {items.map((row) => (
@@ -366,7 +383,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
                   )}
                   {row.kind === 'lights_out' && <Link href="/health">Add manually</Link>}
                   {row.kind !== 'lights_out' && (showsCompleteButton(row.place, row.status) || row.kind === 'payday') ? (
-                    <button type="button" className="btn" disabled={busyKey === row.key || (row.kind === 'payday' && !!row.due && row.due > today)} onClick={() => { void complete(row); }}>
+                    <button type="button" className="btn" disabled={!!busyKey || (row.kind === 'payday' && !!row.due && row.due > today)} onClick={() => { void complete(row); }}>
                       {busyKey === row.key ? 'Saving…' : row.kind === 'payday' && row.due && row.due > today ? 'Not open yet' : 'Complete'}
                     </button>
                   ) : null}
@@ -395,7 +412,6 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
           ))}
         </ul>
       </details>
-      {message && <p className="message" role="status">{message}</p>}
     </div>
   );
 }

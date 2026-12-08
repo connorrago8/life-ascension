@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { draftSourceLabel } from '../../../lib/companionAccess';
 import { collapseCompanionQuests, companionStatusLabel, COMPANION_COLORS, COMPANION_TITLES } from '../../../lib/companion';
 import { CompanionHome, type CompanionView } from './CompanionHome';
@@ -96,10 +96,19 @@ export default function CompanionPage() {
   const [showTutorial, setShowTutorial] = useState(false);
   const [showConnorTip, setShowConnorTip] = useState(false);
 
+  const loadSequence = useRef(0);
+  const confirmedAssignments = useRef(new Set<string>());
+  const currentAccount = useRef<string | null>(null);
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     const client = supabase();
     const { data: authData, error: authError } = await client.auth.getUser();
+    if (sequence !== loadSequence.current) return;
     const user = authError ? null : authData.user;
+    if (currentAccount.current !== (user?.id ?? null)) {
+      currentAccount.current = user?.id ?? null;
+      confirmedAssignments.current.clear();
+    }
     setSignedIn(!!user);
     setReady(true);
     if (!user) {
@@ -107,12 +116,13 @@ export default function CompanionPage() {
       return;
     }
     const { data, error } = await client.rpc('companion_state');
+    if (sequence !== loadSequence.current) return;
     if (error) {
       setMessage(error.message);
       return;
     }
     const next = data as Board;
-    setBoard(next);
+    setBoard({ ...next, quests: next.quests.map((quest) => confirmedAssignments.current.has(quest.id) ? { ...quest, status: 'completed' } : quest) });
     if (next.identity) {
       setName(next.identity.displayName);
       setTitle(next.identity.title);
@@ -120,7 +130,17 @@ export default function CompanionPage() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const refresh = () => { if (!document.hidden) void load(); };
+    refresh();
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      loadSequence.current += 1;
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [load]);
 
   useEffect(() => {
     const fromLink = readInviteCode(window.location.search);
@@ -181,6 +201,10 @@ export default function CompanionPage() {
   function tipSeen(key: string) {
     return (board?.tipsSeen ?? []).includes(key);
   }
+
+  const shownQuests = board?.bond?.role === 'companion' ? collapseCompanionQuests(board.quests) : (board?.quests ?? []);
+  const activeQuests = shownQuests.filter((quest) => quest.status !== 'completed' && quest.status !== 'declined');
+  const finishedQuests = shownQuests.filter((quest) => quest.status === 'completed');
 
   return (
     <main className="wrap companion-page">
@@ -465,7 +489,8 @@ export default function CompanionPage() {
       {board && board.quests.length > 0 && (
         <section className="panel companion-card" aria-label="Companion quests">
           <h2>Quests</h2>
-          {(board.bond?.role === 'companion' ? collapseCompanionQuests(board.quests) : board.quests).map((quest) => {
+          {activeQuests.length === 0 && <p className="muted">No active quests.</p>}
+          {activeQuests.map((quest) => {
             const today = gameDayParts(new Date()).date;
             const future = !!quest.dueOn && (quest.cadence === 'weekly' ? weekStart(quest.dueOn) > weekStart(today) : quest.dueOn > today);
             return (
@@ -477,6 +502,8 @@ export default function CompanionPage() {
                 <button className="btn" type="button" disabled={busy} onClick={() => void run(async () => {
                   const { data, error } = await supabase().rpc('companion_complete_quest', { p_quest: quest.id });
                   fail(error);
+                  confirmedAssignments.current.add(quest.id);
+                  setBoard((current) => current ? { ...current, quests: current.quests.map((item) => item.id === quest.id ? { ...item, status: 'completed' } : item) } : current);
                   const xp = Number((data as { xp_awarded?: number }).xp_awarded ?? 0);
                   setMessage(xp > 0 ? `Completed. +${xp} XP.` : 'Completed. No extra XP.');
                 })}>Complete</button>
@@ -487,6 +514,18 @@ export default function CompanionPage() {
             </article>
             );
           })}
+          {finishedQuests.length > 0 && (
+            <details>
+              <summary>Completed ({finishedQuests.length})</summary>
+              {finishedQuests.map((quest) => (
+                <article className="companion-quest" key={quest.id}>
+                  <h3>{quest.title}</h3>
+                  {quest.description && <p>{quest.description}</p>}
+                  <p className="muted">Done{quest.dueOn ? ` · due ${quest.dueOn}` : ''}{quest.reward?.body ? ` · Reward from Izzy: ${quest.reward.body}` : ''}</p>
+                </article>
+              ))}
+            </details>
+          )}
         </section>
       )}
       {board && board.activities.length > 0 && (

@@ -1,3 +1,5 @@
+import { weekStart } from './questStreak.ts';
+
 export type CoupleQuestView = {
   id: string;
   title: string;
@@ -61,4 +63,11 @@ export function coupleMarkMessage(result: unknown): string {
   if (row.awarded) return 'Both parts are done. XP stays on each account.';
   if (row.already) return 'Already recorded for this period.';
   return 'Your part is marked. Their part stays separate.';
+}
+
+/** Match the server's shared occurrence key, so next week/month opens normally. */
+export function couplePeriodKey(cadence: string, gameDay: string): string {
+  if (cadence === 'weekly') return weekStart(gameDay);
+  if (cadence === 'monthly') return gameDay.slice(0, 7) + '-01';
+  return '0001-01-01';
 }

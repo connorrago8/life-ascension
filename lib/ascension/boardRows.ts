@@ -39,11 +39,11 @@ export function confirmedRowToken(key: string, due: string | null): string {
 }
 
 /** A confirmed completion stays off the board when a later load is cancelled or fails. */
-export function dropConfirmedRows<T extends { key: string; due: string | null }>(
+export function dropConfirmedRows<T extends { key: string; due: string | null; completionPeriod?: string }>(
   rows: readonly T[],
   confirmed: ReadonlySet<string>,
 ): T[] {
-  return rows.filter((row) => !confirmed.has(confirmedRowToken(row.key, row.due)));
+  return rows.filter((row) => !confirmed.has(confirmedRowToken(row.key, row.completionPeriod ?? row.due)));
 }
 
 /**
@@ -94,4 +94,18 @@ export function buildCategoryRows(input: {
     });
   }
   return rows;
+}
+
+/** Merge parallel reads without letting an older open-only response undo a completion. */
+export function mergeCategoryInstances(reads: readonly (readonly CategoryInstanceInput[])[]): CategoryInstanceInput[] {
+  const byId = new Map<string, CategoryInstanceInput>();
+  for (const rows of reads) {
+    for (const row of rows) {
+      if (!row.id) continue;
+      const previous = byId.get(row.id);
+      if (previous?.status === 'completed' || previous?.status === 'dismissed') continue;
+      byId.set(row.id, row);
+    }
+  }
+  return [...byId.values()];
 }
