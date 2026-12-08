@@ -1,0 +1,31 @@
+/* Journal diary. Tokens from app/design-tokens.css; see docs/DESIGN.md. Scoped to .daily-journal and .jd-*. */
+.daily-journal .jd-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--la-space-1, 4px); }
+.daily-journal .jd-tab { min-height: var(--la-tap, 44px); padding: 0 var(--la-space-2, 8px); border: 0.5px solid var(--la-hairline, #23252a); border-radius: var(--la-radius-pill, 9999px); background: transparent; color: var(--la-mist, #d0d6e0); font: inherit; font-weight: 510; cursor: pointer; }
+.daily-journal .jd-tab[aria-selected="true"] { background: var(--la-mist, #d0d6e0); color: var(--la-iron, #454647); border-color: var(--la-mist, #d0d6e0); }
+.daily-journal .jd-panel { display: grid; gap: var(--la-space-3, 12px); min-width: 0; }
+.daily-journal .jd-composer, .daily-journal .jd-review, .daily-journal .jd-recap, .daily-journal .jd-diary { display: grid; gap: var(--la-space-2, 8px); min-width: 0; }
+.daily-journal .jd-saved { font-family: var(--la-mono, ui-monospace); font-size: var(--la-text-meta, 12px); color: var(--la-fog, #8a8f98); }
+.daily-journal .jd-empty, .daily-journal .jd-note { font-family: var(--la-mono, ui-monospace); font-size: var(--la-text-meta, 12px); color: var(--la-ash, #62666d); line-height: 1.4; }
+.daily-journal .jd-group { display: grid; gap: var(--la-space-1, 4px); margin: 0; padding: var(--la-space-3, 12px) 0 0; border: 0; border-top: 0.5px solid var(--la-hairline, #23252a); min-width: 0; }
+.daily-journal .jd-group legend { padding: 0; font-family: var(--la-mono, ui-monospace); font-size: var(--la-text-section, 12px); letter-spacing: 0.06em; text-transform: uppercase; color: var(--la-fog, #8a8f98); }
+.daily-journal .jd-plan { display: grid; gap: var(--la-space-1, 4px); }
+.daily-journal .jd-plan-meta { font-family: var(--la-mono, ui-monospace); font-size: var(--la-text-meta, 12px); color: var(--la-cyan, #00f0ff); }
+.daily-journal .jd-plan-title, .daily-journal .jd-edit { width: 100%; box-sizing: border-box; min-height: var(--la-tap, 44px); }
+.daily-journal .jd-edit { border: 0.5px solid var(--la-hairline, #23252a); border-radius: var(--la-radius-input, 6px); background: var(--la-recessed, #111214); color: var(--la-paper, #fff); padding: var(--la-space-3, 12px); font: inherit; }
+.daily-journal .jd-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--la-space-1, 4px); margin: 0; }
+.daily-journal .jd-stats > div { display: grid; gap: 2px; padding: var(--la-space-2, 8px); border: 0.5px solid var(--la-hairline, #23252a); border-radius: var(--la-radius-card, 12px); text-align: center; min-width: 0; }
+.daily-journal .jd-stats dt { font-family: var(--la-mono, ui-monospace); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--la-ash, #62666d); }
+.daily-journal .jd-stats dd { margin: 0; font-size: 20px; font-weight: 510; color: var(--la-paper, #fff); }
+.daily-journal .jd-line { color: var(--la-mist, #d0d6e0); }
+.daily-journal .jd-day { border-top: 0.5px solid var(--la-hairline, #23252a); }
+.daily-journal .jd-day summary { display: flex; align-items: center; justify-content: space-between; gap: var(--la-space-2, 8px); min-height: var(--la-tap, 44px); cursor: pointer; list-style: none; }
+.daily-journal .jd-day summary::-webkit-details-marker { display: none; }
+.daily-journal .jd-day-name { font-weight: 510; color: var(--la-paper, #fff); }
+.daily-journal .jd-day-meta { font-family: var(--la-mono, ui-monospace); font-size: var(--la-text-meta, 12px); color: var(--la-fog, #8a8f98); text-align: right; }
+.daily-journal .jd-entry { display: grid; gap: var(--la-space-2, 8px); padding: var(--la-space-3, 12px) 0; border-top: 0.5px solid var(--la-hairline, #23252a); min-width: 0; }
+.daily-journal .jd-entry-time { font-family: var(--la-mono, ui-monospace); font-size: var(--la-text-meta, 12px); color: var(--la-ash, #62666d); }
+.daily-journal .jd-entry-body { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--la-mist, #d0d6e0); }
+.daily-journal .jd-tags { display: grid; gap: var(--la-space-1, 4px); margin: 0; padding: 0; list-style: none; font-family: var(--la-mono, ui-monospace); font-size: var(--la-text-meta, 12px); color: var(--la-fog, #8a8f98); }
+.daily-journal .jd-actions { display: flex; flex-wrap: wrap; gap: var(--la-space-2, 8px); }
+.daily-journal .jd-actions .btn { min-height: var(--la-tap, 44px); flex: 1 1 auto; }
+.daily-journal .jd-armed { background: var(--la-gold, #c9a227); color: #000; border-color: var(--la-gold, #c9a227); }
