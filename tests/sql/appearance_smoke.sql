@@ -51,6 +51,13 @@ begin
   perform set_config('request.jwt.claim.sub', partner::text, true);
   execute 'set local role authenticated';
   assert (public.appearance_partner()->>'skin') = 'light_warm', 'partner sees the look';
+  saved := public.appearance_get();
+  assert (saved->>'revision')::int = 0, 'Izzy has her own revision';
+  saved := public.appearance_save(jsonb_set(saved->'appearance', '{iris}', '"green"'), (saved->>'revision')::int);
+  assert (saved->>'revision')::int = 1 and saved->'appearance'->>'iris' = 'green', 'Izzy first save';
+  saved := public.appearance_save(jsonb_set(saved->'appearance', '{hair_color}', '"auburn"'), (saved->>'revision')::int);
+  assert (saved->>'revision')::int = 2 and saved->'appearance'->>'hair_color' = 'auburn', 'Izzy edit saves with her own revision';
+  assert (public.appearance_partner()->>'skin') = 'light_warm', 'Connor unchanged';
   execute 'reset role';
   perform set_config('request.jwt.claim.sub', stranger::text, true);
   execute 'set local role authenticated';

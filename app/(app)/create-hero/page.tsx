@@ -1,39 +1,72 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { CREATOR_COPY, LEGACY_APPEARANCE, READY_KEYS, validateAppearance, type Appearance, type AppearanceKind } from '../../../lib/appearance';
+import { useCallback, useEffect, useState } from 'react';
+import { clearCreatorGateCache } from '../../../components/CreatorGate';
+import { APPEARANCE_KINDS, APPEARANCE_LABELS, CREATOR_COPY, appearanceSaveInput, type Appearance, type AppearanceState } from '../../../lib/appearance';
 import { supabase } from '../../../lib/supabase';
 
-const STEPS: { title: string; body: string; kinds: AppearanceKind[] }[] = [
-  { title: CREATOR_COPY.introTitle, body: CREATOR_COPY.introBody, kinds: [] },
-  { title: CREATOR_COPY.bodyTitle, body: CREATOR_COPY.bodyBody, kinds: ['body'] },
-  { title: CREATOR_COPY.skinTitle, body: CREATOR_COPY.skinBody, kinds: ['skin'] },
-  { title: CREATOR_COPY.hairTitle, body: CREATOR_COPY.hairBody, kinds: ['hair_cut', 'hair_color'] },
-  { title: CREATOR_COPY.faceTitle, body: CREATOR_COPY.faceBody, kinds: ['eye_shape', 'iris', 'face', 'brow', 'nose', 'mouth'] },
-  { title: CREATOR_COPY.outfitTitle, body: CREATOR_COPY.outfitBody, kinds: ['outfit'] },
-  { title: CREATOR_COPY.reviewTitle, body: '', kinds: [] },
-];
-
 export default function CreateHeroPage() {
-  const [step, setStep] = useState(0);
-  const [appearance, setAppearance] = useState<Appearance>(LEGACY_APPEARANCE);
-  const [note, setNote] = useState(CREATOR_COPY.currentLook);
+  const [saved, setSaved] = useState<AppearanceState | null>(null);
+  const [appearance, setAppearance] = useState<Appearance | null>(null);
+  const [note, setNote] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [conflict, setConflict] = useState(false);
   const [done, setDone] = useState(false);
-  const current = STEPS[step];
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setNote('');
+    try {
+      const { data, error } = await supabase().rpc('appearance_get');
+      if (error || !data) throw error ?? new Error('No appearance');
+      const next = data as AppearanceState;
+      if (!Number.isInteger(next.revision) || !next.appearance || !next.options) throw new Error('Invalid appearance');
+      setSaved(next);
+      setAppearance({ ...next.appearance });
+      setConflict(false);
+    } catch {
+      setNote("Couldn't load your look. Try again before making changes.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
   async function save() {
-    const problem = validateAppearance(appearance);
-    if (problem) { setNote(problem); return; }
-    const { data, error } = await supabase().rpc('appearance_save', { p_appearance: appearance, p_expected_revision: 0 });
-    if (error || !data) { setNote(CREATOR_COPY.saveFail); return; }
-    setNote(CREATOR_COPY.success);
-    setDone(true);
+    if (!saved || !appearance || saving || conflict) return;
+    setSaving(true);
+    setNote('');
+    try {
+      const input = appearanceSaveInput(saved, appearance);
+      if (!input) { setNote(CREATOR_COPY.asset); return; }
+      const { data, error } = await supabase().rpc('appearance_save', input);
+      if (error?.message === 'Appearance changed elsewhere') {
+        setConflict(true);
+        setNote(CREATOR_COPY.conflict);
+        return;
+      }
+      if (error || !data) {
+        setNote(CREATOR_COPY.saveFail);
+        return;
+      }
+      clearCreatorGateCache();
+      setNote(CREATOR_COPY.success);
+      setDone(true);
+    } catch {
+      setNote(CREATOR_COPY.uncertain);
+    } finally {
+      setSaving(false);
+    }
   }
+
   if (done) {
     return (
       <main className="wrap">
         <h1>{CREATOR_COPY.revealTitle}</h1>
-        <p>{CREATOR_COPY.revealBody}</p>
+        <p role="status">{CREATOR_COPY.success}</p>
         <Link className="btn" href="/">Go Home</Link>
         <Link className="btn ghost" href="/character">View Wardrobe</Link>
       </main>
@@ -41,27 +74,26 @@ export default function CreateHeroPage() {
   }
   return (
     <main className="wrap">
-      <p>{CREATOR_COPY.step.replace('{n}', String(Math.min(step, 6)))}</p>
-      <h1>{current?.title}</h1>
-      <p>{current?.body}</p>
-      {current?.kinds.map((kind) => (
-        <fieldset key={kind}>
-          <legend>{kind}</legend>
-          {READY_KEYS[kind].length === 1 && <p>{CREATOR_COPY.moreStyles}</p>}
-          {READY_KEYS[kind].map((key) => (
-            <button key={key} type="button" className="btn ghost" aria-pressed={appearance[kind] === key} style={{ minWidth: 44, minHeight: 44 }} onClick={() => setAppearance({ ...appearance, [kind]: key })}>
-              {appearance[kind] === key ? `${key}, selected` : `${key}, not selected`}
-            </button>
+      <h1>{saved?.completed ? CREATOR_COPY.refineTitle : 'Create your hero'}</h1>
+      <p className="muted">{CREATOR_COPY.refineNote}</p>
+      {loading && <p role="status">Loading your look…</p>}
+      {!loading && saved && appearance && (
+        <form onSubmit={(event) => { event.preventDefault(); void save(); }} className="panel" style={{ display: 'grid', gap: 16 }}>
+          {APPEARANCE_KINDS.filter((kind) => (saved.options[kind]?.length ?? 0) > 1).map((kind) => (
+            <label key={kind} htmlFor={`appearance-${kind}`} style={{ display: 'grid', gap: 6 }}>
+              {APPEARANCE_LABELS[kind]}
+              <select id={`appearance-${kind}`} className="field" style={{ minHeight: 44, width: '100%' }} value={appearance[kind]} disabled={saving || conflict} onChange={(event) => setAppearance((current) => current ? { ...current, [kind]: event.target.value } : current)}>
+                {saved.options[kind].map((option) => <option key={option.key} value={option.key}>{option.key === 'legacy_original' ? 'Original' : option.label}</option>)}
+              </select>
+            </label>
           ))}
-        </fieldset>
-      ))}
-      {note && <p role="status">{note}</p>}
-      <button type="button" className="btn ghost" onClick={() => setStep((value) => Math.max(0, value - 1))}>Back</button>
-      {step < 6 ? (
-        <button type="button" className="btn" onClick={() => setStep((value) => value + 1)}>{step === 0 ? 'Begin' : 'Next'}</button>
-      ) : (
-        <button type="button" className="btn" onClick={() => { void save(); }}>Save Hero</button>
+          <p className="muted">{CREATOR_COPY.moreStyles}</p>
+          <button type="submit" className="btn" disabled={saving || conflict}>{saving ? 'Saving…' : saved.completed ? 'Save Changes' : 'Save Hero'}</button>
+          {saved.completed && <Link className="btn ghost" href="/character">Cancel</Link>}
+        </form>
       )}
+      {note && <p role="status">{note}</p>}
+      {!loading && (!saved || conflict) && <button className="btn ghost" type="button" onClick={() => void load()}>Reload your look</button>}
     </main>
   );
 }

@@ -112,3 +112,23 @@ export function shouldGate(input: { completed: boolean | null; path: string; ena
   if (path.startsWith('/create-hero') || path.startsWith('/api') || path.startsWith('/login') || path.startsWith('/auth') || path.startsWith('/play/crypt')) return false;
   return true;
 }
+
+export const APPEARANCE_LABELS: Record<AppearanceKind, string> = {
+  body: 'Body', skin: 'Skin tone', hair_cut: 'Hair style', hair_color: 'Hair color',
+  eye_shape: 'Eye shape', iris: 'Eye color', face: 'Face shape', brow: 'Eyebrows',
+  nose: 'Nose', mouth: 'Mouth', outfit: 'Outfit',
+};
+
+export type AppearanceState = {
+  revision: number;
+  completed: boolean;
+  appearance: Appearance;
+  options: Record<AppearanceKind, { key: string; label: string }[]>;
+};
+
+/** The server's reviewed options and current revision are authoritative for both accounts. */
+export function appearanceSaveInput(state: AppearanceState, draft: Appearance) {
+  if (!Number.isInteger(state.revision) || state.revision < 0) return null;
+  if (APPEARANCE_KINDS.some((kind) => !state.options[kind]?.some((option) => option.key === draft[kind]))) return null;
+  return { p_appearance: draft, p_expected_revision: state.revision };
+}

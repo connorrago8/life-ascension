@@ -42,3 +42,21 @@ test('appearance options, gate, and palettes stay inside the creator rules', () 
   const source = read('lib/appearance.ts') + read('lib/spriteRecolor.ts');
   assert.doesNotMatch(source, /lib\/finance|lib\/nutrition|appleHealth/);
 });
+
+test('creator reloads the current revision, uses reviewed dropdown options, and clears the gate after save', async () => {
+  const { APPEARANCE_KINDS, appearanceSaveInput } = await import('../lib/appearance.ts');
+  const options = Object.fromEntries(APPEARANCE_KINDS.map((kind) => [kind, READY_KEYS[kind].map((key) => ({ key, label: key }))]));
+  const draft = { ...LEGACY_APPEARANCE, hair_color: 'black' };
+  for (const revision of [0, 1, 8]) {
+    assert.deepEqual(appearanceSaveInput({ revision, completed: revision > 0, appearance: LEGACY_APPEARANCE, options }, draft), { p_expected_revision: revision, p_appearance: draft });
+  }
+  assert.equal(appearanceSaveInput({ revision: 1, completed: true, appearance: LEGACY_APPEARANCE, options }, { ...draft, body: 'slim' }), null);
+  const creator = read('app/(app)/create-hero/page.tsx');
+  assert.match(creator, /rpc\('appearance_get'\)/);
+  assert.match(creator, /<select/);
+  assert.doesNotMatch(creator, /p_expected_revision: 0|setStep\(/);
+  assert.match(creator, /clearCreatorGateCache\(\)/);
+  assert.match(read('components/CreatorGate.tsx'), /cached\?\.userId !== auth\.user\.id/);
+  assert.match(read('app/(app)/companion/character/page.tsx'), /href="\/create-hero"/);
+  assert.match(read('app/(app)/character/page.tsx'), /href="\/create-hero"/);
+});
