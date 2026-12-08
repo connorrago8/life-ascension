@@ -40,7 +40,7 @@ export function nextDate(rows: readonly PlannedDate[], nowIso: string): PlannedD
 
 export function datePlanError(message: string, partner: string): string {
   if (message.includes('Duplicate title')) return 'You already have a date with that name.';
-  if (message.includes('Invalid date night')) return 'That plan needs a weekday, a time, and 2 to 5 steps.';
+  if (message.includes('Invalid date night')) return 'That plan needs a weekday, a time, and 1 to 5 activities.';
   if (message.includes('Date not agreed yet')) return `Waiting for ${partner} to accept.`;
   return message;
 }
