@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gameDayParts } from '../../lib/questStreak';
 import { supabase } from '../../lib/supabase';
+import { usePersonalSetup } from '../usePersonalSetup';
 import { CLAIM_MESSAGE, classifyQuestJournalClaim, matchJournalActivities, type JournalCandidate } from '../../lib/specialists/journalClaim';
 import { memoryTextAllowed, purposeLines, stageLabel, type QuestPurposeRow } from '../../lib/specialists/purpose';
 
@@ -22,6 +23,11 @@ const EPISTEMIC: Record<string, string> = {
 };
 
 export function SpecialistHub() {
+  const personal = usePersonalSetup();
+  // Clean accounts get a plain Companionship specialist and no payday Finance Director.
+  const specialists = SPECIALISTS
+    .filter((s) => personal !== false || s.id !== 'finance')
+    .map((s) => (personal === false && s.id === 'companionship' ? { ...s, label: 'Companionship', note: 'Your partner can give you quests with no approval step.' } : s));
   const [auths, setAuths] = useState<Auth[]>([]);
   const [habits, setHabits] = useState<Habit[]>([]);
   const [quests, setQuests] = useState<(QuestPurposeRow & { title: string; status: string })[]>([]);
@@ -140,7 +146,7 @@ export function SpecialistHub() {
       {message && <p className="notice" role="status">{message}</p>}
 
       <h2>Your specialists</h2>
-      {SPECIALISTS.map((s) => {
+      {specialists.map((s) => {
         const a = auths.find((x) => x.specialist_id === s.id);
         const h = habits.find((x) => x.specialist_id === s.id);
         return (
@@ -253,7 +259,7 @@ export function SpecialistHub() {
           () => { setDraft({ ...draft, key: '', body: '' }); return 'Memory saved.'; });
       }}>
         <select value={draft.specialist} onChange={(e) => setDraft({ ...draft, specialist: e.target.value })}>
-          <option value="companionship">Izzy (Companionship)</option><option value="finance">Finance</option><option value="health">Health</option>
+          <option value="companionship">{personal === false ? 'Companionship' : 'Izzy (Companionship)'}</option>{personal !== false && <option value="finance">Finance</option>}<option value="health">Health</option>
         </select>
         <select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value })}>
           {['preference', 'routine', 'strategy', 'habit', 'context'].map((k) => <option key={k} value={k}>{k}</option>)}

@@ -215,9 +215,11 @@ declare
 begin
   perform set_config('request.jwt.claim.sub', connor::text, true);
   begin
-    perform public.couple_create_date_night('Only dinner', array['Dinner'], 5, 19, 0);
+    perform public.couple_create_date_night('Empty date', array[]::text[], 5, 19, 0);
   exception when raise_exception then ok := sqlerrm = 'Invalid date night'; end;
-  assert ok, 'one step rejected';
+  assert ok, 'empty date rejected';
+  night := public.couple_create_date_night('Only dinner', array['Dinner'], 5, 19, 0);
+  assert (select count(*) from public.couple_quest_steps where quest_id = night) = 1;
   ok := false;
   begin
     perform public.couple_create_date_night('Too many', array['A','B','C','D','E','F'], 5, 19, 0);
@@ -228,7 +230,9 @@ begin
     perform public.couple_create_date_night('Bad hour', array['Dinner','Movie'], 5, 25, 0);
   exception when raise_exception then ok := sqlerrm = 'Invalid date night'; end;
   assert ok, 'hour rejected';
-  night := public.couple_create_date_night('Dinner and a movie', array['Dinner','A movie'], 5, 19, 0);
+  night := public.couple_create_date_night('Dinner and a movie', array['Dinner','A movie'],
+    extract(isodow from (pg_catalog.now() at time zone 'America/Chicago') + interval '2 days')::integer,
+    19, 0);
   perform set_config('request.jwt.claim.sub', izzy::text, true);
   perform public.couple_date_respond(night, true);
   perform set_config('request.jwt.claim.sub', connor::text, true);
@@ -240,6 +244,13 @@ begin
   r := public.couple_step_done(step);
   assert (r->>'xp')::int = 0;
   assert (select count(*) from public.xp_ledger where owner_id = connor) = before_c;
+  begin
+    perform public.couple_quest_mark(night);
+    raise exception 'future date was marked';
+  exception when raise_exception then
+    if sqlerrm <> 'You can mark this date on the day it happens.' then raise; end if;
+  end;
+  update public.couple_quests set due_at = pg_catalog.now() where id = night;
   perform public.couple_quest_mark(night);
   perform set_config('request.jwt.claim.sub', izzy::text, true);
   r := public.couple_quest_mark(night);
@@ -333,7 +344,7 @@ do $$ begin
 end $$;
 reset role;
 do $$ begin
-  assert (select count(*) from public.couple_quests) = 17, 'rows remain after revoke';
+  assert (select count(*) from public.couple_quests) = 18, 'rows remain after revoke';
 end $$;
 
 select 'couple features smoke passed' as result;

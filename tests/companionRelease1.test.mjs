@@ -50,8 +50,8 @@ test('old companion and together URLs resolve to the shared homes for every acco
   assert.equal(companionRedirect('/companion/log', 'companion'), '/log');
   assert.equal(companionRedirect('/companion', 'companion', 'invite=abc12345'), '/izzy?invite=abc12345');
   assert.equal(companionRedirect('/more/relationship', 'adventurer'), '/izzy');
-  assert.equal(companionRedirect('/together', 'adventurer'), '/quests?chip=together');
-  assert.equal(companionRedirect('/together/plans', 'companion'), '/quests?chip=together');
+  assert.equal(companionRedirect('/together', 'adventurer'), '/izzy');
+  assert.equal(companionRedirect('/together/plans', 'companion'), '/izzy');
 });
 
 test('both accounts share Home, Quests, and Character, and companions omit Play', () => {

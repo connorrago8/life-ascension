@@ -1,21 +1,28 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import '../../app/couple.css';
-import { nextDate, planState, type PlannedDate } from '../../lib/dateNightView';
+import { datePlanFinished, nextDate, planState, type PlannedDate } from '../../lib/dateNightView';
 import { coupleMarkMessage } from '../../lib/coupleQuestView';
 import { supabase } from '../../lib/supabase';
+import { gameDayParts } from '../../lib/questStreak';
+
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const dayOf = (iso: string) => gameDayParts(new Date(iso)).date;
 
 type DateRow = PlannedDate & {
   planStatus: string;
   proposedByMe?: boolean;
   steps?: string[];
   kind?: string;
+  awarded?: boolean;
+  myDone?: boolean;
+  partnerDone?: boolean;
 };
 
 type Board = { quests?: DateRow[]; dates?: DateRow[] };
 
-export function DatePlans({ partnerName }: { partnerName: string }) {
+export function DatePlans({ partnerName, active = true }: { partnerName: string; active?: boolean }) {
   const [board, setBoard] = useState<Board | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -23,8 +30,11 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
   const [hour, setHour] = useState(19);
   const [minute, setMinute] = useState(0);
 
+  const loadVersion = useRef(0);
   const load = useCallback(async () => {
+    const version = ++loadVersion.current;
     const { data, error } = await supabase().rpc('couple_board');
+    if (version !== loadVersion.current) return;
     if (error) {
       setMessage(error.message);
       return;
@@ -32,12 +42,30 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
     setBoard(data as Board);
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!active) return;
+    const refresh = () => { if (document.visibilityState === 'visible') void load(); };
+    void load();
+    const timer = window.setInterval(refresh, 5000);
+    window.addEventListener('date-plans-changed', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      ++loadVersion.current;
+      window.clearInterval(timer);
+      window.removeEventListener('date-plans-changed', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [active, load]);
 
   const agreed = (board?.quests ?? [])
-    .filter((row) => row.kind === 'date_night')
+    // A date both partners marked is finished. It leaves the Next date card.
+    .filter((row) => row.kind === 'date_night' && !datePlanFinished(row))
     .map((row) => ({ ...row, planStatus: 'agreed' }));
-  const upcoming = nextDate(agreed, new Date().toISOString());
+  const today = gameDayParts(new Date()).date;
+  // A date stays markable for its whole game day, even after its start time passes.
+  const tonight = agreed.find((row) => typeof row.dueAt === 'string' && dayOf(row.dueAt) === today) ?? null;
+  const upcoming = tonight ?? nextDate(agreed, new Date().toISOString());
+  const markOpen = Boolean(upcoming?.dueAt && dayOf(upcoming.dueAt) <= today);
   const waiting = (board?.dates ?? []).filter((row) => planState(row) === 'proposed');
   const declined = (board?.dates ?? []).filter((row) => planState(row) === 'declined');
 
@@ -67,6 +95,21 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
     await load();
   }
 
+  function timePicker(id: string) {
+    return (
+      <div className="couple-actions">
+        <label>Day<select className="field" value={weekday} onChange={(event) => setWeekday(Number(event.target.value))}>
+          {WEEKDAYS.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
+        </select></label>
+        <label>Time<input className="field" type="time" step={300} value={`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`} onChange={(event) => {
+          const [h, m] = event.target.value.split(':').map(Number);
+          if (Number.isInteger(h) && Number.isInteger(m)) { setHour(h); setMinute(m); }
+        }} /></label>
+        <button className="btn ghost" type="button" disabled={busy} onClick={() => void reschedule(id)}>Pick another time</button>
+      </div>
+    );
+  }
+
   return (
     <section aria-label="Next date">
       <article className="couple-card">
@@ -75,7 +118,17 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
           <>
             <p>{upcoming.title}</p>
             {upcoming.dueAt && <p className="muted">{new Date(upcoming.dueAt).toLocaleString()}</p>}
-            <button className="btn" type="button" disabled={busy} onClick={() => void mark(upcoming.id)}>Mark my part</button>
+            {upcoming.myDone && !upcoming.partnerDone
+              ? <p className="muted">You marked your part. Waiting for {partnerName}.</p>
+              : markOpen
+              ? <button className="btn" type="button" disabled={busy} onClick={() => void mark(upcoming.id)}>Mark my part</button>
+              : <p className="muted">You can mark it done on the day of the date.</p>}
+            {!upcoming.myDone && !upcoming.partnerDone && (
+              <details>
+                <summary>Reschedule date</summary>
+                {timePicker(upcoming.id)}
+              </details>
+            )}
           </>
         ) : <p className="muted">No agreed date yet.</p>}
       </article>
@@ -91,12 +144,7 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
                   <button className="btn ghost" type="button" disabled={busy} onClick={() => void respond(row.id, false)}>Decline</button>
                 </div>
               )}
-              <div className="couple-actions">
-                <label>Weekday<input className="field" type="number" min={1} max={7} value={weekday} onChange={(event) => setWeekday(Number(event.target.value))} /></label>
-                <label>Hour<input className="field" type="number" min={0} max={23} value={hour} onChange={(event) => setHour(Number(event.target.value))} /></label>
-                <label>Minute<input className="field" type="number" min={0} max={59} value={minute} onChange={(event) => setMinute(Number(event.target.value))} /></label>
-                <button className="btn ghost" type="button" disabled={busy} onClick={() => void reschedule(row.id)}>Pick another time</button>
-              </div>
+              {timePicker(row.id)}
             </div>
           ))}
         </article>

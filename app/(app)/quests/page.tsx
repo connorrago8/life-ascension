@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { CategoryBoard } from '../../../components/ascension/CategoryBoard';
 import { QuestScheduleBanner } from '../../../components/ascension/QuestScheduleBanner';
 import { SeasonEventCard } from '../../../components/events/SeasonEventCard';
+import { NewQuestForm } from '../../../components/quests/NewQuestForm';
 
 export default function QuestsPage() {
   return (
@@ -9,6 +10,7 @@ export default function QuestsPage() {
       <main className="wrap">
         <SeasonEventCard />
         <QuestScheduleBanner />
+        <NewQuestForm />
         <CategoryBoard />
       </main>
     </Suspense>

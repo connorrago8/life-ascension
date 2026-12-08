@@ -16,7 +16,7 @@ export function QuestDeck({ onReview, onEdit }: { onReview: (id: string) => void
           <button type="button" style={{ minWidth: 44, minHeight: 44 }} onClick={() => onEdit(card.id)}>Edit First</button>
         </article>
       ))}
-      <a href="/companion/quests?tab=inbox">Drafts & rewards</a>
+      <a href="/izzy/quests?tab=rewards">Secret rewards</a>
     </section>
   );
 }

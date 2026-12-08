@@ -22,7 +22,8 @@ test('companion connection remains available through account settings', () => {
   const page = read('app/(app)/companion/page.tsx');
   const nav = read('app/components/AppNav.tsx');
   const css = read('app/style.css');
-  assert.match(nav, /\{item\.label\}/);
+  assert.match(nav, /item\.label/);
+  assert.match(nav, /togetherLabel\(personal\)/);
   assert.match(read('lib/nav.ts'), /label: 'Izzy'/);
   assert.match(read('app/(app)/more/page.tsx'), /Relationship & invitations/);
   assert.match(read('components/AccountSettings.tsx'), /href="\/companion"/);

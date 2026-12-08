@@ -100,7 +100,8 @@ export function CompanionPassView({
   const [zoom, setZoom] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [filters, setFilters] = useState<{ state: 'all' | 'worn' | 'new' | 'unlocked' | 'locked'; wearSlot: string; query: string }>({ state: 'all', wearSlot: '', query: '' });
-  const items = wardrobe?.items ?? [];
+  // Seasonal event pieces without finished art stay off the grid until earned; the event card shows the goal.
+  const items = (wardrobe?.items ?? []).filter((item) => item.owned || !item.id.startsWith('evt-'));
   const worn = items.filter((item) => item.worn).map((item) => item.id);
   const fraction = wardrobe ? levelProgress(wardrobe.xp) : 0;
   const ordered = [...items].sort((a, b) => a.unlockLevel - b.unlockLevel || a.label.localeCompare(b.label));

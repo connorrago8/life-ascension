@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { trackTutorial } from '../../../lib/overlayGate';
 
 export type TutorialCard = {
   title: string;
@@ -27,6 +28,8 @@ export function Tutorial({
   lastCard?: ReactNode;
 }) {
   const titleId = useId();
+  // Level-up sheets wait until this tutorial closes.
+  useEffect(() => { trackTutorial(1); return () => trackTutorial(-1); }, []);
   const dialogRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const card = cards[index];

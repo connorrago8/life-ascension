@@ -86,7 +86,7 @@ const LEGACY_EXACT: Record<string, string> = {
 /** Old companion and together URLs resolve to the shared homes. Invite codes stay on the relationship page. */
 export function legacyDestination(pathname: string, search = ''): string | null {
   if (pathname === '/play/crypt' || pathname.startsWith('/play/crypt/')) return null;
-  if (pathname === '/together' || pathname.startsWith('/together/')) return '/quests?chip=together';
+  if (pathname === '/together' || pathname.startsWith('/together/')) return '/izzy';
   if (pathname === '/companion' || pathname === '/more/relationship') {
     const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
     const invite = params.get('invite')?.trim() ?? '';

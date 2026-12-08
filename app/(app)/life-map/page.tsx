@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { LIFE_MAP_PROMPTS, lifeMapText, milestoneProgress } from '../../../lib/lifeMap';
 import { supabase } from '../../../lib/supabase';
+import { visibleLevers } from '../../../lib/personalSetup';
+import { usePersonalSetup } from '../../../components/usePersonalSetup';
+import { useCompanionRole } from '../../../components/useCompanionRole';
 
 type Milestone = { id: string; title: string; condition: string | null; weight: number; done: boolean; evidence: string[] };
 type Fight = {
@@ -24,6 +27,8 @@ const fieldStyle = { width: '100%', minHeight: 48, marginTop: 6, boxSizing: 'bor
 const actionStyle = { minHeight: 44, marginTop: 8 };
 
 export default function LifeMapPage() {
+  const personal = usePersonalSetup();
+  const role = useCompanionRole();
   const [board, setBoard] = useState<Board | null>(null);
   const [levers, setLevers] = useState<Lever[]>([]);
   const [draft, setDraft] = useState(EMPTY);
@@ -192,7 +197,7 @@ export default function LifeMapPage() {
         <p className="eyebrow">ONLY YOU</p>
         <h2>Daily levers</h2>
         <ul>
-          {levers.map((lever) => (
+          {visibleLevers(levers, { personal, companion: role.mode === 'companion' }).map((lever) => (
             <li key={lever.key}>
               <strong>{lever.title}</strong>
               <p className="muted">{lever.description}</p>
