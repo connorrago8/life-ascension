@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-  detectImageType, fitWithin, isRewardPhotoPath, parseRewardForInstance, prepareRewardPhoto,
+  detectImageType, fitWithin, isRewardPhotoPath, newlyEarned, parseRewardStates, prepareRewardPhoto,
   REWARD_PHOTO_UPLOAD_MAX_BYTES, stripJpegMetadata,
 } from '../lib/rewardPhoto.ts';
 
@@ -69,11 +69,28 @@ test('browser shrink keeps the longest edge in bounds and never enlarges', () =>
   assert.deepEqual(fitWithin(800, 600, 2048), { width: 800, height: 600 });
 });
 
-test('a locked reward carries no words, id or photo flag', () => {
-  assert.deepEqual(parseRewardForInstance({ state: 'locked', body: 'secret', id: 'x', hasPhoto: true }), { state: 'locked' });
-  assert.deepEqual(parseRewardForInstance(null), { state: 'none' });
-  assert.deepEqual(parseRewardForInstance({ state: 'earned', id: 'r1', body: '', hasPhoto: true }), { state: 'earned', id: 'r1', body: '', hasPhoto: true });
-  assert.deepEqual(parseRewardForInstance({ state: 'offered', id: 'r1', body: 'x' }), { state: 'none' });
+test('a locked reward carries no words, id, title or photo flag', () => {
+  const states = parseRewardStates([
+    { instanceId: 'i1', state: 'locked', body: 'secret', id: 'r1', hasPhoto: true, questTitle: 'Dishes' },
+    { instanceId: 'i2', state: 'earned', id: 'r2', body: '', hasPhoto: true, earnedAt: '2026-12-08T10:00:00Z', questTitle: 'Vacuum' },
+    { instanceId: 'i3', state: 'offered', id: 'r3' },
+    { state: 'locked' },
+  ]);
+  assert.deepEqual(states.i1, { instanceId: 'i1', state: 'locked' });
+  assert.equal(states.i2.hasPhoto, true);
+  assert.equal(states.i3, undefined);
+  assert.deepEqual(Object.keys(states), ['i1', 'i2']);
+  assert.deepEqual(parseRewardStates(null), {});
+});
+
+test('the reveal plays for a reward that just opened or is new and unseen, once', () => {
+  const now = Date.parse('2026-12-08T12:00:00Z');
+  const earned = { instanceId: 'i2', state: 'earned', id: 'r2', earnedAt: '2026-12-08T11:59:00Z' };
+  assert.equal(newlyEarned({ i2: earned }, new Set(['i2']), [], now)?.id, 'r2');
+  assert.equal(newlyEarned({ i2: earned }, new Set(), [], now)?.id, 'r2');
+  assert.equal(newlyEarned({ i2: earned }, new Set(['i2']), ['r2'], now), null);
+  assert.equal(newlyEarned({ i2: { ...earned, earnedAt: '2026-11-01T00:00:00Z' } }, new Set(), [], now), null);
+  assert.equal(newlyEarned({ i1: { instanceId: 'i1', state: 'locked' } }, new Set(['i1']), [], now), null);
 });
 
 test('the photo route runs as the signed in person and never uses the service role', () => {
@@ -86,15 +103,17 @@ test('the photo route runs as the signed in person and never uses the service ro
   assert.match(route, /status: 401|, 401\)/);
 });
 
-test('the recipient card and history never ask for a photo before the server allows it', () => {
+test('the board shows only a generic mystery card until the server opens the reward', () => {
   const card = read('components/rewards/IzzyReward.tsx');
-  assert.match(card, /companion_reward_for_instance/);
-  assert.match(card, /state === 'locked'/);
-  // Locked branch must not render a photo.
-  const locked = card.slice(card.indexOf("reward.state === 'locked'"), card.indexOf('const visible'));
-  assert.doesNotMatch(locked, /RewardPhotoView|<img|hasPhoto/);
-  assert.match(read('components/quests/PersonalQuestBoard.tsx'), /<IzzyReward instanceId=\{instance\.id\}/);
+  assert.match(card, /companion_my_reward_states/);
+  const mystery = card.slice(card.indexOf('export function MysteryCard'), card.indexOf('/** The reveal moment'));
+  assert.doesNotMatch(mystery, /RewardPhotoView|<img|hasPhoto|body|photo/i);
+  const board = read('components/ascension/CategoryBoard.tsx');
+  assert.match(board, /state === 'locked' && <MysteryCard \/>/);
+  assert.match(board, /<RewardRevealDialog reward=\{rewardStates\.reveal\}/);
   assert.match(read('app/(app)/more/rewards/page.tsx'), /<RewardHistory \/>/);
+  const sql = read('supabase/migrations/202612090030_reward_states.sql');
+  assert.match(sql, /jsonb_build_object\('instanceId', x\.instance_id, 'state', 'locked'\)/);
 });
 
 test('the picker is for the sender and previews locally', () => {

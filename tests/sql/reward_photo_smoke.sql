@@ -80,6 +80,7 @@ begin
   execute 'set local role authenticated';
   assert public.companion_reward_for_instance((placed->>'instanceId')::uuid) = '{"state":"locked"}'::jsonb, 'locked card only';
   assert public.companion_reward_photo_path(reward) is null, 'no path before completion';
+  assert public.companion_my_reward_states() = jsonb_build_array(jsonb_build_object('instanceId', placed->>'instanceId', 'state', 'locked')), 'states say only locked: ' || public.companion_my_reward_states()::text;
   assert not public.reward_photo_readable(p1), 'not readable before completion';
   assert public.companion_my_rewards() = '[]'::jsonb, 'nothing earned';
   assert position(p1 in public.companion_state()::text) = 0, 'board hides the path';
@@ -106,6 +107,7 @@ begin
   assert public.companion_reward_for_instance((placed->>'instanceId')::uuid) = '{"state":"none"}'::jsonb;
   assert public.companion_reward_photo_path(reward) is null;
   assert not public.reward_photo_readable(p1);
+  assert public.companion_my_reward_states() = '[]'::jsonb, 'outsider has no reward states';
   if has_storage then
     assert (select count(*) from storage.objects where bucket_id = 'reward-photos') = 0, 'outsider sees no file';
     begin
@@ -127,6 +129,7 @@ begin
   seen := public.companion_reward_for_instance((placed->>'instanceId')::uuid);
   assert seen->>'state' = 'earned' and (seen->>'hasPhoto')::boolean, seen::text;
   assert public.companion_reward_photo_path(reward) = p1, 'path after completion';
+  assert (public.companion_my_reward_states()->0->>'state') = 'earned' and (public.companion_my_reward_states()->0->>'hasPhoto')::boolean, 'states open after completion';
   assert public.reward_photo_readable(p1);
   assert (public.companion_my_rewards()->0->>'hasPhoto')::boolean;
   if has_storage then
