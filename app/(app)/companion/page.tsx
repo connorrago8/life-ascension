@@ -476,18 +476,31 @@ export default function CompanionPage() {
               }}>Copy link</button>
             </div>
           )}
-          <div className="companion-actions">
-            <button className="btn ghost" type="button" disabled={busy} onClick={() => void run(async () => {
-              const { error } = await supabase().rpc('companion_revoke', { p_bond: board.bond!.id });
-              fail(error);
-            })}>Revoke</button>
-          </div>
           {board.bond.status === 'active' && board.bond.role === 'inviter' && (
             <details>
               <summary>Izzy's profile</summary>
               <PartnerIzzyProfile />
             </details>
           )}
+        </section></details>
+      )}
+      {board?.bond && board.bond.status !== 'revoked' && (
+        <details className="together-disclosure together-danger" data-testid="disconnect-section"><summary>Disconnect</summary><section className="panel companion-card">
+          <p className="muted">{board.bond.status === 'pending'
+            ? 'Cancel this invitation. The code stops working right away.'
+            : 'End the connection. You both stop seeing each other’s quests and progress. Your own progress stays.'}</p>
+          <div className="companion-actions">
+            <button className="btn ghost" type="button" disabled={busy} onClick={() => {
+              const message = board.bond!.status === 'pending'
+                ? 'Cancel this invitation?'
+                : 'End the connection? You will both stop seeing each other’s quests and progress.';
+              if (!window.confirm(message)) return;
+              void run(async () => {
+                const { error } = await supabase().rpc('companion_revoke', { p_bond: board.bond!.id });
+                fail(error);
+              });
+            }}>{board.bond.status === 'pending' ? 'Cancel invitation' : 'End connection'}</button>
+          </div>
         </section></details>
       )}
       {board?.bond?.status === 'active' && board.bond.role === 'companion' && (

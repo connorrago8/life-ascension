@@ -29,7 +29,8 @@ export function AdventurerCosmeticTrack({ level, wornIds = EMPTY_WORN, onWornCha
   const [levelUp, setLevelUp] = useState<number | null>(null);
   const worn = new Set(wornIds);
   // Categorized unlocks.
-  const cosmeticRows = ADVENTURER_COSMETICS.map((item) => ({
+  // Seasonal pieces are granted by events, not by level, and none has finished art yet, so they stay off the grid unless worn.
+  const cosmeticRows = ADVENTURER_COSMETICS.filter((item) => item.grantKind !== 'event' || worn.has(item.id)).map((item) => ({
     ...item,
     wearSlot: WEAR_SLOT_BY_ID.adventurer[item.id]?.wearSlot,
     owned: item.unlockLevel <= level,
