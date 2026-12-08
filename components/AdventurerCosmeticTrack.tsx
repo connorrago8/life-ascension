@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { ADVENTURER_COSMETICS, type AdventurerCosmetic } from '../lib/adventurerCosmetics';
-import { WEAR_SLOT_BY_ID, WEAR_SLOT_LABEL, WEAR_SLOTS, piecesReplaced } from '../lib/cosmeticLayers';
+import { WEAR_SLOT_BY_ID, WEAR_SLOT_LABEL, piecesReplaced } from '../lib/cosmeticLayers';
 import { RarityBadge } from './wardrobe/RarityBadge';
 import { WardrobeFilters } from './wardrobe/WardrobeFilters';
+import { WardrobeCategoryTabs, useWardrobeCategory } from './wardrobe/WardrobeCategoryTabs';
+import { wardrobeCategoryOf, wardrobeCategoryTabs } from '../lib/wardrobeCategories';
 import { filterItems, stateCopy } from '../lib/wardrobeView';
 import { supabase } from '../lib/supabase';
 import { CosmeticLevelUp } from './CosmeticLevelUp';
@@ -26,6 +28,17 @@ export function AdventurerCosmeticTrack({ level, wornIds = EMPTY_WORN, onWornCha
   const [error, setError] = useState('');
   const [levelUp, setLevelUp] = useState<number | null>(null);
   const worn = new Set(wornIds);
+  // Categorized unlocks.
+  const cosmeticRows = ADVENTURER_COSMETICS.map((item) => ({
+    ...item,
+    wearSlot: WEAR_SLOT_BY_ID.adventurer[item.id]?.wearSlot,
+    owned: item.unlockLevel <= level,
+    worn: worn.has(item.id),
+    fresh: false,
+  }));
+  const tabs = wardrobeCategoryTabs(cosmeticRows);
+  const [activeCategory, setActiveCategory] = useWardrobeCategory(tabs);
+  const categoryLabel = tabs.find((tab) => tab.id === activeCategory)?.label ?? 'Cosmetics';
   const [filters, setFilters] = useState<{ state: 'all' | 'worn' | 'new' | 'unlocked' | 'locked'; wearSlot: string; query: string }>({ state: 'all', wearSlot: '', query: '' });
 
   useEffect(() => {
@@ -101,27 +114,23 @@ export function AdventurerCosmeticTrack({ level, wornIds = EMPTY_WORN, onWornCha
           <WardrobeToggles />
           <h2 className="cq-section">Cosmetics</h2>
           <p className="muted">Unlock a new piece every 2 levels. Cosmetics never change stats.</p>
+          <WardrobeCategoryTabs tabs={tabs} active={activeCategory} onSelect={setActiveCategory} panelId="adventurer-unlock-panel" />
           <WardrobeFilters
             state={filters.state}
             wearSlot={filters.wearSlot}
             query={filters.query}
-            slots={WEAR_SLOTS.map((slot) => ({ id: slot.wearSlot, label: slot.label }))}
+            slots={[]}
             onChange={setFilters}
           />
+          <h3 className="cq-section">{categoryLabel}</h3>
           {readOnly && <p className="muted">Preview only. Nothing here is saved.</p>}
-      <ul className="cq-track">
-        {filterItems(ADVENTURER_COSMETICS.map((item) => ({
-          ...item,
-          wearSlot: WEAR_SLOT_BY_ID.adventurer[item.id]?.wearSlot,
-          owned: item.unlockLevel <= level,
-          worn: worn.has(item.id),
-          fresh: false,
-        })), filters).map((item) => {
+      <ul className="cq-track" id="adventurer-unlock-panel" role="tabpanel" aria-label={categoryLabel}>
+        {filterItems(cosmeticRows.filter((item) => wardrobeCategoryOf(item) === activeCategory), filters).map((item) => {
           const owned = item.owned === true;
           const isWorn = item.worn === true;
           const full = ADVENTURER_COSMETICS.find((row) => row.id === item.id)!;
           return (
-            <li key={item.id} className={owned ? 'cq-tier is-owned' : 'cq-tier'}>
+            <li key={item.id} className={owned ? 'cq-tier is-owned' : 'cq-tier is-locked'}>
               <span className="cq-tier-level">L{item.unlockLevel}</span>
               <div>
                 <strong>{item.label}</strong>

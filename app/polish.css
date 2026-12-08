@@ -81,3 +81,57 @@
 .new-quest-toggle { width: 100%; min-height: 44px; }
 .new-quest-form { display: grid; gap: 8px; margin-top: 8px; }
 .partner-quests .companion-quest form { margin-top: 8px; }
+
+/* Categorized unlocks: sticky chip row on the wardrobe. */
+.wardrobe-cats {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 8px 2px;
+  margin: 10px -2px 4px;
+  background: rgba(6, 7, 9, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.wardrobe-cats::-webkit-scrollbar { display: none; }
+.wardrobe-cat {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #2c313a;
+  background: #12151a;
+  color: #c9ced6;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.wardrobe-cat[aria-selected="true"] {
+  border-color: var(--gold, #c9a227);
+  color: #fff;
+  background: rgba(201, 162, 39, 0.14);
+}
+.wardrobe-cat:focus-visible { outline: 2px solid var(--cyan, #37d5e6); outline-offset: 2px; }
+.wardrobe-cat-count {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: #9aa3ae;
+}
+.wardrobe-cat[aria-selected="true"] .wardrobe-cat-count { color: var(--gold, #c9a227); }
+
+/* Locked pieces read as locked: dimmed, dashed edge, no glow. */
+.cq-tier.is-locked {
+  opacity: 0.62;
+  border-style: dashed;
+  box-shadow: none;
+}
+.cq-tier.is-locked .cq-tier-level { color: #6d7580; }
