@@ -9,7 +9,8 @@ export function responseFor(page, endpoint, method = 'POST') {
     response.request().method() === method,
   ).then(async response => {
     assert.ok(response.ok(), 'Unexpected TEST response for ' + endpoint);
-    return response.json();
+    const body = await response.text();
+    return body ? JSON.parse(body) : null;
   });
 }
 
@@ -107,8 +108,11 @@ export const trials = [
     const row = connor.getByRole('listitem').filter({ has: connor.getByText(title, { exact: true }) });
     await button(row, 'Complete').click();
     await status(connor, /complete\. \+\d+ XP/);
-    await connor.reload();
-    await connor.getByRole('heading', { name: 'Your board' }).waitFor();
+    const [questRows] = await Promise.all([
+      responseFor(connor, 'quests', 'GET'),
+      connor.reload(),
+    ]);
+    assert.ok(questRows.some(quest => quest.title === title), 'Personal quest missing after reload');
     assert.ok(await xp(connor) > before, 'Personal completion must increase owner XP');
     assert.equal(await xp(izzy, true), partner, 'Partner XP changed');
   }],
@@ -134,7 +138,7 @@ export const trials = [
       await plan.getByLabel('Say it in one line').fill(activity + ' ' + tag + ' Friday at 7 pm');
       await button(plan, 'Plan it').click();
       const offer = plan.getByRole('region', { name: 'Date night plan' });
-      const title = await offer.getByRole('heading').innerText();
+      const title = await offer.getByRole('heading', { name: new RegExp(activity, 'i') }).innerText();
       assert.equal(await offer.getByRole('listitem').count(), 1, 'Expected a single-activity date');
       await button(offer, 'Propose this night').click();
       await status(offer, /Planning earns no XP/);
@@ -267,11 +271,10 @@ export const trials = [
     const worn = wardrobe => wardrobe.items.filter(entry => entry.worn).map(entry => entry.id).sort();
     try {
       await equipment();
-      const [ownerReceipt] = await Promise.all([
+      await Promise.all([
         responseFor(connor, 'rpc/equip_earned_armor'),
         button(connor, 'Equip Ashen Hood').click(),
       ]);
-      assert.ok(ownerReceipt === null || typeof ownerReceipt === 'object');
       const ownerAfter = await ownerGear();
       assert.ok(ownerAfter.equippedItemIds.includes(hood));
       assert.deepEqual(worn(await companionGear()), worn(companionBefore), 'Owner equipment changed companion gear');

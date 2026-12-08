@@ -455,7 +455,7 @@ export default function CompanionPage() {
       </div>
       {connected && board?.bond && <>
         <div className="together-panel" hidden={hubTab !== 'Dates'}>
-          <DatePlans partnerName={sendTo} />
+          <DatePlans partnerName={sendTo} active={hubTab === 'Dates'} />
           <DatePlanner partnerName={sendTo} compact />
         </div>
         <div className="together-panel" hidden={hubTab !== 'Goals'}><GoalsPanel compact /></div>
