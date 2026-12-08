@@ -52,3 +52,9 @@ Trial 1’s reload wait, tutorial dismissal, response retry, and Preview share s
 ### Notes
 - Trial 8 needs a Sunday run, or a clock-independent test hook, to cover the recap payload.
 - Trials that need fixtures (5, 8) expect: a shared couple quest one heart-credit short, and finance/health/specialist markers on the Connor account (synthetic, TEST only).
+
+
+## Follow-up status (2026-12-08)
+
+- Current branch head and harness fix commit: `395146eaff51ecdf705e5c1cf0dab109d9928c2e`. No hosted Trial 8 result is claimed for this follow-up SHA.
+- Run Trial 8 recap on Sunday, December 13, after 5 AM CT with `LA_TRIALS=8`; record the exact tested SHA and recap outcome here. The Sunday-only gate means it cannot be verified before then.
