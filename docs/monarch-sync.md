@@ -12,6 +12,10 @@ Life Ascension receives Monarch transactions through its existing Finance import
 
 Vercel cron configuration registers a daily call at 12:15 UTC. Vercel schedules cron on production deployments, so the synthetic Preview lane must be invoked manually. The route is inert outside an explicitly configured Preview with the TEST project. The production import flow and workflows are unchanged.
 
+## TEST rollback
+
+Disable `MONARCH_SYNC_TEST_FIXTURE` on the Preview before rolling back. Apply `supabase/rollbacks/202612080070_monarch_sync_status_down.sql` through the reviewed TEST migration process. The rollback removes the sync status history and leaves imported transactions and Finance import tokens in place.
+
 ## Data and reporting
 
 The last sync report covers the posted transactions in that pull. It separates spending, transfers in and out, card payments, and sportsbook deposits and withdrawals by source category. It uses the source's normalized convention of negative outflows and positive inflows. It reports debt change only when the source provides comparable current and previous balance snapshots. Without those snapshots, Finance shows “No balance data.” The cron response returns only a status.

@@ -3,8 +3,7 @@
 - Branch `codex/monarch-sync-20261208`, [draft PR #160](https://github.com/connorrago8/life-ascension/pull/160).
 - Branch head before this handoff `f771ed01b900ec76b6e077789e4e124dce68427a`. The tested implementation was `829704a68df51506aa84c8831dda1840da3b4a95`; the intervening Treasury handoff changes were documentation only.
 - Local passes: 916 unit tests, guarded Preview build and bundle scan, cron authorization and disabled-mode check, and the disposable PostgreSQL smoke for repeats, pending-to-posted updates, account privacy, and preservation of the last good result.
-- Hosted TEST results remain unreported. Use the [runbook](../../monarch-sync.md) for the five checks: repeat imports, pending-to-posted update, Izzy privacy, solo privacy, and failure preserving the last good result.
-- Next: record the hosted results here. For any failure, include the tested SHA, expected behavior, and a sanitized error or reproduction. Fix and rerun on this branch.
+- Hosted results are recorded below. See the [runbook](../../monarch-sync.md) for setup and rollback instructions.
 - Use synthetic data and disposable TEST accounts. Credentials and real financial data stay out of handoff files. See the [Treasury handoff](../../treasury-handoff.md) for follow-on work.
 
 ## Hosted TEST results (Grok, 2026-12-08)
@@ -32,7 +31,7 @@
 
 ### Migration
 - Applied to TEST only: `supabase/migrations/202612080070_monarch_sync_status.sql` (new table `finance_monarch_sync_status` with RLS, new function `record_finance_monarch_sync`, grant execute on existing `finance_caller_is_companion()` to `authenticated`).
-- The PR has no rollback file. Suggest adding one. A rollback would drop `public.record_finance_monarch_sync(text,timestamptz,text,integer,integer,jsonb)`, drop `public.finance_monarch_sync_status`, and revoke execute on `public.finance_caller_is_companion()` from `authenticated`.
+- Follow-up: added `supabase/rollbacks/202612080070_monarch_sync_status_down.sql`. It removes sync status history and the migration’s database objects and grant. Imported finance transactions and tokens remain in place.
 
 ### Design notes
 - `record_finance_monarch_sync` is granted to `anon`, so the finance import token hash is the only credential protecting writes to sync status. The function checks the hash and rejects invalid/revoked tokens.
@@ -44,4 +43,6 @@
 - The fixture flag is currently `sign_in_required`, so every Preview for this branch builds with that fixture (crons do not run on Preview).
 - Cleanup: the synthetic transaction row and the synthetic sync status row were deleted from TEST.
 
-Next: add the rollback file, decide on the two design notes, and re-run `source_failed` if wanted.
+The repeat-batch counts describe the latest successful run, so “0 added · 0 updated” is accurate. No UI change was required for this follow-up.
+
+- Follow-up local check: PostgreSQL 16 rollback, repeated rollback, migration reapply, and the Monarch smoke all passed.
