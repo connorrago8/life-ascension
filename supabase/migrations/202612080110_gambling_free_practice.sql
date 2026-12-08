@@ -49,7 +49,10 @@ begin
     where owner_id = v_owner order by statement_day desc limit 1;
   if not found then return jsonb_build_object('status', 'ready', 'can_schedule', true); end if;
 
-  if v_row.awarded_at is not null then
+  if v_row.awarded_at is not null or exists (
+    select 1 from public.finance_xp_awards a where a.owner_id = v_owner
+      and a.rule_id = 'gambling_practice' and a.period_key = v_row.week_start::text and a.fingerprint = 'verified'
+  ) then
     v_status := 'complete';
   elsif v_row.statement_day >= v_today then
     v_status := 'scheduled';
@@ -75,7 +78,9 @@ begin
     returning id into v_instance;
     v_receipt := public.set_quest_instance_status_v2(v_instance, 'complete');
     v_xp := coalesce((v_receipt->>'xp_awarded')::integer, 0);
-    if v_xp <= 0 then raise exception 'Practice XP was not confirmed'; end if;
+    if v_xp <= 0 or public.finance_grant_award(v_owner, 'gambling_practice', v_row.week_start::text, 'verified', v_xp) <> v_xp then
+      raise exception 'Practice XP was not confirmed';
+    end if;
     update public.finance_gambling_practice set instance_id = v_instance, awarded_at = pg_catalog.now()
     where owner_id = v_owner and week_start = v_row.week_start;
     v_status := 'complete';

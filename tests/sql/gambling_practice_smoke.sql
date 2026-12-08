@@ -46,6 +46,13 @@ begin
   assert v_award > 0;
   assert (public.finance_gambling_practice_check()->>'xp_awarded')::integer = 0;
   assert public.lifetime_xp_total(v_owner) = v_before + v_award;
+  -- A rollback removes practice state. The award receipt must still prevent a second payout.
+  delete from public.finance_gambling_practice where owner_id = v_owner;
+  insert into public.finance_gambling_practice(owner_id, week_start, statement_day)
+  values (v_owner, v_week, v_day);
+  v_result := public.finance_gambling_practice_check();
+  assert v_result->>'status' = 'complete' and (v_result->>'xp_awarded')::integer = 0;
+  assert public.lifetime_xp_total(v_owner) = v_before + v_award;
 
   execute 'set local role authenticated';
   perform set_config('request.jwt.claim.sub', v_solo::text, true);
