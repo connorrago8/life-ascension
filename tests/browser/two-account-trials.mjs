@@ -126,4 +126,54 @@ export const trials = [
       assert.ok(await xp(recipient, !senderIsCompanion) > recipientXP, 'Assignee XP did not increase');
     }
   }],
+  ['Date proposal, acceptance, decline and rescheduling', async ({ connor, izzy, tag }) => {
+    await Promise.all([hub(connor, 'Dates'), hub(izzy, 'Dates')]);
+
+    async function propose(activity) {
+      const plan = connor.getByRole('region', { name: 'Plan a date' });
+      await plan.getByLabel('Say it in one line').fill(activity + ' ' + tag + ' Friday at 7 pm');
+      await button(plan, 'Plan it').click();
+      const offer = plan.getByRole('region', { name: 'Date night plan' });
+      const title = await offer.getByRole('heading').innerText();
+      assert.equal(await offer.getByRole('listitem').count(), 1, 'Expected a single-activity date');
+      await button(offer, 'Propose this night').click();
+      await status(offer, /Planning earns no XP/);
+      return title;
+    }
+    function waiting(page, title) {
+      return page.getByRole('article', { name: 'Waiting' }).getByText(title, { exact: true }).locator('..');
+    }
+
+    const title = await propose('Coffee');
+    // Izzy was already viewing Dates. Seeing the proposal cannot rely on navigation.
+    await button(waiting(izzy, title), 'Accept').click();
+    await status(izzy, /Date agreed/);
+    const declined = await propose('A museum visit');
+    await button(waiting(izzy, declined), 'Decline').click();
+    await status(izzy, /Declined\. No penalty/);
+
+    const next = connor.getByRole('article').filter({ has: connor.getByRole('heading', { name: 'Next date', exact: true }) });
+    await next.getByText(title, { exact: true }).waitFor();
+    await next.getByText('Reschedule date', { exact: true }).click();
+    await next.getByLabel('Day', { exact: true }).selectOption('6');
+    await next.getByLabel('Time', { exact: true }).fill('20:25');
+    await button(next, 'Pick another time').click();
+    await button(waiting(izzy, title), 'Accept').click();
+    await status(izzy, /Date agreed/);
+
+    const dates = [];
+    for (const page of [connor, izzy]) {
+      const [board] = await Promise.all([responseFor(page, 'rpc/couple_board'), hub(page, 'Dates')]);
+      const accepted = board.quests.find(quest => quest.title === title);
+      assert.ok(accepted?.dueAt, 'Accepted date was not persisted');
+      dates.push(accepted.dueAt);
+      await page.locator('summary').filter({ hasText: /^Declined$/ }).click();
+      await page.getByText(declined, { exact: true }).waitFor();
+    }
+    assert.equal(dates[0], dates[1]);
+    const time = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'America/Chicago', weekday: 'long', hour: '2-digit', minute: '2-digit',
+    }).format(new Date(dates[0]));
+    assert.match(time, /Saturday.*20:25/);
+  }],
 ];

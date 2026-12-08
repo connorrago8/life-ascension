@@ -22,7 +22,7 @@ type DateRow = PlannedDate & {
 
 type Board = { quests?: DateRow[]; dates?: DateRow[] };
 
-export function DatePlans({ partnerName }: { partnerName: string }) {
+export function DatePlans({ partnerName, active = true }: { partnerName: string; active?: boolean }) {
   const [board, setBoard] = useState<Board | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -40,11 +40,18 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
   }, []);
 
   useEffect(() => {
+    if (!active) return;
+    const refresh = () => { if (document.visibilityState === 'visible') void load(); };
     void load();
-    const refresh = () => { void load(); };
+    const timer = window.setInterval(refresh, 5000);
     window.addEventListener('date-plans-changed', refresh);
-    return () => window.removeEventListener('date-plans-changed', refresh);
-  }, [load]);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('date-plans-changed', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [active, load]);
 
   const agreed = (board?.quests ?? [])
     // A date both partners marked is finished. It leaves the Next date card.
@@ -84,6 +91,21 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
     await load();
   }
 
+  function timePicker(id: string) {
+    return (
+    <div className="couple-actions">
+      <label>Day<select className="field" value={weekday} onChange={(event) => setWeekday(Number(event.target.value))}>
+        {WEEKDAYS.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
+      </select></label>
+      <label>Time<input className="field" type="time" step={300} value={`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`} onChange={(event) => {
+        const [h, m] = event.target.value.split(':').map(Number);
+        if (Number.isInteger(h) && Number.isInteger(m)) { setHour(h); setMinute(m); }
+      }} /></label>
+      <button className="btn ghost" type="button" disabled={busy} onClick={() => void reschedule(id)}>Pick another time</button>
+    </div>
+    );
+  }
+
   return (
     <section aria-label="Next date">
       <article className="couple-card">
@@ -97,6 +119,12 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
               : markOpen
               ? <button className="btn" type="button" disabled={busy} onClick={() => void mark(upcoming.id)}>Mark my part</button>
               : <p className="muted">You can mark it done on the day of the date.</p>}
+            {!upcoming.myDone && !upcoming.partnerDone && (
+              <details>
+                <summary>Reschedule date</summary>
+                {timePicker(upcoming.id)}
+              </details>
+            )}
           </>
         ) : <p className="muted">No agreed date yet.</p>}
       </article>
@@ -112,16 +140,7 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
                   <button className="btn ghost" type="button" disabled={busy} onClick={() => void respond(row.id, false)}>Decline</button>
                 </div>
               )}
-              <div className="couple-actions">
-                <label>Day<select className="field" value={weekday} onChange={(event) => setWeekday(Number(event.target.value))}>
-                  {WEEKDAYS.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
-                </select></label>
-                <label>Time<input className="field" type="time" step={300} value={`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`} onChange={(event) => {
-                  const [h, m] = event.target.value.split(':').map(Number);
-                  if (Number.isInteger(h) && Number.isInteger(m)) { setHour(h); setMinute(m); }
-                }} /></label>
-                <button className="btn ghost" type="button" disabled={busy} onClick={() => void reschedule(row.id)}>Pick another time</button>
-              </div>
+              {timePicker(row.id)}
             </div>
           ))}
         </article>
