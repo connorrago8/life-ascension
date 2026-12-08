@@ -131,6 +131,7 @@ begin
   execute 'reset role';
   select count(*) into before_c2 from public.xp_ledger;
   select count(*) into before_i2 from public.companion_xp_ledger;
+  update public.couple_quests set due_at = pg_catalog.now() where id = night;
   execute 'set local role authenticated';
   perform set_config('request.jwt.claim.sub', connor::text, true);
   perform public.couple_quest_mark(night);
@@ -148,7 +149,7 @@ begin
     perform public.couple_quest_mark(night);
     raise exception 'proposed date was marked';
   exception when others then
-    if sqlerrm <> 'Date not agreed yet' then raise; end if;
+    if sqlerrm <> 'This date is not agreed yet.' then raise; end if;
   end;
   perform set_config('request.jwt.claim.sub', izzy::text, true);
   perform public.couple_date_respond(night, false);
