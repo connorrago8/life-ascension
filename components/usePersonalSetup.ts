@@ -8,7 +8,7 @@ const KEY = 'la-personal-setup-v1';
 
 function readCache(): { userId: string; personal: boolean } | null {
   try {
-    const raw = window.sessionStorage.getItem(KEY);
+    const raw = window.localStorage.getItem(KEY);
     const parsed = raw ? JSON.parse(raw) : null;
     return parsed && typeof parsed.userId === 'string' && typeof parsed.personal === 'boolean' ? parsed : null;
   } catch { return null; }
@@ -29,7 +29,7 @@ export function usePersonalSetup(): PersonalSetup {
         if (cached?.userId === userId && active) setPersonal(cached.personal);
         const result = await client.from('account_setup').select('personal_setup').eq('owner_id', userId).maybeSingle();
         const next = personalSetupFrom(result as { data: { personal_setup?: boolean } | null; error: unknown });
-        try { window.sessionStorage.setItem(KEY, JSON.stringify({ userId, personal: next })); } catch { /* private mode */ }
+        try { window.localStorage.setItem(KEY, JSON.stringify({ userId, personal: next })); } catch { /* private mode */ }
         if (active) setPersonal(next);
       } catch {
         if (active) setPersonal(true);

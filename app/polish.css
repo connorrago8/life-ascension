@@ -135,3 +135,23 @@
   box-shadow: none;
 }
 .cq-tier.is-locked .cq-tier-level { color: #6d7580; }
+
+/* The floating status pill sits just above the bottom nav and used to cover the right end of the
+   wardrobe tab row on phones. While that row is on screen the pill steps aside; it is back on every other page. */
+@media (max-width: 719px) {
+  .shell:has(.wardrobe-cats) .nav-status-slot { display: none; }
+  .shell:has(.wardrobe-cats) .shell-main { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+}
+
+/* Quest board placeholder while the board loads (no empty sections flash in). */
+.ascension-skeleton { display: grid; gap: 10px; margin: 12px 0; }
+.ascension-skeleton span {
+  display: block;
+  height: 64px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #14171c 0%, #1b1f26 50%, #14171c 100%);
+  background-size: 200% 100%;
+  animation: ascension-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes ascension-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .ascension-skeleton span { animation: none; } }

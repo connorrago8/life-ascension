@@ -59,6 +59,9 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
   const personal = usePersonalSetup();
   // Lights Out, payday checks and payment sync are Connor's personal setup. Clean accounts skip them.
   const owner = role.status === 'ready' && role.mode === 'adventurer' && personal === true;
+  // Hold the first load until the account flag is known, so Lights Out and payday rows arrive with the board instead of popping in.
+  const flagReady = role.status === 'ready' && (personal !== null || role.mode === 'signed-out');
+  const [loaded, setLoaded] = useState(false);
   const [sleepReceipt, setSleepReceipt] = useState<string | null>(null);
   const [paymentComplete, setPaymentComplete] = useState<boolean | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
@@ -96,6 +99,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
       setSleepReceipt(null);
       setPaymentComplete(null);
       setMessage('Sign in to see your quests.');
+      setLoaded(true);
       return;
     }
     const nights = healthRecordWindow(gameDay);
@@ -124,6 +128,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     if (sequence !== loadSequence.current) return;
     if (questsResult.error || dayResult.error || weekResult.error || openResult.error) {
       setMessage('Quests could not load. Your progress is unchanged.');
+      setLoaded(true);
       return;
     }
     const nightsRecorded = new Set((nightResults?.[0].data ?? []).map((row) => row.game_day));
@@ -212,10 +217,12 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
       });
     }
     setRows(dropConfirmedRows(next, confirmedRows.current));
+    setLoaded(true);
     if (!preserveMessage) { setMessage(''); setMessageCategory(null); }
   }, [only, owner]);
 
   useEffect(() => {
+    if (!flagReady) return;
     const refresh = () => { if (!document.hidden) void load(); };
     refresh();
     document.addEventListener('visibilitychange', refresh);
@@ -229,7 +236,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
       window.removeEventListener('finance-verified', refresh);
       window.removeEventListener('quest-created', refresh);
     };
-  }, [load]);
+  }, [load, flagReady]);
 
   function requestId(key: string) {
     const existing = requests.current.get(key);
@@ -358,7 +365,12 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
       {!only && <header className="workspace-heading"><div><p className="eyebrow">QUESTS</p><h1>Your board</h1></div></header>}
       {only && <header className="workspace-heading"><div><p className="eyebrow">{categories[0]?.label.toUpperCase()}</p><h1>{categories[0]?.label}</h1></div></header>}
       {message && !messageCategory && <p className="message" role="status">{message}</p>}
-      {categories.map((category) => {
+      {!loaded && (
+        <div className="ascension-skeleton" role="status" aria-busy="true" aria-label="Loading quests">
+          <span /><span /><span />
+        </div>
+      )}
+      {loaded && categories.map((category) => {
         const ranked = prioritizeQuests(rows.filter((row) => row.category === category.id && row.place !== 'missed'), today, limit);
         if (!only && personal === false && PERSONAL_SECTIONS.has(category.id) && ranked.length === 0) return null;
         const items = category.id === 'finance' ? ranked.slice(0, 3) : ranked;
@@ -405,6 +417,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
           </details>
         );
       })}
+      {loaded && (
       <details className="ascension-section" data-accent="muted">
         <summary>Missed ({missed.length})</summary>
         {missed.length === 0 && <p className="muted">No missed one-off quests.</p>}
@@ -424,6 +437,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
           ))}
         </ul>
       </details>
+      )}
     </div>
   );
 }
