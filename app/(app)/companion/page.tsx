@@ -182,7 +182,8 @@ export default function CompanionPage() {
     const key = which === 'izzy' ? IZZY_TUTORIAL_STORAGE_KEY : 'life-ascension-tutorial-connor';
     localStorage.setItem(key, board.userId);
     const patch = which === 'izzy' ? { izzy_seen_at: new Date().toISOString() } : { connor_tip_seen_at: new Date().toISOString() };
-    void supabase().from('companion_tutorial_seen').upsert({ user_id: board.userId, ...patch });
+    // A Supabase query builder is lazy and only sends when it is awaited or .then() is called.
+    void supabase().from('companion_tutorial_seen').upsert({ user_id: board.userId, ...patch }).then(() => undefined);
     if (which === 'izzy') setShowTutorial(false);
     else setShowConnorTip(false);
   }
