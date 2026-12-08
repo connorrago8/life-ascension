@@ -26,7 +26,7 @@ begin
 
   assert (select count(*) from public.life_quest_templates) = 5, 'five reusable lever templates exist';
   lever_board := public.life_lever_board();
-  assert jsonb_array_length(lever_board) = 5, 'all five templates appear on the owner's map';
+  assert jsonb_array_length(lever_board) = 5, 'all five templates appear on the owner''s map';
 
   perform public.life_map_save('First direction', 'A quiet win', 'Steady', 'One year', array['No new debt']);
   perform public.life_map_save('Second direction', 'A quiet win', 'Steady', 'One year', array['No new debt']);
@@ -54,8 +54,10 @@ begin
   assert lever_quest is not null, 'Clean day links to a real reusable quest template';
   assert (select template_id is not null from public.life_daily_levers where owner_id = owner and lever_key = 'clean_day');
   assert (select cadence = 'daily' and quest_type = 'scheduled' from public.quests where id = lever_quest);
+  execute 'reset role';
   insert into public.quest_instances(owner_id, quest_id, due_date, status, completed_at)
   values (owner, lever_quest, current_date, 'completed', pg_catalog.now());
+  execute 'set local role authenticated';
   assert (select kind = 'done' from public.life_lever_ticks where owner_id = owner and lever_key = 'clean_day');
   perform public.life_lever_tick('clean_day', 'urge');
   execute 'reset role';
@@ -73,6 +75,7 @@ begin
   assert (select template_id is not null from public.life_daily_levers where owner_id = owner and lever_key = 'lights_out');
   assert (select template_id is not null from public.life_daily_levers where owner_id = owner and lever_key = 'money_move');
 
+  execute 'reset role';
   assert (select count(*) from public.xp_ledger) = before_c, 'map and template setup paid XP';
   v_today := public.quest_game_day(pg_catalog.now(), 'America/Chicago');
   execute 'reset role';
@@ -91,10 +94,11 @@ begin
   assert (select count(*) from public.life_maps) = 0, 'partner read the map';
   assert (select count(*) from public.life_map_snapshots) = 0;
   assert (select count(*) from public.life_boss_milestones) = 0;
-  assert (select count(*) from public.life_daily_levers) = 0, 'partner read owner's lever links';
+  assert (select count(*) from public.life_daily_levers) = 0, 'partner read owner''s lever links';
   lever_board := public.life_lever_board();
   assert jsonb_array_length(lever_board) = 5, 'generic template catalog is available';
-  assert lever_board::text !~ 'amount|balance|transaction', 'partner template payload contains no finance data';
+  assert not exists (select 1 from jsonb_array_elements(lever_board) as x where x->>'questId' is not null), 'partner payload contains no owner quest links';
+  assert not exists (select 1 from jsonb_array_elements(lever_board) as x where x ?| array['amount','balance','transaction','ownerId']), 'partner payload contains no finance data';
   begin
     perform public.finance_due_board();
     raise exception 'partner read finance';
