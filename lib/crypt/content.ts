@@ -24,11 +24,11 @@ export const HUB = {
     {
       id: 'town',
       name: 'Town',
-      kind: 'locked' as const,
+      kind: 'playable' as const,
       icon: 'house' as const,
       x: 74,
       y: 18,
-      blurb: 'Coming soon.',
+      blurb: 'Brackenlight is quiet tonight. Find Mira and help restore the lantern at the crypt road.',
     },
     {
       id: 'whispering-woods',

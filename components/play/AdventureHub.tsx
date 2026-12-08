@@ -57,6 +57,7 @@ export function AdventureHub() {
   function choose(location: (typeof HUB.locations)[number]) {
     setSelectedId(location.id);
     if (location.kind === 'preview') router.push(entryHref);
+    if (location.kind === 'playable' && location.id === 'town') router.push('/play/town');
   }
 
   if (role.status === 'ready' && role.mode === 'companion') {
@@ -92,14 +93,15 @@ export function AdventureHub() {
         </svg>
         {HUB.locations.map((location) => {
           const locked = location.kind === 'locked';
+          const playable = location.kind === 'playable';
           return (
             <button
               key={location.id}
               type="button"
-              className={location.kind === 'preview' ? 'adv-node is-preview' : 'adv-node is-locked'}
+              className={playable ? 'adv-node is-playable' : location.kind === 'preview' ? 'adv-node is-preview' : 'adv-node is-locked'}
               style={{ left: `${location.x}%`, top: `${location.y}%` }}
               aria-pressed={location.id === selected.id}
-              aria-label={locked ? `${location.name}, ${HUB.locked}` : `${location.name}, ${HUB.preview}`}
+              aria-label={locked ? `${location.name}, ${HUB.locked}` : playable ? `${location.name}, enter town` : `${location.name}, ${HUB.preview}`}
               onClick={() => choose(location)}
             >
               <span className="adv-node-orb">
@@ -108,6 +110,8 @@ export function AdventureHub() {
               <span className="adv-node-name">{location.name}</span>
               {location.kind === 'preview'
                 ? <span className="soon-pill">{HUB.preview}</span>
+                : playable
+                  ? <span className="adv-node-note">Explore</span>
                 : location.id === 'town'
                   ? <span className="adv-node-note">{HUB.soon}</span>
                   : <span className="adv-node-note">{HUB.locked}<span className="adv-node-soon">{HUB.soon}</span></span>}
