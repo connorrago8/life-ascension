@@ -298,4 +298,33 @@ export const trials = [
       }
     }
   }],
+  ['Life Map persistence and account isolation', async ({ connor, izzy, tag }) => {
+    const load = page => read(page, '/life-map', 'rpc/life_map_board');
+    const edit = async (page, value) => {
+      await button(page, 'Review map').click();
+      const dialog = page.getByRole('dialog', { name: 'Build your Life Map' });
+      await dialog.getByLabel('One-year mission', { exact: true }).fill(value);
+      await button(dialog, 'Save').click();
+      await status(page, /Life Map saved\. No XP awarded/);
+    };
+    const owner = await load(connor);
+    const partner = await load(izzy);
+    const ownMarker = 'QA owner map ' + tag;
+    const partnerMarker = 'QA partner map ' + tag;
+    try {
+      await edit(connor, ownMarker);
+      await load(izzy);
+      await edit(izzy, partnerMarker);
+      for (const [page, own, other] of [[connor, ownMarker, partnerMarker], [izzy, partnerMarker, ownMarker]]) {
+        const map = await load(page);
+        assert.equal(map.mission1y, own);
+        assert.ok(!JSON.stringify(map).includes(other), 'Partner mission in private map payload');
+        await page.getByRole('region', { name: 'One-year mission' }).getByText(own, { exact: true }).waitFor();
+        assert.equal(await page.getByText(other, { exact: true }).count(), 0);
+      }
+    } finally {
+      if ((await load(connor)).mission1y === ownMarker) await edit(connor, owner.mission1y ?? '');
+      if ((await load(izzy)).mission1y === partnerMarker) await edit(izzy, partner.mission1y ?? '');
+    }
+  }],
 ];
