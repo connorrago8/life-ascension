@@ -67,8 +67,9 @@ async function completed(page, title) {
 async function send(sender, partner, title) {
   await queue(sender);
   await sender.locator('summary').filter({ hasText: new RegExp('^Send ' + partner + ' a quest$') }).click();
-  await sender.getByLabel('Title', { exact: true }).fill(title);
-  await button(sender, 'Send quest').click();
+  const form = sender.locator('#send-quest form').filter({ has: button(sender, 'Send quest') });
+  await form.getByLabel('Title', { exact: true }).fill(title);
+  await button(form, 'Send quest').click();
   await status(sender, /Quest sent\./);
 }
 
@@ -181,8 +182,8 @@ export const trials = [
     const next = connor.getByRole('article').filter({ has: connor.getByRole('heading', { name: 'Next date', exact: true }) });
     await next.getByText(title, { exact: true }).waitFor();
     await next.getByText('Reschedule date', { exact: true }).click();
-    await next.getByLabel('Day', { exact: true }).selectOption('6');
-    await next.getByLabel('Time', { exact: true }).fill('20:25');
+    await next.getByLabel(/^Day/).selectOption('6');
+    await next.getByLabel(/^Time/).fill('20:25');
     await button(next, 'Pick another time').click();
     await button(waiting(izzy, title), 'Accept').click();
     await status(izzy, /Date agreed/);
@@ -257,10 +258,10 @@ export const trials = [
     const entry = checkin.check;
     await entry.getByLabel('How are you feeling today?').fill(privateNote);
     await button(entry, 'Save privately').click();
-    await entry.getByText(privateNote, { exact: true }).waitFor();
+    await entry.getByRole('article').getByText(privateNote, { exact: true }).waitFor();
     await entry.getByLabel('How are you feeling today?').fill(sharedNote);
-    await button(entry, 'Share with Izzy').click();
-    await entry.getByText(sharedNote, { exact: true }).waitFor();
+    await button(entry.locator('.couple-actions'), 'Share with Izzy').click();
+    await entry.getByRole('article').getByText(sharedNote, { exact: true }).waitFor();
 
     const owner = await open(connor);
     for (const note of [privateNote, sharedNote]) await owner.check.getByText(note, { exact: true }).waitFor();

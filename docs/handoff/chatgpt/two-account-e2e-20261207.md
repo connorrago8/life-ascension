@@ -3,8 +3,8 @@
 - Branch `chatgpt/two-account-e2e-20261207`, [draft PR #159](https://github.com/connorrago8/life-ascension/pull/159).
 - Branch head before this handoff `720f0d9688c04eac89aba30519b2ea9d7721b9c5`. It includes protected Preview harness updates and the tutorial-seen persistence fix from `2471891`.
 - At `da03b1d8da0c4bf9de6e56d6ffd7bd89275cd603`, all 909 unit tests and the full disposable PostgreSQL runner passed. The guarded local build, type check, and five fixture Chromium scripts passed earlier in PR #159. These checks did not use hosted logins.
-- Hosted results for the current branch head are unreported here. Earlier runs in Codex stopped at preflight because the immutable TEST Preview URL and disposable account inputs were absent.
-- Next: use the [Two-Heroes runbook](../../two-account-qa.md) with the matching TEST Preview and bonded disposable accounts, then run `npm run qa:two-account`. Record the deployed SHA and a result per trial here. Keep credentials, share tokens, private data and debug captures out of Git.
+- Hosted results and the exact tested SHA are recorded below.
+- Next: use the [Two-Heroes runbook](../../two-account-qa.md) to run `LA_TRIALS=8 npm run qa:two-account` on Sunday, December 13, after 5 AM Chicago time. Record the tested SHA and the recap result here. Keep credentials, share tokens, private data and debug captures out of Git.
 
 ## Hosted TEST results (Grok, 2026-12-08)
 
@@ -39,7 +39,7 @@ Result: 7 PASS, 1 PASS after harness fix, 1 partial (Trial 8, date-gated). No ap
 
 **Earlier on this branch (fixed before this SHA, for context).** Trial 4 failed because a finished quest did not show Izzy's secret reward (fixed by `3ebce69`); tutorial overlays swallowed clicks (fixed by the tutorial-seen persistence fix plus a `dismissTips` helper in the harness).
 
-### Harness changes still needed (Grok has them as a local patch, not pushed)
+### Harness changes incorporated on this branch
 1. Trial 5: wait on saved check-in rows, scope the share button to `.couple-actions`.
 2. Trial 3: `Day` and `Time` labels include their current value, so use `getByLabel(/^Day/)` and `getByLabel(/^Time/)` inside the Next date card.
 3. Trial 2: scope the `Title` input to the Send a quest form.
@@ -47,7 +47,7 @@ Result: 7 PASS, 1 PASS after harness fix, 1 partial (Trial 8, date-gated). No ap
 5. `hub()` and `xp()`: call `dismissTips` so tutorial cards do not block clicks.
 6. `responseFor` and `verifyBond`: retry reading the response body if the page navigated.
 7. Optional `LA_VERCEL_SHARE` (Vercel bypass cookie), `LA_DEBUG_DIR` (sanitized diagnostics and screenshots) and `LA_TRIALS` (run a subset).
-These were not pushed, per the instruction to touch only this file. The patch is on Grok's box at `/workspace/la-review/pr159-trials/evidence/harness-fixes.patch`.
+Trial 1’s reload wait, tutorial dismissal, response retry, and Preview share support were already present. The follow-up applies the remaining selector fixes, reuses response retry in bond preflight, and adds the optional trial subset. The hosted results above still refer to the historically tested SHA.
 
 ### Notes
 - Trial 8 needs a Sunday run, or a clock-independent test hook, to cover the recap payload.

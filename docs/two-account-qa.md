@@ -47,6 +47,8 @@ traces, screenshots, and saved browser state disabled for this hosted suite.
 
 ## Run
 
+Set `LA_TRIALS=8` to run only the Sunday recap and privacy trial. Comma-separated lists are supported. Excluded trials appear as `NOT RUN` and do not affect the exit code.
+
 ```sh
 npm ci
 npx playwright install chromium  # omit when using CHROMIUM_PATH

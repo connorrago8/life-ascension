@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { chromium } from 'playwright';
-import { testProject, trials } from './two-account-trials.mjs';
+import { responseFor, testProject, trials } from './two-account-trials.mjs';
 
 const env = process.env;
 const required = ['LA_BASE_URL', 'LA_CONNOR_EMAIL', 'LA_CONNOR_PASSWORD', 'LA_IZZY_EMAIL', 'LA_IZZY_PASSWORD'];
@@ -52,12 +52,10 @@ async function login(baseURL, email, password) {
 }
 
 async function verifyBond(page, userId, partnerId, role) {
-  const [response] = await Promise.all([
-    page.waitForResponse(item => item.url() === testProject + '/rest/v1/rpc/companion_state'),
+  const [state] = await Promise.all([
+    responseFor(page, 'rpc/companion_state'),
     page.goto('/together'),
   ]);
-  assert.ok(response.ok(), 'Could not verify the TEST bond');
-  const state = await response.json();
   assert.equal(state.userId === userId, true, 'Wrong signed-in account');
   assert.equal(state.bond?.status, 'active', 'Active TEST bond required');
   assert.equal(state.bond?.role, role, 'Wrong TEST bond role');
@@ -65,9 +63,17 @@ async function verifyBond(page, userId, partnerId, role) {
   await page.getByRole('region', { name: 'Companion quests' }).waitFor();
 }
 
+let selected = trials.map((_, index) => index + 1);
 const missing = required.filter(key => !env[key]);
 let preflight = 'Check immutable TEST preview URL and disposable account acknowledgement.';
 try {
+  if (env.LA_TRIALS !== undefined) {
+    preflight = 'LA_TRIALS must be a comma-separated list of trial numbers from 1 to ' + trials.length + '.';
+    const choices = env.LA_TRIALS.split(',').map(part => part.trim());
+    assert.ok(choices.every(part => /^[1-9]$/.test(part) && Number(part) <= trials.length));
+    selected = choices.map(Number);
+  }
+  preflight = 'Check immutable TEST preview URL and disposable account acknowledgement.';
   if (missing.length) {
     preflight = 'Missing ' + missing.join(', ') + '.';
     throw new Error('Missing TEST configuration');
@@ -98,6 +104,10 @@ try {
     fixtures: { shared: env.LA_SHARED_HEART_QUEST, finance: env.LA_FINANCE_FIXTURE, health: env.LA_HEALTH_FIXTURE, specialist: env.LA_SPECIALIST_FIXTURE },
   };
   for (const [index, [, run]] of trials.entries()) {
+    if (!selected.includes(index + 1)) {
+      results[index].detail = 'Excluded by LA_TRIALS.';
+      continue;
+    }
     if (index === 7 && fixtureNames.some(key => !env[key])) {
       results[index].detail = 'Set ' + fixtureNames.filter(key => !env[key]).join(', ') + '.';
       continue;
@@ -134,5 +144,5 @@ try {
     console.log(`${outcome} Trial ${index + 1} — ${name}${detail ? ' · ' + detail : ''}`);
   }
   process.exitCode = results.some(result => result.outcome === 'FAIL') ? 1 :
-    harnessFailed || results.some(result => result.outcome === 'NOT RUN') ? 2 : 0;
+    harnessFailed || results.some((result, index) => selected.includes(index + 1) && result.outcome === 'NOT RUN') ? 2 : 0;
 }
