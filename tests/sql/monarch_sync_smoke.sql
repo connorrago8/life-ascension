@@ -40,7 +40,7 @@ begin
   perform set_config('request.jwt.claim.sub', owner::text, true);
   execute 'set local role authenticated';
   assert (select count(*) from public.finance_transactions) = 1;
-  assert (select count(*) from public.finance_transactions where not pending) = 1;
+  assert (select count(*) from public.finance_transactions t where not t.pending) = 1;
   assert (select last_success_at is not null and updated = 1 and last_error = 'sign_in_required'
     from public.finance_monarch_sync_status);
   foreach actor in array array[companion, solo] loop
