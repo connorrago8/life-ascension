@@ -23,6 +23,9 @@ import { IzzyProfileCard } from '../../../components/companion/IzzyProfileCard';
 import { QuestDeck } from '../../../components/companion/QuestDeck';
 import { IZZY_TUTORIAL_STORAGE_KEY, izzyTutorialAlreadySeen } from '../../../lib/companionAccess';
 
+const HUB_TABS = ['Quests', 'Dates', 'Goals', 'More'] as const;
+type HubTab = typeof HUB_TABS[number];
+
 type Bond = {
   id: string;
   status: 'pending' | 'active' | 'revoked';
@@ -69,6 +72,8 @@ type Board = {
 };
 
 export default function CompanionPage() {
+  const [hubTab, setHubTab] = useState<HubTab>('Quests');
+  const [showAllAssignments, setShowAllAssignments] = useState(false);
   const [ready, setReady] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [board, setBoard] = useState<Board | null>(null);
@@ -206,14 +211,19 @@ export default function CompanionPage() {
   const activeQuests = shownQuests.filter((quest) => quest.status !== 'completed' && quest.status !== 'declined');
   const finishedQuests = shownQuests.filter((quest) => quest.status === 'completed');
 
+  const connected = board?.bond?.status === 'active';
   return (
-    <main className="wrap companion-page">
-      <Link className="btn ghost companion-back" href="/">Back</Link>
-      <header>
+    <main className={`wrap companion-page${connected ? ' together-hub' : ''}`}>
+      {!connected && <Link className="btn ghost companion-back" href="/">Back</Link>}
+      {connected ? <header className="together-heading"><h1>Together</h1><p className="muted">Connected with {board?.bond?.partnerName || 'your partner'}</p></header> : <header>
         <div className="eyebrow">LIFE ASCENSION</div>
         <h1>Izzy</h1>
         <p className="muted">Invite one person. They use their own account. Her activities are 5, 10, or 20 XP. A couple quest pays her 10.</p>
-      </header>
+      </header>}
+      {connected && <nav className="together-tabs" aria-label="Together sections">
+        {HUB_TABS.map((tab) => <button key={tab} type="button" aria-pressed={hubTab === tab} onClick={() => setHubTab(tab)}>{tab}{tab === 'Quests' && activeQuests.length > 0 ? ` (${activeQuests.length})` : ''}</button>)}
+      </nav>}
+      {message && <p className="message" role="status">{message}</p>}
       {!ready && <p>Loading…</p>}
       {ready && !signedIn && (
         <section className="panel companion-card">
@@ -257,71 +267,53 @@ export default function CompanionPage() {
           </form>
         </section>
       )}
-      {board?.bond && board.bond.status !== 'revoked' && (
-        <section className="panel companion-card">
-          <h2>{board.bond.status === 'active' ? 'Connected' : board.bond.status === 'pending' ? 'Invitation pending' : 'Connection closed'}</h2>
-          {board.bond.status === 'active' && <HeartsMeter />}
-          {board.bond.partnerName && <p>{board.bond.partnerName}{board.bond.partnerTitle ? ` · ${board.bond.partnerTitle}` : ''}</p>}
-          {freshCode && board.bond.status === 'pending' && (
-            <div>
-              <p className="companion-code" role="status">Code: {freshCode}</p>
-              <button className="btn" type="button" onClick={() => {
-                const link = `${window.location.origin}${companionInvitePath(freshCode)}`;
-                void navigator.clipboard?.writeText(link);
-                setMessage('Link copied. Text it to her.');
-              }}>Copy link</button>
-            </div>
-          )}
-          <div className="companion-actions">
-            <button className="btn ghost" type="button" disabled={busy} onClick={() => void run(async () => {
-              const { error } = await supabase().rpc('companion_revoke', { p_bond: board.bond!.id });
-              fail(error);
-            })}>Revoke</button>
-          </div>
-          {board.bond.status === 'active' && board.bond.role === 'inviter' && (
+      <div className="together-panel" hidden={connected && hubTab !== 'Quests'}>
+      {board && (connected || board.quests.length > 0) && (
+        <section className="panel companion-card" aria-label="Companion quests">
+          <h2>Quests</h2>
+          {activeQuests.length === 0 && <p className="muted">No active quests.</p>}
+          {(showAllAssignments ? activeQuests : activeQuests.slice(0, 3)).map((quest) => {
+            const today = gameDayParts(new Date()).date;
+            const future = !!quest.dueOn && (quest.cadence === 'weekly' ? weekStart(quest.dueOn) > weekStart(today) : quest.dueOn > today);
+            return (
+            <article className="companion-quest together-quest" key={quest.id}>
+              <div className="together-quest-copy"><h3>{quest.title}</h3>
+              {quest.description && <p>{quest.description}</p>}
+              <p className="muted">{board.bond?.role === 'companion' ? companionStatusLabel(quest.status) : quest.status}{quest.dueOn ? ` · due ${quest.dueOn}` : ''}{quest.reward?.body ? ` · Reward from Izzy: ${quest.reward.body}` : ''}</p></div>
+              {quest.toUser === board.userId && quest.status === 'accepted' && !future && (
+                <button className="btn" type="button" disabled={busy} onClick={() => void run(async () => {
+                  const { data, error } = await supabase().rpc('companion_complete_quest', { p_quest: quest.id });
+                  fail(error);
+                  confirmedAssignments.current.add(quest.id);
+                  setBoard((current) => current ? { ...current, quests: current.quests.map((item) => item.id === quest.id ? { ...item, status: 'completed' } : item) } : current);
+                  const xp = Number((data as { xp_awarded?: number }).xp_awarded ?? 0);
+                  setMessage(xp > 0 ? `Completed. +${xp} XP.` : 'Completed. No extra XP.');
+                })}>Complete</button>
+              )}
+              {quest.toUser === board.userId && quest.status === 'accepted' && future && (
+                <p className="muted">Opens {quest.dueOn}</p>
+              )}
+            </article>
+            );
+          })}
+          {activeQuests.length > 3 && <button type="button" className="btn ghost" onClick={() => setShowAllAssignments(value => !value)}>{showAllAssignments ? 'Show fewer' : `Show all ${activeQuests.length} quests`}</button>}
+          {finishedQuests.length > 0 && (
             <details>
-              <summary>Izzy's profile</summary>
-              <PartnerIzzyProfile />
+              <summary>Completed ({finishedQuests.length})</summary>
+              {finishedQuests.map((quest) => (
+                <article className="companion-quest" key={quest.id}>
+                  <h3>{quest.title}</h3>
+                  {quest.description && <p>{quest.description}</p>}
+                  <p className="muted">Done{quest.dueOn ? ` · due ${quest.dueOn}` : ''}{quest.reward?.body ? ` · Reward from Izzy: ${quest.reward.body}` : ''}</p>
+                </article>
+              ))}
             </details>
           )}
         </section>
       )}
-      {board?.bond?.status === 'active' && (
-        <>
-          <DatePlans partnerName={board.bond.partnerName || 'your partner'} />
-          <DatePlanner partnerName={board.bond.partnerName || 'your partner'} />
-          <GoalsPanel />
-        </>
-      )}
+      {connected && <Link className="btn ghost" href="/quests/companionship">Shared quest board</Link>}
       {board?.bond?.status === 'active' && board.bond.role === 'companion' && (
-        <QuestDeck onReview={() => { window.location.assign('/companion/quests'); }} onEdit={() => { window.location.assign('/companion/quests'); }} />
-      )}
-      {board?.bond?.status === 'active' && board.bond.role === 'companion' && (
-        <>
-          <section className="panel companion-card">
-            <h2>Your identity</h2>
-            <PixelAvatar who="izzy" size={72} alt="Izzy" />
-            <form onSubmit={(event) => {
-              event.preventDefault();
-              void run(async () => {
-                const { error } = await supabase().rpc('companion_set_identity', { p_name: name, p_title: title, p_color: color });
-                fail(error);
-                setMessage('Identity saved.');
-              });
-            }}>
-              <label htmlFor="companion-name">Display name</label>
-              <input id="companion-name" className="field" maxLength={40} value={name} onChange={(event) => setName(event.target.value)} required />
-              <label htmlFor="companion-title">Title</label>
-              <select id="companion-title" className="field" value={title} onChange={(event) => setTitle(event.target.value)}>
-                {COMPANION_TITLES.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-              <label htmlFor="companion-color">Quest color</label>
-              <select id="companion-color" className="field" value={color} onChange={(event) => setColor(event.target.value)}>
-                {COMPANION_COLORS.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-              <button className="btn" type="submit" disabled={busy}>Save identity</button>
-            </form>
-          </section>
+        <details className="together-disclosure"><summary>Send Connor a quest</summary>
           <section className="panel companion-card" id="send-quest">
             <h2>Send Connor a quest</h2>
             <button className="btn ghost" type="button" aria-pressed={justType} onClick={() => setJustType((value) => !value)}>
@@ -448,10 +440,79 @@ export default function CompanionPage() {
               </form>
             )}
           </section>
-        </>
+        </details>
+      )}
+      {board?.bond?.status === 'active' && board.bond.role === 'companion' && (
+        <details className="together-disclosure"><summary>Quest ideas</summary><QuestDeck onReview={() => { window.location.assign('/companion/quests'); }} onEdit={() => { window.location.assign('/companion/quests'); }} /></details>
+      )}
+      </div>
+      {connected && board?.bond && <>
+        <div className="together-panel" hidden={hubTab !== 'Dates'}>
+          <DatePlans partnerName={board.bond.partnerName || 'your partner'} />
+          <DatePlanner partnerName={board.bond.partnerName || 'your partner'} compact />
+        </div>
+        <div className="together-panel" hidden={hubTab !== 'Goals'}><GoalsPanel compact /></div>
+      </>}
+      <div className="together-panel" hidden={connected && hubTab !== 'More'}>
+      {board?.bond && board.bond.status !== 'revoked' && (
+        <details className="together-disclosure" open={!connected ? true : undefined}><summary>{connected ? 'Connection settings' : 'Invitation status'}</summary><section className="panel companion-card">
+          <h2>{board.bond.status === 'active' ? 'Connected' : board.bond.status === 'pending' ? 'Invitation pending' : 'Connection closed'}</h2>
+          {board.bond.status === 'active' && <HeartsMeter />}
+          {board.bond.partnerName && <p>{board.bond.partnerName}{board.bond.partnerTitle ? ` · ${board.bond.partnerTitle}` : ''}</p>}
+          {freshCode && board.bond.status === 'pending' && (
+            <div>
+              <p className="companion-code" role="status">Code: {freshCode}</p>
+              <button className="btn" type="button" onClick={() => {
+                const link = `${window.location.origin}${companionInvitePath(freshCode)}`;
+                void navigator.clipboard?.writeText(link);
+                setMessage('Link copied. Text it to her.');
+              }}>Copy link</button>
+            </div>
+          )}
+          <div className="companion-actions">
+            <button className="btn ghost" type="button" disabled={busy} onClick={() => void run(async () => {
+              const { error } = await supabase().rpc('companion_revoke', { p_bond: board.bond!.id });
+              fail(error);
+            })}>Revoke</button>
+          </div>
+          {board.bond.status === 'active' && board.bond.role === 'inviter' && (
+            <details>
+              <summary>Izzy's profile</summary>
+              <PartnerIzzyProfile />
+            </details>
+          )}
+        </section></details>
+      )}
+      {board?.bond?.status === 'active' && board.bond.role === 'companion' && (
+        <details className="together-disclosure"><summary>Your identity</summary>
+          <section className="panel companion-card">
+            <h2>Your identity</h2>
+            <PixelAvatar who="izzy" size={72} alt="Izzy" />
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              void run(async () => {
+                const { error } = await supabase().rpc('companion_set_identity', { p_name: name, p_title: title, p_color: color });
+                fail(error);
+                setMessage('Identity saved.');
+              });
+            }}>
+              <label htmlFor="companion-name">Display name</label>
+              <input id="companion-name" className="field" maxLength={40} value={name} onChange={(event) => setName(event.target.value)} required />
+              <label htmlFor="companion-title">Title</label>
+              <select id="companion-title" className="field" value={title} onChange={(event) => setTitle(event.target.value)}>
+                {COMPANION_TITLES.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+              <label htmlFor="companion-color">Quest color</label>
+              <select id="companion-color" className="field" value={color} onChange={(event) => setColor(event.target.value)}>
+                {COMPANION_COLORS.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+              <button className="btn" type="submit" disabled={busy}>Save identity</button>
+            </form>
+          </section>
+        </details>
       )}
       {board?.bond?.status === 'active' && board.bond.role === 'inviter' && (
-        <section className="panel companion-card">
+        <details className="together-disclosure"><summary>Log their activity</summary><section className="panel companion-card">
           <h2>Log their real-life activity</h2>
           <p className="muted">Small is 5, medium is 10, and a big effort is 20. You can void it later.</p>
           <form onSubmit={(event) => {
@@ -484,52 +545,10 @@ export default function CompanionPage() {
             </select>
             <button className="btn" type="submit" disabled={busy || !activityTitle.trim()}>Log activity</button>
           </form>
-        </section>
-      )}
-      {board && board.quests.length > 0 && (
-        <section className="panel companion-card" aria-label="Companion quests">
-          <h2>Quests</h2>
-          {activeQuests.length === 0 && <p className="muted">No active quests.</p>}
-          {activeQuests.map((quest) => {
-            const today = gameDayParts(new Date()).date;
-            const future = !!quest.dueOn && (quest.cadence === 'weekly' ? weekStart(quest.dueOn) > weekStart(today) : quest.dueOn > today);
-            return (
-            <article className="companion-quest" key={quest.id}>
-              <h3>{quest.title}</h3>
-              {quest.description && <p>{quest.description}</p>}
-              <p className="muted">{board.bond?.role === 'companion' ? companionStatusLabel(quest.status) : quest.status}{quest.dueOn ? ` · due ${quest.dueOn}` : ''}{quest.reward?.body ? ` · Reward from Izzy: ${quest.reward.body}` : ''}</p>
-              {board.bond?.role === 'inviter' && quest.status === 'accepted' && !future && (
-                <button className="btn" type="button" disabled={busy} onClick={() => void run(async () => {
-                  const { data, error } = await supabase().rpc('companion_complete_quest', { p_quest: quest.id });
-                  fail(error);
-                  confirmedAssignments.current.add(quest.id);
-                  setBoard((current) => current ? { ...current, quests: current.quests.map((item) => item.id === quest.id ? { ...item, status: 'completed' } : item) } : current);
-                  const xp = Number((data as { xp_awarded?: number }).xp_awarded ?? 0);
-                  setMessage(xp > 0 ? `Completed. +${xp} XP.` : 'Completed. No extra XP.');
-                })}>Complete</button>
-              )}
-              {board.bond?.role === 'inviter' && quest.status === 'accepted' && future && (
-                <p className="muted">Opens {quest.dueOn}</p>
-              )}
-            </article>
-            );
-          })}
-          {finishedQuests.length > 0 && (
-            <details>
-              <summary>Completed ({finishedQuests.length})</summary>
-              {finishedQuests.map((quest) => (
-                <article className="companion-quest" key={quest.id}>
-                  <h3>{quest.title}</h3>
-                  {quest.description && <p>{quest.description}</p>}
-                  <p className="muted">Done{quest.dueOn ? ` · due ${quest.dueOn}` : ''}{quest.reward?.body ? ` · Reward from Izzy: ${quest.reward.body}` : ''}</p>
-                </article>
-              ))}
-            </details>
-          )}
-        </section>
+        </section></details>
       )}
       {board && board.activities.length > 0 && (
-        <section className="panel companion-card" aria-label="Logged activities">
+        <details className="together-disclosure"><summary>Activity history</summary><section className="panel companion-card" aria-label="Logged activities">
           <h2>Activities</h2>
           {board.activities.map((activity) => (
             <article className="companion-activity" key={activity.id}>
@@ -545,10 +564,10 @@ export default function CompanionPage() {
               )}
             </article>
           ))}
-        </section>
+        </section></details>
       )}
       {board?.bond?.status === 'active' && (
-        <CompanionHome board={board} busy={busy} reload={load} />
+        <details className="together-disclosure"><summary>More relationship tools</summary><CompanionHome board={board} busy={busy} reload={load} /></details>
       )}
       {board?.bond?.status === 'active' && (
         <button className="btn ghost" type="button" onClick={() => board.bond?.role === 'companion' ? setShowTutorial(true) : setShowConnorTip(true)}>How it works</button>
@@ -556,7 +575,7 @@ export default function CompanionPage() {
       {board?.bond?.status === 'active' && (
         <CheckInCard partnerName={board.bond.partnerName || 'your partner'} />
       )}
-      {message && <p className="message" role="status">{message}</p>}
+      </div>
       {showTutorial && board && (
         <IzzyStoryTutorial
           userId={board.userId}

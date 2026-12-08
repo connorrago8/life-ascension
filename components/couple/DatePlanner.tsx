@@ -14,10 +14,12 @@ export function DatePlanner({
   partnerName,
   preview = false,
   onChanged,
+  compact = false,
 }: {
   partnerName: string;
   preview?: boolean;
   onChanged?: () => void;
+  compact?: boolean;
 }) {
   const [note, setNote] = useState('dinner and a movie Friday at 7');
   const [plan, setPlan] = useState<DateNightPlan | null>(null);
@@ -65,15 +67,7 @@ export function DatePlanner({
     onChanged?.();
   }
 
-  return (
-    <section className="couple-card" aria-label="Plan a date">
-      <h2>Plan a date</h2>
-      <form onSubmit={(event) => void draft(event)}>
-        <label htmlFor="date-night-note">Say it in one line</label>
-        <textarea id="date-night-note" className="field" maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} />
-        <button className="btn" type="submit" disabled={busy || note.trim().length < 1}>Plan it</button>
-      </form>
-      {plan && <DateNightOffer plan={plan} partnerName={partnerName} onSaved={onChanged} />}
+  const catalog = <>
       <h2>Pick a date idea</h2>
       <p className="muted">Cost, length, and whether you stay in. Choosing one does not invent extra steps.</p>
       <div className="couple-actions" role="group" aria-label="Cost">
@@ -107,6 +101,18 @@ export function DatePlanner({
       {limit < filterIdeas(DATE_NIGHT_IDEAS, filters).length && (
         <button className="btn ghost" type="button" onClick={() => setLimit((count) => count + 6)}>Show 6 more ideas</button>
       )}
+  </>;
+
+  return (
+    <section className="couple-card" aria-label="Plan a date">
+      <h2>Plan a date</h2>
+      <form onSubmit={(event) => void draft(event)}>
+        <label htmlFor="date-night-note">Say it in one line</label>
+        <textarea id="date-night-note" className="field" maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} />
+        <button className="btn" type="submit" disabled={busy || note.trim().length < 1}>Plan it</button>
+      </form>
+      {plan && <DateNightOffer plan={plan} partnerName={partnerName} onSaved={onChanged} />}
+      {compact ? <details className="together-disclosure"><summary>Browse date ideas</summary>{catalog}</details> : catalog}
       {message && <p className="message" role="status">{message}</p>}
     </section>
   );

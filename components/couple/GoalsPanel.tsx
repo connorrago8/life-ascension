@@ -25,7 +25,7 @@ function rememberSeal(id: string) {
   window.localStorage.setItem(SEEN_KEY, JSON.stringify(next));
 }
 
-export function GoalsPanel() {
+export function GoalsPanel({ compact = false }: { compact?: boolean } = {}) {
   const [goals, setGoals] = useState<GoalView[]>([]);
   const [template, setTemplate] = useState<(typeof COUPLE_GOAL_PACK)[number]['key']>(COUPLE_GOAL_PACK[0].key);
   const [reward, setReward] = useState('');
@@ -98,11 +98,7 @@ export function GoalsPanel() {
 
   const completed = goals.filter((goal) => goal.status === 'completed');
 
-  return (
-    <section className="couple-card" aria-label="Goals">
-      <p className="couple-kicker">Together</p>
-      <h2>Goals</h2>
-      {goals.length === 0 && <p>Big plans begin with one small step.</p>}
+  const startForm = (
       <form onSubmit={(event) => void start(event)}>
         <label htmlFor="goal-template">Start a goal</label>
         <select id="goal-template" className="field" value={template} onChange={(event) => setTemplate(event.target.value as typeof template)}>
@@ -114,6 +110,14 @@ export function GoalsPanel() {
         <input id="goal-target" className="field" type="date" value={target} onChange={(event) => setTarget(event.target.value)} />
         <button className="btn" type="submit" disabled={busy}>Start this goal</button>
       </form>
+  );
+
+  return (
+    <section className="couple-card" aria-label="Goals">
+      <p className="couple-kicker">Together</p>
+      <h2>Goals</h2>
+      {goals.length === 0 && <p>Big plans begin with one small step.</p>}
+      {compact ? <details className="together-disclosure"><summary>Start a goal</summary>{startForm}</details> : startForm}
       {seal && !seen.includes(seal.id) && (
         <GoalSealSheet title={seal.title} rewardText={seal.rewardText} onClose={() => {
           rememberSeal(seal.id);
