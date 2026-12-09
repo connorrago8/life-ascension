@@ -301,6 +301,7 @@ export const trials = [
       !companionBefore.items.some(other => other.worn && (other.wearSlot ?? other.slot) === (entry.wearSlot ?? entry.slot)));
     assert.ok(item, 'TEST companion needs an unequipped owned item in a free slot');
     const tier = izzy.locator('ol li').filter({ has: izzy.getByText(item.label, { exact: true }) });
+    const currentlyWorn = izzy.locator('.cq-list li').filter({ hasText: item.label });
     const equipment = () => connor.getByRole('button', { name: /^Headwear: .*Choose equipment$/ }).click();
     const worn = wardrobe => wardrobe.items.filter(entry => entry.worn).map(entry => entry.id).sort();
     try {
@@ -322,15 +323,15 @@ export const trials = [
       await button(tier, 'Wear').click();
       await button(tier, 'Take off').waitFor();
       const companionAfter = await companionGear();
-      await button(tier, 'Take off').waitFor();
+      await button(currentlyWorn, 'Take off').waitFor();
       assert.deepEqual(worn(companionAfter), [...worn(companionBefore), item.id].sort());
       assert.equal(companionAfter.xp, companionBefore.xp);
       assert.deepEqual(await ownerGear(), ownerAfter, 'Companion equipment changed owner gear');
     } finally {
       const current = await companionGear();
       if (current.items.find(entry => entry.id === item.id)?.worn) {
-        await button(tier, 'Take off').click();
-        await button(tier, 'Wear').waitFor();
+        await button(currentlyWorn, 'Take off').click();
+        await currentlyWorn.waitFor({ state: 'detached' });
       }
       if ((await ownerGear()).equippedItemIds.includes(hood)) {
         await equipment();
