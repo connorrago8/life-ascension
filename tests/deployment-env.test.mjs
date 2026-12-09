@@ -39,6 +39,7 @@ test('Preview builds reject non-protected branches even with valid QA URL/key/pi
   assert.equal(validateDeploymentEnv({...qa, VERCEL_GIT_COMMIT_REF:'test/integration-20261128'}), true);
   assert.equal(validateDeploymentEnv({...qa, VERCEL_GIT_COMMIT_REF:'grok/consolidated-20261128'}), true);
   assert.equal(validateDeploymentEnv({...qa, VERCEL_GIT_COMMIT_REF:'grok/stabilize-20261207'}), true);
+  assert.equal(validateDeploymentEnv({...qa, VERCEL_GIT_COMMIT_REF:'codex/treasury-quests-20261208'}), true);
   for (const ref of [undefined, '', 'main',
     'audit/qa-isolation-and-reliability-20261027/other']) {
     assert.throws(() => validateDeploymentEnv({ ...qa, VERCEL_GIT_COMMIT_REF: ref }),
@@ -224,6 +225,7 @@ test('runtime server/Edge config accepts only correctly pinned project and targe
     { ...qa, VERCEL_ENV: undefined, VERCEL: '1' },
     { ...qa, SUPABASE_PUBLIC_KEY_SHA256: pin('synthetic-mismatched') },
   ]) assert.equal(await runtimePublicConfig(env), null);
+  assert.equal((await runtimePublicConfig({ ...qa, VERCEL_GIT_COMMIT_REF:'codex/treasury-quests-20261208' }))?.url, qa.NEXT_PUBLIC_SUPABASE_URL);
 });
 
 test('build guard rejects every privileged credential/database variable in nonproduction, including empty values', () => {

@@ -14,9 +14,9 @@ Status: local implementation complete on `codex/treasury-quests-20261208`.
 - `git diff --check` — passed.
 - Treasury unit tests cover every rule type, editable tier behavior, refund netting, missing/pending data, no negative XP, event matching, and late/corrected daily rechecks.
 - SQL migration and rollback received static review only. This environment has no `psql`, Supabase CLI, or disposable TEST database connection, so the migration was not applied and RLS/rollback behavior has not been run against PostgreSQL.
-- Vercel preview for published commit `052974cad65f127703612a0220c7bbdf63d2ce2a` failed before Next.js compilation: `Blocked preview build: not the protected QA branch`. The branch needs the approved protected QA entry and TEST Preview environment before a hosted build can run.
+- Vercel preview for published commit `052974cad65f127703612a0220c7bbdf63d2ce2a` failed before Next.js compilation: `Blocked preview build: not the protected QA branch`. The branch is now included in the build, browser-bundle, and runtime protected QA allowlists; the resulting deployment must be checked for its next gate.
 - No hosted TEST database preview was checked or migration applied. No branch was merged.
 
 ## Next step
 
-Add the branch to the protected QA allowlist and provision the TEST Preview/database settings, then rebuild. Apply the additive migration to disposable TEST, run rollback and hosted synthetic checks, and verify owner-only reads, `Data missing` = 0 XP, transaction coverage, corrected imports across the last seven closed game days, repeat-sync idempotency, and that a low reserve creates a zero-XP recovery prompt. Record the successful TEST deployment SHA and results here before requesting review. Beta still requires Connor's explicit approval.
+Verify the next deployment after the QA allowlist change. If Vercel reaches its environment gate, provision the TEST Preview/database settings and rebuild. Apply the additive migration to disposable TEST, run rollback and hosted synthetic checks, and verify owner-only reads, `Data missing` = 0 XP, transaction coverage, corrected imports across the last seven closed game days, repeat-sync idempotency, and that a low reserve creates a zero-XP recovery prompt. Record the successful TEST deployment SHA and results here before requesting review. Beta still requires Connor's explicit approval.
