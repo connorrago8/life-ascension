@@ -72,6 +72,10 @@ psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/izzy_profile_smoke.sql" 
 echo "PASS izzy_profile_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/couple_goals_smoke.sql" | grep -q 'couple goals smoke passed'
 echo "PASS couple_goals_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/kindness_ious_smoke.sql" | grep -q 'kindness ious smoke passed'
+echo "PASS kindness_ious_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/supabase/rollbacks/202612090120_kindness_ious_down.sql" >/dev/null
+echo "PASS kindness IOUs rollback"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/private_checkin_responses_smoke.sql" | grep -q 'private checkin responses smoke passed'
 echo "PASS private_checkin_responses_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/supabase/rollbacks/202612090110_private_checkin_responses_down.sql" >/dev/null
