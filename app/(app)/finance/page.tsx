@@ -38,7 +38,7 @@ export default function FinancePage() {
         payday={<><FinancePanel /><StarterQuests specialist="finance" hidePayday /></>}
         dueDates={<FinanceDueList />}
         financeImport={<FinanceImport />}
-        templates={<><TrackTemplates track="finance" /><CategoryBoard only="finance" limit={null} hidePayday /></>}
+        templates={<><TrackTemplates track="finance" hidePayday /><CategoryBoard only="finance" limit={null} hidePayday /></>}
       />
     </main>
   );

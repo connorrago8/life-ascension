@@ -17,7 +17,7 @@ test('Finance workspace groups payday, due dates, import, and templates into acc
   assert.match(page, /payday={<><FinancePanel \/><StarterQuests specialist="finance" hidePayday \/><\/?>/);
   assert.match(page, /dueDates={<FinanceDueList \/>}/);
   assert.match(page, /financeImport={<FinanceImport \/>}/);
-  assert.match(page, /templates={<><TrackTemplates track="finance" \/><CategoryBoard only="finance" limit={null} hidePayday \/><\/?>/);
+  assert.match(page, /templates={<><TrackTemplates track="finance" hidePayday \/><CategoryBoard only="finance" limit={null} hidePayday \/><\/?>/);
   assert.equal((page.match(/<FinancePanel \/>/g) ?? []).length, 1);
   assert.match(css, /\.finance-tabs[\s\S]*?grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(css, /\.finance-tab[\s\S]*?min-height: 44px/);
@@ -33,6 +33,9 @@ test('Payday is rendered only by its dedicated panel on Finance', () => {
   assert.match(starter, /assignment\.ruleId\.startsWith\('finance\.payday_'\)/);
   assert.match(board, /hidePayday = false/);
   assert.match(board, /owner && only !== 'health' && !hidePayday/);
+  const templates = read('components/ascension/TrackTemplates.tsx');
+  assert.match(templates, /hidePayday = false/);
+  assert.match(templates, /row\.id === 'payday_check'/);
 });
 
 test('new Finance Preview branch is listed only in existing TEST branch guards', () => {

@@ -4,11 +4,11 @@
 - Base: `grok/stabilize-20261207` at `c03ba9f`
 - Published PR head: `10702a2a6d0d45e1048bf242a68bd2929043587b`
 - Draft PR: #166 against `grok/stabilize-20261207`
-- Local verification commit: `a93a1c4ea4cccef7f5efe75925f4bafb6a4789f9`
+- Latest local code commit: `1ef1a32b11797c494afd023d61fd6a2293b91e99`
 
 ## Change
 
-Organized the Finance page into Payday, Due dates, Import, and Templates tabs. The Payday tab contains the existing payday panel; the Finance specialist and category board hide payday-specific prompts so the payday check appears once. Added the branch to the existing QA-only allowlists used by deployment and Preview metadata checks. No workflow, database, production, or real financial data changes.
+Organized the Finance page into Payday, Due dates, Import, and Templates tabs. Payday appears in one place: the dedicated panel. The Finance specialist, category board, and payday template are filtered from the other Finance panes; reusable templates remain available elsewhere. Added the branch to existing TEST QA allowlists. No workflow, database, production, or real financial data changes.
 
 ## Checks
 
@@ -19,4 +19,4 @@ Organized the Finance page into Payday, Due dates, Import, and Templates tabs. T
 
 ## Next
 
-PR #166 is open as a draft. Branch-scoped TEST Preview values for `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_PUBLIC_KEY_SHA256` are now configured in Vercel for this branch only. No values are recorded here. No privileged Preview variables were added. Next, confirm the fresh deployment reaches READY, then verify all four tabs on a phone-sized viewport and confirm the payday check appears once.
+PR #166 is open as a draft. Branch-scoped TEST Preview values for `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_PUBLIC_KEY_SHA256` are configured in Vercel for this branch only; no values are recorded here, and no privileged Preview variables were added. Preview `dpl_EXyoKzzxy9xKoJGBqS3FXeAusvXv` reached READY at head `d3a5637`; hosted navigation confirmed all four tabs work and exposed the duplicate payday template. That duplicate is now fixed in local commit `1ef1a32`; deploy and verify the new head to finish hosted QA.
