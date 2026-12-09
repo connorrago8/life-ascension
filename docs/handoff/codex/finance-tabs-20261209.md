@@ -19,4 +19,4 @@ Organized the Finance page into Payday, Due dates, Import, and Templates tabs. T
 
 ## Next
 
-PR #166 is open as a draft. Vercel reported its Preview deployment failed; the Vercel events endpoint returned 404 for the deployment ID in the bot comment, so its build log is not yet verified. Hosted QA needs working branch-scoped TEST Preview public Supabase settings; do not add privileged keys to Preview. Once the deployment is ready, verify all four tabs on a phone-sized viewport and confirm the payday check appears once.
+PR #166 is open as a draft. Vercel build log for the latest PR head shows the TEST Preview build guard stopped before `next build`: `Supabase public URL and client key are required`. The deployment cannot be browser-tested until branch-scoped TEST public settings exist. Hosted QA needs working branch-scoped TEST Preview public Supabase settings; do not add privileged keys to Preview. Once the deployment is ready, verify all four tabs on a phone-sized viewport and confirm the payday check appears once.
