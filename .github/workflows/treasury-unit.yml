@@ -1,0 +1,15 @@
+name: Treasury unit tests
+on:
+  push:
+    branches: ['chatgpt/treasury-engine-20261208']
+permissions:
+  contents: read
+jobs:
+  treasury:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/treasury-*.test.mjs
