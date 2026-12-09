@@ -18,10 +18,16 @@ export async function POST(request: NextRequest) {
   );
   const fail = () => reply({ error: 'Quiet Days could not verify this week.' }, 503);
   if (!session.user || !session.client) return reply({ error: 'Sign-in required.' }, 401);
+  if (!local) {
+    const { data, error } = await session.client.rpc('finance_quiet_days_evaluate_playtest');
+    if (error?.code === '42501') return reply({ error: 'Quiet Days is owner-only.' }, 403);
+    if (error || !data) return fail();
+    return reply(data);
+  }
   const owner = session.user.id;
-  const db = local ? createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
-  }) : session.client;
+  });
   const [bond, enrollment] = await Promise.all([
     db.from('companion_bonds').select('id').eq('companion_id', owner).eq('status', 'active').limit(1),
     db.from('treasury_quiet_days_test').select('eligible_from,tier,mastery_tier').eq('owner_id', owner).maybeSingle(),
@@ -86,11 +92,7 @@ export async function POST(request: NextRequest) {
   const receipt = { p_week: period.from, p_tier: progress.tier, p_main: quiet.main, p_recovery: quiet.recovery,
     p_next_tier: mastery.tier,
   };
-  const finished = local
-    ? await db.rpc('finance_quiet_days_finish_test', { ...receipt, p_owner: owner })
-    : await db.rpc('finance_quiet_days_finish_playtest', {
-      ...receipt, p_writer: process.env.QUIET_DAYS_PLAYTEST_WRITER,
-    });
+  const finished = await db.rpc('finance_quiet_days_finish_test', { ...receipt, p_owner: owner });
   if (finished.error) return fail();
   return display(finished.data);
 }

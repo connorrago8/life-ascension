@@ -14,8 +14,7 @@ export function quietDaysTestEnabled(env: NodeJS.ProcessEnv = process.env): bool
 
 export function quietDaysHostedTestEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   const ref = playtestSupabaseRef(env);
-  return !!ref && env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, '') === `https://${ref}.supabase.co`
-    && /^[a-f0-9]{64}$/.test(env.QUIET_DAYS_PLAYTEST_WRITER ?? '');
+  return !!ref && env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, '') === `https://${ref}.supabase.co`;
 }
 
 export function quietDaysEvidence(start: string, transactions: {
