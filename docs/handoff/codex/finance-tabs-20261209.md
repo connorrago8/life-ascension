@@ -2,7 +2,9 @@
 
 - Branch: `codex/finance-tabs-20261209`
 - Base: `grok/stabilize-20261207` at `c03ba9f`
-- Code commit: `a93a1c4ea4cccef7f5efe75925f4bafb6a4789f9`
+- Published PR head: `10702a2a6d0d45e1048bf242a68bd2929043587b`
+- Draft PR: #166 against `grok/stabilize-20261207`
+- Local verification commit: `a93a1c4ea4cccef7f5efe75925f4bafb6a4789f9`
 
 ## Change
 
@@ -17,4 +19,4 @@ Organized the Finance page into Payday, Due dates, Import, and Templates tabs. T
 
 ## Next
 
-Open a draft PR against `grok/stabilize-20261207`. Hosted QA still needs branch-scoped TEST Preview public Supabase settings; do not add privileged keys to Preview. Once settings exist, verify all four tabs on a phone-sized viewport and confirm the payday check appears once.
+PR #166 is open as a draft. Vercel reported its Preview deployment failed; the Vercel events endpoint returned 404 for the deployment ID in the bot comment, so its build log is not yet verified. Hosted QA needs working branch-scoped TEST Preview public Supabase settings; do not add privileged keys to Preview. Once the deployment is ready, verify all four tabs on a phone-sized viewport and confirm the payday check appears once.
