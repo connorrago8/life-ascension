@@ -61,6 +61,17 @@ test('Health tabs QA Preview is protected and inspects emitted assets', async ()
   assert.deepEqual(result, { skipped: false, inspected: 1, qaMatches: 0 });
 });
 
+test('Finance tabs QA Preview is protected and inspects emitted assets', async () => {
+  let inspected = false;
+  const result = await verifyQaBrowserBundleAfterBuild({
+    env: { VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'codex/finance-tabs-20261209' },
+    root: 'synthetic-finance-assets',
+    inspect: async root => { inspected = root === 'synthetic-finance-assets'; return { inspected: 1, qaMatches: 0 }; },
+  });
+  assert.equal(inspected, true);
+  assert.deepEqual(result, { skipped: false, inspected: 1, qaMatches: 0 });
+});
+
 test('protected QA Preview propagates scanner failure instead of passing', async () => {
   await assert.rejects(verifyQaBrowserBundleAfterBuild({
     env: { VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: protectedRef },

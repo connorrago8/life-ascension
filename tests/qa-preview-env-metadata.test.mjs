@@ -68,6 +68,17 @@ test('Health tabs branch is approved for its own scoped TEST Preview metadata', 
   assert.deepEqual(verifyQaPreviewEnvMetadata(s, branch),
     { ok: true, metadata_only: true, runtime_verified: false, blockers: [] });
 });
+
+test('Finance tabs branch is approved for its own scoped TEST Preview metadata', () => {
+  const branch = 'codex/finance-tabs-20261209';
+  assert.equal(APPROVED_QA_BRANCHES.has(branch), true);
+  const s = good();
+  for (const entry of s.result.envs) {
+    if (entry.gitBranch === PROTECTED_QA_BRANCH) entry.gitBranch = branch;
+  }
+  assert.deepEqual(verifyQaPreviewEnvMetadata(s, branch),
+    { ok: true, metadata_only: true, runtime_verified: false, blockers: [] });
+});
 test('rejects malformed metadata', () => {
   assert.equal(check({ envs: 'not an array' }).ok, false);
   const s = good(); s.result.envs[0].target = 'preview'; assert.equal(check(s).ok, false);
