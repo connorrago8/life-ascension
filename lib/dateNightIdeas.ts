@@ -1,4 +1,4 @@
-/** Thirty date-night ideas from Content & Design Pack v2, section 4. */
+/** Stable date-night catalog, extended by Design Pack v14. */
 
 export type DateCost = '$' | '$$' | '$$$';
 export type DateDuration = 'short' | 'evening' | 'full_day';
@@ -66,4 +66,14 @@ export const DATE_NIGHT_IDEAS: readonly DateNightIdea[] = [
   { id: 38, title: 'Future Postcard', cost: '$', duration: 'evening', setting: 'home', blurb: 'Write a postcard to your future selves without mailing it yet.' },
   { id: 39, title: 'The Great Rewatch', cost: '$', duration: 'evening', setting: 'home', blurb: 'Revisit a favorite show episode and discuss what changed for you.' },
   { id: 40, title: 'At-Home Stargazing', cost: '$', duration: 'short', setting: 'home', blurb: 'Turn off the lights and explore a free sky map or tell constellation stories.' },
+  { id: 41, title: 'Coffee and a neighborhood walk', cost: '$', duration: 'short', setting: 'out', blurb: 'Pick a café and wander a street you have not explored.' },
+  { id: 42, title: 'Mystery ingredient cook-off', cost: '$', duration: 'evening', setting: 'home', blurb: 'Choose an unexpected ingredient and each invent a dish.' },
+  { id: 43, title: 'Bookstore browse and book picks', cost: '$', duration: 'short', setting: 'out', blurb: 'Find a book for each other and explain your choices.' },
+  { id: 44, title: 'Arcade challenge night', cost: '$$', duration: 'evening', setting: 'out', blurb: 'Try each other’s favorite arcade games and compare high scores.' },
+  { id: 45, title: 'Museum plus dessert', cost: '$$', duration: 'evening', setting: 'out', blurb: 'Explore an exhibit and finish with a favorite dessert.' },
+  { id: 46, title: 'Sunset walk and takeout picnic', cost: '$$', duration: 'evening', setting: 'out', blurb: 'Bring takeout somewhere comfortable and watch the sunset.' },
+  { id: 47, title: 'Co-op game tournament', cost: '$', duration: 'evening', setting: 'home', blurb: 'Pick a cooperative game and work through a challenge together.' },
+  { id: 48, title: 'Make-your-own pizza night', cost: '$', duration: 'evening', setting: 'home', blurb: 'Choose toppings and make two pizzas to share.' },
+  { id: 49, title: 'Thrift-store outfit challenge', cost: '$', duration: 'short', setting: 'out', blurb: 'Choose a playful outfit for each other and try it on.' },
+  { id: 50, title: 'Golf putting or mini-golf challenge', cost: '$$', duration: 'short', setting: 'out', blurb: 'Try a putting green or a mini-golf course together.' },
 ];

@@ -3,9 +3,8 @@
 import { useState } from 'react';
 import '../../app/couple.css';
 import { DATE_DURATION_LABEL, DATE_NIGHT_IDEAS, DATE_SETTING_LABEL, type DateCost, type DateDuration, type DateSetting } from '../../lib/dateNightIdeas';
-import { datePlanError, filterIdeas, type DateFilters } from '../../lib/dateNightView';
+import { filterIdeas, type DateFilters } from '../../lib/dateNightView';
 import { parseDateNight, sanitizeDateNight, type DateNightPlan } from '../../lib/dateNightPlan';
-import { supabase } from '../../lib/supabase';
 import { DateNightOffer } from './DateNightOffer';
 
 const EMPTY: DateFilters = { cost: null, duration: null, setting: null };
@@ -27,6 +26,7 @@ export function DatePlanner({
   const [limit, setLimit] = useState(6);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [draftVersion, setDraftVersion] = useState(0);
   const ideas = filterIdeas(DATE_NIGHT_IDEAS, filters).slice(0, limit);
 
   function toggle<K extends keyof DateFilters>(key: K, value: DateFilters[K]) {
@@ -36,6 +36,8 @@ export function DatePlanner({
 
   async function draft(event: React.FormEvent) {
     event.preventDefault();
+    setBusy(true);
+    setMessage('');
     let next = parseDateNight(note);
     if (!preview) {
       try {
@@ -51,20 +53,17 @@ export function DatePlanner({
       } catch { /* The local parser already filled next. */ }
     }
     setPlan(next);
+    setDraftVersion(v => v + 1);
+    setBusy(false);
     if (!next) setMessage('That plan needs a weekday, a time, and 1 to 5 activities.');
   }
 
-  async function choose(id: number) {
-    if (preview) return;
-    setBusy(true);
-    const { error } = await supabase().rpc('couple_choose_date_idea', { p_id: id });
-    setBusy(false);
-    if (error) {
-      setMessage(datePlanError(error.message, partnerName));
-      return;
-    }
-    setMessage(`Sent to ${partnerName}. They can accept, decline, or pick another time. Planning earns no XP.`);
-    onChanged?.();
+  function choose(id: number) {
+    const idea = DATE_NIGHT_IDEAS.find(item => item.id === id);
+    if (!idea) return;
+    setPlan({title: idea.title, steps: [idea.title], due: { weekday: 5, hour: 19, minute: 0 }});
+    setDraftVersion(v => v + 1);
+    setMessage('');
   }
 
   const catalog = <>
@@ -94,7 +93,7 @@ export function DatePlanner({
             <strong>{idea.title}</strong>
             {' '}{idea.cost} · {DATE_DURATION_LABEL[idea.duration]} · {DATE_SETTING_LABEL[idea.setting]}
             <div className="muted">{idea.blurb}</div>
-            <button className="btn ghost" type="button" disabled={busy || preview} onClick={() => void choose(idea.id)}>Choose</button>
+            <button className="btn ghost" type="button" disabled={busy} onClick={() => choose(idea.id)}>Review idea</button>
           </li>
         ))}
       </ul>
@@ -111,7 +110,7 @@ export function DatePlanner({
         <textarea id="date-night-note" className="field" maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} />
         <button className="btn" type="submit" disabled={busy || note.trim().length < 1}>Plan it</button>
       </form>
-      {plan && <DateNightOffer plan={plan} partnerName={partnerName} onSaved={onChanged} />}
+      {plan && <DateNightOffer key={draftVersion} plan={plan} partnerName={partnerName} onSaved={onChanged} onCancel={() => setPlan(null)} preview={preview} />}
       {compact ? <details className="together-disclosure"><summary>Browse date ideas</summary>{catalog}</details> : catalog}
       {message && <p className="message" role="status">{message}</p>}
     </section>

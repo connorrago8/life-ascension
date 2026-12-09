@@ -27,6 +27,10 @@ for file in "$root"/supabase/migrations/*.sql; do
   fi
   psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$file" >/dev/null
 done
+psql -v ON_ERROR_STOP=1 -q -d "$db" -c 'begin' -f "$root/tests/sql/date_planner_polish_smoke.sql" -c 'rollback' | grep -q 'date planner polish smoke passed'
+echo "PASS date_planner_polish_smoke.sql"
+psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/supabase/rollbacks/202612090130_date_planner_polish_down.sql" >/dev/null
+echo "PASS date planner rollback"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/quest_streaks_smoke.sql" | grep -q 'quest streak smoke passed'
 echo "PASS quest_streaks_smoke.sql"
 psql -v ON_ERROR_STOP=1 -q -d "$db" -f "$root/tests/sql/quest_game_day_smoke.sql" | grep -q 'quest game day smoke passed'
