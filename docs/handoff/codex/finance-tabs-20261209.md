@@ -19,4 +19,4 @@ Organized the Finance page into Payday, Due dates, Import, and Templates tabs. T
 
 ## Next
 
-PR #166 is open as a draft. Vercel build log for the latest PR head shows the TEST Preview build guard stopped before `next build`: `Supabase public URL and client key are required`. The deployment cannot be browser-tested until branch-scoped TEST public settings exist. Hosted QA needs working branch-scoped TEST Preview public Supabase settings; do not add privileged keys to Preview. Once the deployment is ready, verify all four tabs on a phone-sized viewport and confirm the payday check appears once.
+PR #166 is open as a draft. Branch-scoped TEST Preview values for `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_PUBLIC_KEY_SHA256` are now configured in Vercel for this branch only. No values are recorded here. No privileged Preview variables were added. Next, confirm the fresh deployment reaches READY, then verify all four tabs on a phone-sized viewport and confirm the payday check appears once.
