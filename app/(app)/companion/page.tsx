@@ -357,7 +357,7 @@ export default function CompanionPage() {
                 <textarea id="brain-dump" className="field" maxLength={1000} value={brainDump} onChange={(event) => setBrainDump(event.target.value)} />
                 <button className="btn" type="submit" disabled={busy || brainDump.trim().length < 1}>Turn into quests</button>
                 {draftSourceLabel(draftSource) && <p className="companion-draft-source" role="status">{draftSourceLabel(draftSource)}</p>}
-                {dateNight && <DateNightOffer plan={dateNight} partnerName={sendTo} />}
+                {dateNight && <DateNightOffer key={JSON.stringify(dateNight)} plan={dateNight} partnerName={sendTo} />}
               </form>
             ) : (
             <form onSubmit={(event) => {

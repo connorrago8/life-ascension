@@ -5,9 +5,9 @@ import '../../app/couple.css';
 import { datePlanFinished, nextDate, planState, type PlannedDate } from '../../lib/dateNightView';
 import { coupleMarkMessage } from '../../lib/coupleQuestView';
 import { supabase } from '../../lib/supabase';
+import { dateLabel, dateSlot } from '../../lib/dateNightSchedule';
 import { gameDayParts } from '../../lib/questStreak';
 
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const dayOf = (iso: string) => gameDayParts(new Date(iso)).date;
 
 type DateRow = PlannedDate & {
@@ -26,9 +26,9 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
   const [board, setBoard] = useState<Board | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [weekday, setWeekday] = useState(5);
-  const [hour, setHour] = useState(19);
-  const [minute, setMinute] = useState(0);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [slot, setSlot] = useState({date: '', time: '19:00'});
+  const [accepted, setAccepted] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     const { data, error } = await supabase().rpc('couple_board');
@@ -37,13 +37,19 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
       return;
     }
     setBoard(data as Board);
+    const history = await supabase().rpc('couple_date_last_accepted');
+    if (!history.error) setAccepted(history.data as Record<string, string>);
   }, []);
 
   useEffect(() => {
     void load();
     const refresh = () => { void load(); };
     window.addEventListener('date-plans-changed', refresh);
-    return () => window.removeEventListener('date-plans-changed', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('date-plans-changed', refresh);
+      window.removeEventListener('focus', refresh);
+    };
   }, [load]);
 
   const agreed = (board?.quests ?? [])
@@ -58,22 +64,42 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
   const waiting = (board?.dates ?? []).filter((row) => planState(row) === 'proposed');
   const declined = (board?.dates ?? []).filter((row) => planState(row) === 'declined');
 
-  async function respond(id: string, accept: boolean) {
+  async function respond(row: DateRow, accept: boolean) {
     setBusy(true);
-    const { error } = await supabase().rpc('couple_date_respond', { p_quest: id, p_accept: accept });
+    const { error } = await supabase().rpc('couple_date_respond_at', { p_quest: row.id, p_accept: accept, p_expected_due: row.dueAt });
     setBusy(false);
-    setMessage(error ? error.message : accept ? 'Date agreed.' : 'Declined. No penalty.');
+    setMessage(error ? error.message : accept ? 'Date agreed.' : 'Passed for now.');
     await load();
   }
 
-  async function reschedule(id: string) {
+  function edit(row: DateRow) {
+    const current = dateSlot(new Date());
+    setSlot(row.dueAt && new Date(row.dueAt) > new Date()
+      ? dateSlot(new Date(row.dueAt)) : {date: current.date, time: '19:00'});
+    setEditing(row.id);
+  }
+
+  async function reschedule(row: DateRow) {
     setBusy(true);
-    const { error } = await supabase().rpc('couple_date_reschedule', {
-      p_quest: id, p_weekday: weekday, p_hour: hour, p_minute: minute,
+    const [hour, minute] = slot.time.split(':').map(Number);
+    const { error } = await supabase().rpc('couple_date_reschedule_at', {
+      p_quest: row.id, p_date: slot.date, p_hour: hour, p_minute: minute, p_expected_due: row.dueAt,
     });
     setBusy(false);
-    setMessage(error ? error.message : `Sent to ${partnerName}. They can accept, decline, or pick another time.`);
+    if (!error) setEditing(null);
+    setMessage(error ? error.message : `Suggestion sent to ${partnerName}.`);
     await load();
+  }
+
+  function suggestion(row: DateRow) {
+    return editing === row.id ? (
+      <div className="couple-actions">
+        <label>Date<input className="field" type="date" min={dateSlot(new Date()).date} value={slot.date} onChange={e => setSlot(s => ({...s, date:e.target.value}))} /></label>
+        <label>Time (CT)<input className="field" type="time" value={slot.time} onChange={e => setSlot(s => ({...s, time:e.target.value}))} /></label>
+        <button className="btn" type="button" disabled={busy || !slot.date || !slot.time} onClick={() => void reschedule(row)}>Send suggestion</button>
+        <button className="btn ghost" type="button" disabled={busy} onClick={() => setEditing(null)}>Cancel</button>
+      </div>
+    ) : <button className="btn ghost" type="button" disabled={busy} onClick={() => edit(row)}>Suggest another time</button>;
   }
 
   async function mark(id: string) {
@@ -91,12 +117,13 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
         {upcoming ? (
           <>
             <p>{upcoming.title}</p>
-            {upcoming.dueAt && <p className="muted">{new Date(upcoming.dueAt).toLocaleString()}</p>}
+            {upcoming.dueAt && <p className="muted">{dateLabel(upcoming.dueAt)} · Agreed</p>}
             {upcoming.myDone && !upcoming.partnerDone
               ? <p className="muted">You marked your part. Waiting for {partnerName}.</p>
               : markOpen
               ? <button className="btn" type="button" disabled={busy} onClick={() => void mark(upcoming.id)}>Mark my part</button>
               : <p className="muted">You can mark it done on the day of the date.</p>}
+            {!upcoming.myDone && !upcoming.partnerDone && suggestion(upcoming)}
           </>
         ) : <p className="muted">No agreed date yet.</p>}
       </article>
@@ -106,30 +133,27 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
           {waiting.map((row) => (
             <div key={row.id}>
               <p>{row.title}</p>
-              {row.proposedByMe ? <p className="muted">Waiting for {partnerName} to accept.</p> : (
+              <p className="muted">{row.dueAt ? dateLabel(row.dueAt) : 'Time not picked yet'}</p>
+              {accepted[row.id] && <p className="muted">Previously agreed: {dateLabel(accepted[row.id])}</p>}
+              {row.proposedByMe ? <p className="muted">Waiting for {partnerName} to respond.</p> : (
                 <div className="couple-actions">
-                  <button className="btn" type="button" disabled={busy} onClick={() => void respond(row.id, true)}>Accept</button>
-                  <button className="btn ghost" type="button" disabled={busy} onClick={() => void respond(row.id, false)}>Decline</button>
+                  <button className="btn" type="button" disabled={busy || !row.dueAt || new Date(row.dueAt) <= new Date()} onClick={() => void respond(row, true)}>Accept</button>
+                  <button className="btn ghost" type="button" disabled={busy} onClick={() => void respond(row, false)}>Pass for now</button>
                 </div>
               )}
-              <div className="couple-actions">
-                <label>Day<select className="field" value={weekday} onChange={(event) => setWeekday(Number(event.target.value))}>
-                  {WEEKDAYS.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
-                </select></label>
-                <label>Time<input className="field" type="time" step={300} value={`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`} onChange={(event) => {
-                  const [h, m] = event.target.value.split(':').map(Number);
-                  if (Number.isInteger(h) && Number.isInteger(m)) { setHour(h); setMinute(m); }
-                }} /></label>
-                <button className="btn ghost" type="button" disabled={busy} onClick={() => void reschedule(row.id)}>Pick another time</button>
-              </div>
+              {suggestion(row)}
             </div>
           ))}
         </article>
       )}
       {declined.length > 0 && (
         <details className="couple-card">
-          <summary>Declined</summary>
-          {declined.map((row) => <p key={row.id}>{row.title}</p>)}
+          <summary>Passed for now ({declined.length})</summary>
+          {declined.map((row) => <div key={row.id}>
+            <p>{row.title}</p>
+            {row.dueAt && <p className="muted">{dateLabel(row.dueAt)}</p>}
+            {accepted[row.id] && <p className="muted">Previously agreed: {dateLabel(accepted[row.id])}</p>}
+          </div>)}
         </details>
       )}
       {message && <p className="message" role="status">{message}</p>}
