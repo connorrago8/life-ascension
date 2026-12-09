@@ -26,6 +26,8 @@ import { partnerQuestWindow, partnerWindowLabel } from '../../../lib/ascension/p
 
 const HUB_TABS = ['Quests', 'Dates', 'Goals', 'More'] as const;
 type HubTab = typeof HUB_TABS[number];
+const MORE_TABS = ['Partner', 'Activity', 'Plans & rewards'] as const;
+type MoreTab = typeof MORE_TABS[number];
 
 type Bond = {
   id: string;
@@ -74,6 +76,7 @@ type Board = {
 
 export default function CompanionPage() {
   const [hubTab, setHubTab] = useState<HubTab>('Quests');
+  const [moreTab, setMoreTab] = useState<MoreTab>('Partner');
   const [showAllAssignments, setShowAllAssignments] = useState(false);
   const [ready, setReady] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
@@ -461,6 +464,10 @@ export default function CompanionPage() {
         <div className="together-panel" hidden={hubTab !== 'Goals'}><GoalsPanel compact /></div>
       </>}
       <div className="together-panel" hidden={connected && hubTab !== 'More'}>
+      <nav className="together-tabs together-more-tabs" role="group" aria-label="Together More sections">
+        {MORE_TABS.map((tab) => <button key={tab} type="button" aria-pressed={moreTab === tab} onClick={() => setMoreTab(tab)}>{tab}</button>)}
+      </nav>
+      <div className="together-more-section" hidden={moreTab !== 'Partner'}>
       {board?.bond && board.bond.status !== 'revoked' && (
         <details className="together-disclosure" open={!connected ? true : undefined}><summary>{connected ? 'Connection settings' : 'Invitation status'}</summary><section className="panel companion-card">
           <h2>{board.bond.status === 'active' ? 'Connected' : board.bond.status === 'pending' ? 'Invitation pending' : 'Connection closed'}</h2>
@@ -531,6 +538,12 @@ export default function CompanionPage() {
           </section>
         </details>
       )}
+      {board?.bond?.status === 'active' && (
+        <button className="btn ghost" type="button" onClick={() => board.bond?.role === 'companion' ? setShowTutorial(true) : setShowConnorTip(true)}>How it works</button>
+      )}
+      {board?.bond?.status === 'active' && <CheckInCard partnerName={sendTo} />}
+      </div>
+      <div className="together-more-section" hidden={moreTab !== 'Activity'}>
       {board?.bond?.status === 'active' && board.bond.role === 'inviter' && (
         <details className="together-disclosure"><summary>Log their activity</summary><section className="panel companion-card">
           <h2>Log their real-life activity</h2>
@@ -586,15 +599,10 @@ export default function CompanionPage() {
           ))}
         </section></details>
       )}
-      {board?.bond?.status === 'active' && (
-        <details className="together-disclosure"><summary>More relationship tools</summary><CompanionHome board={board} busy={busy} reload={load} /></details>
-      )}
-      {board?.bond?.status === 'active' && (
-        <button className="btn ghost" type="button" onClick={() => board.bond?.role === 'companion' ? setShowTutorial(true) : setShowConnorTip(true)}>How it works</button>
-      )}
-      {board?.bond?.status === 'active' && (
-        <CheckInCard partnerName={sendTo} />
-      )}
+      </div>
+      <div className="together-more-section" hidden={moreTab !== 'Plans & rewards'}>
+      {board?.bond?.status === 'active' && <CompanionHome board={board} busy={busy} reload={load} />}
+      </div>
       </div>
       {showTutorial && board && (
         <IzzyStoryTutorial
