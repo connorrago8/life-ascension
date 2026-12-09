@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {evaluateMastery} from "../lib/treasury/mastery.mjs";
+import {evaluateReserve} from "../lib/treasury/reserve.mjs";
+const weeks=Array.from({length:8},(_,i)=>({startDate:new Date(Date.UTC(2027,0,4+i*7)).toISOString().slice(0,10),tier:2,finalized:true,main:i!==0}));
+test("seven of eight promotes",()=>assert.deepEqual(evaluateMastery({tier:2,masteryTier:2,weeks}),{tier:3,masteryTier:3,promoted:true}));
+test("misses never demote mastery",()=>assert.deepEqual(evaluateMastery({tier:2,masteryTier:3,weeks:weeks.map(w=>({...w,main:false}))}),{tier:2,masteryTier:3,promoted:false}));
+test("duplicate or unfinished weeks cannot promote",()=>{for(const invalid of [[weeks[0],...weeks.slice(0,7)],weeks.map(w=>({...w,finalized:false}))])assert.equal(evaluateMastery({tier:2,masteryTier:2,weeks:invalid}).promoted,false)});
+test("reserve boundaries",()=>{for(const [availableCents,zone] of [[799999,"protection"],[800000,"flexibility"],[1000000,"comfort"],[1200000,"opportunity"]])assert.equal(evaluateReserve({availableCents,complete:true,recoveryPerPaycheckCents:37400}).zone,zone)});
+test("reserve recovery and unknown evidence",()=>{assert.equal(evaluateReserve({availableCents:850000,complete:true,recoveryPerPaycheckCents:37400}).paychecksToTarget,5);assert.equal(evaluateReserve({complete:false}).status,"unknown");assert.equal(evaluateReserve({availableCents:850000,complete:true,recoveryPerPaycheckCents:0}).paychecksToTarget,null)});
