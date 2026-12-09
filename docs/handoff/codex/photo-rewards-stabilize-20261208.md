@@ -34,3 +34,11 @@
 - Local verification: 951 unit tests passed, lint passed, and `git diff --check` passed. GitHub Actions returned no workflow runs for this head.
 - Vercel Preview build failed before Next.js because the TEST Preview Supabase public URL and client key are not configured for this branch (`Supabase public URL and client key are required`). Connor or Grok must configure the TEST Preview environment; then rerun checks on the resulting exact head. No hosted signed-in test was run.
 - PR remains draft and unmerged.
+
+## Stabilization refresh (2026-12-09)
+
+- The journal PR head `a88c954aa1bbb0f68b59cf2f8a2b6253d6a5a45d` already contains stabilization commit `3f670b3` through `c03ba9f`.
+- Merged the updated journal branch head into this photo branch with a regular merge commit (no force-push): `bc8e82b9594646b6e5d231b45e5cd146f3b5d289`. This carries the latest journal handoff update and keeps the photo PR stacked on the current journal branch.
+- Checks on the refreshed tree: `npm test` **951 passed, 0 failed**; `npm run lint` passed.
+- The live Izzy polish share link opened the TEST app, but the observed Together page did not expose the requested Izzy profile card or portrait, and the visible account data did not match the expected 87 XP. No visual acceptance claim is made from that link.
+- Next: publish the refreshed photo branch, then recheck Vercel Preview and signed-in photo flows on TEST.
