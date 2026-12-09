@@ -131,7 +131,20 @@ export default function CompanionPage() {
       return;
     }
     const next = data as Board;
-    setBoard({ ...next, quests: next.quests.map((quest) => confirmedAssignments.current.has(quest.id) ? { ...quest, status: 'completed' } : quest) });
+    // Izzy's secret rewards are not part of companion_state. The adventurer reads only the ones
+    // already earned (companion_my_rewards) and shows each on its finished quest.
+    let earned: { questTitle: string; body: string; status: string }[] = [];
+    if (next.bond?.role === 'inviter') {
+      const { data: rewardData } = await client.rpc('companion_my_rewards');
+      if (sequence !== loadSequence.current) return;
+      if (Array.isArray(rewardData)) earned = rewardData as typeof earned;
+    }
+    const withReward = (quest: Board['quests'][number]) => {
+      if (quest.status !== 'completed') return quest;
+      const reward = earned.find((item) => item.questTitle === quest.title);
+      return reward ? { ...quest, reward: { body: reward.body, status: reward.status } } : quest;
+    };
+    setBoard({ ...next, quests: next.quests.map((quest) => withReward(confirmedAssignments.current.has(quest.id) ? { ...quest, status: 'completed' } : quest)) });
     if (next.identity) {
       setName(next.identity.displayName);
       setTitle(next.identity.title);
@@ -185,7 +198,8 @@ export default function CompanionPage() {
     const key = which === 'izzy' ? IZZY_TUTORIAL_STORAGE_KEY : 'life-ascension-tutorial-connor';
     localStorage.setItem(key, board.userId);
     const patch = which === 'izzy' ? { izzy_seen_at: new Date().toISOString() } : { connor_tip_seen_at: new Date().toISOString() };
-    void supabase().from('companion_tutorial_seen').upsert({ user_id: board.userId, ...patch });
+    // A Supabase query builder is lazy and only sends when it is awaited or .then() is called.
+    void supabase().from('companion_tutorial_seen').upsert({ user_id: board.userId, ...patch }).then(() => undefined);
     if (which === 'izzy') setShowTutorial(false);
     else setShowConnorTip(false);
   }
@@ -458,7 +472,7 @@ export default function CompanionPage() {
       </div>
       {connected && board?.bond && <>
         <div className="together-panel" hidden={hubTab !== 'Dates'}>
-          <DatePlans partnerName={sendTo} />
+          <DatePlans partnerName={sendTo} active={hubTab === 'Dates'} />
           <DatePlanner partnerName={sendTo} compact />
         </div>
         <div className="together-panel" hidden={hubTab !== 'Goals'}><GoalsPanel compact /></div>

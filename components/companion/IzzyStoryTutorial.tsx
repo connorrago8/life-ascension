@@ -31,7 +31,8 @@ export function IzzyStoryTutorial({
 
   function remember() {
     localStorage.setItem(IZZY_TUTORIAL_STORAGE_KEY, userId);
-    void supabase().from('companion_tutorial_seen').upsert({ user_id: userId, izzy_seen_at: new Date().toISOString() });
+    // A Supabase query builder is lazy and only sends when it is awaited or .then() is called.
+    void supabase().from('companion_tutorial_seen').upsert({ user_id: userId, izzy_seen_at: new Date().toISOString() }).then(() => undefined);
     onDismiss();
   }
 

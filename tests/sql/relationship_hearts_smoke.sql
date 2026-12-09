@@ -60,7 +60,7 @@ begin
     perform public.couple_quest_mark(night);
     raise exception 'proposed date credited';
   exception when others then
-    if sqlerrm <> 'Date not agreed yet' then raise; end if;
+    if sqlerrm <> 'This date is not agreed yet.' then raise; end if;
   end;
   perform set_config('request.jwt.claim.sub', izzy::text, true);
   perform public.couple_date_respond(night, false);

@@ -17,6 +17,7 @@ const PROTECTED_QA_BRANCHES = new Set([
   'codex/health-tabs-20261209',
   'codex/together-more-20261209',
   'codex/finance-tabs-20261209',
+  'chatgpt/two-account-e2e-20261207',
 ]);
 const PRIVILEGED_NONPRODUCTION_KEYS = [
   'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEY', 'DATABASE_URL',

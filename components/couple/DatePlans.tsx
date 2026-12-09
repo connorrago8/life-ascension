@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import '../../app/couple.css';
 import { datePlanFinished, nextDate, planState, type PlannedDate } from '../../lib/dateNightView';
 import { coupleMarkMessage } from '../../lib/coupleQuestView';
@@ -22,7 +22,7 @@ type DateRow = PlannedDate & {
 
 type Board = { quests?: DateRow[]; dates?: DateRow[] };
 
-export function DatePlans({ partnerName }: { partnerName: string }) {
+export function DatePlans({ partnerName, active = true }: { partnerName: string; active?: boolean }) {
   const [board, setBoard] = useState<Board | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -30,8 +30,11 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
   const [slot, setSlot] = useState({date: '', time: '19:00'});
   const [accepted, setAccepted] = useState<Record<string, string>>({});
 
+  const loadVersion = useRef(0);
   const load = useCallback(async () => {
+    const version = ++loadVersion.current;
     const { data, error } = await supabase().rpc('couple_board');
+    if (version !== loadVersion.current) return;
     if (error) {
       setMessage(error.message);
       return;
@@ -42,15 +45,19 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
   }, []);
 
   useEffect(() => {
+    if (!active) return;
+    const refresh = () => { if (document.visibilityState === 'visible') void load(); };
     void load();
-    const refresh = () => { void load(); };
+    const timer = window.setInterval(refresh, 5000);
     window.addEventListener('date-plans-changed', refresh);
-    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
     return () => {
+      ++loadVersion.current;
+      window.clearInterval(timer);
       window.removeEventListener('date-plans-changed', refresh);
-      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
     };
-  }, [load]);
+  }, [active, load]);
 
   const agreed = (board?.quests ?? [])
     // A date both partners marked is finished. It leaves the Next date card.
@@ -108,6 +115,21 @@ export function DatePlans({ partnerName }: { partnerName: string }) {
     setBusy(false);
     setMessage(error ? error.message : coupleMarkMessage(data));
     await load();
+  }
+
+  function timePicker(id: string) {
+    return (
+      <div className="couple-actions">
+        <label>Day<select className="field" value={weekday} onChange={(event) => setWeekday(Number(event.target.value))}>
+          {WEEKDAYS.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
+        </select></label>
+        <label>Time<input className="field" type="time" step={300} value={`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`} onChange={(event) => {
+          const [h, m] = event.target.value.split(':').map(Number);
+          if (Number.isInteger(h) && Number.isInteger(m)) { setHour(h); setMinute(m); }
+        }} /></label>
+        <button className="btn ghost" type="button" disabled={busy} onClick={() => void reschedule(id)}>Pick another time</button>
+      </div>
+    );
   }
 
   return (

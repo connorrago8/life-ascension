@@ -101,6 +101,7 @@ begin
     'public.ensure_quest_instance(uuid,date)',
     'public.set_quest_instance_status(uuid,text)',
     'public.set_quest_instance_status_v2(uuid,text)',
+    'public._set_quest_instance_status_v2(uuid,text,boolean)',
     'public._award_personal_quest_xp(uuid,uuid)',
     'public._award_quest_xp(uuid,uuid)',
     'public.get_quest_streak()',
