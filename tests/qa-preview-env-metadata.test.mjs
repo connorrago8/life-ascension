@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verifyQaPreviewEnvMetadata, PROTECTED_QA_BRANCH } from '../scripts/verify-qa-preview-env-metadata.mjs';
+import { verifyQaPreviewEnvMetadata, PROTECTED_QA_BRANCH, APPROVED_QA_BRANCHES } from '../scripts/verify-qa-preview-env-metadata.mjs';
 
 const item = (key, target, gitBranch = null) => ({ key, target, gitBranch, value: 'SECRET_MUST_NEVER_LOG' });
 const good = () => ({ result: { envs: [
@@ -57,6 +57,16 @@ test('accepts candidate branch only with its own exact Preview-scoped URL, key a
     { ok: true, metadata_only: true, runtime_verified: false, blockers: [] });
   assert.equal(verifyQaPreviewEnvMetadata(good(), candidate).ok, false);
   assert.equal(verifyQaPreviewEnvMetadata(s, 'main').ok, false);
+});
+test('Health tabs branch is approved for its own scoped TEST Preview metadata', () => {
+  const branch = 'codex/health-tabs-20261209';
+  assert.equal(APPROVED_QA_BRANCHES.has(branch), true);
+  const s = good();
+  for (const entry of s.result.envs) {
+    if (entry.gitBranch === PROTECTED_QA_BRANCH) entry.gitBranch = branch;
+  }
+  assert.deepEqual(verifyQaPreviewEnvMetadata(s, branch),
+    { ok: true, metadata_only: true, runtime_verified: false, blockers: [] });
 });
 test('rejects malformed metadata', () => {
   assert.equal(check({ envs: 'not an array' }).ok, false);

@@ -194,6 +194,28 @@ test('all 20 health and finance templates render without free text', () => {
   assert.match(html, /Do this in your private finance workflow, then mark it done/);
 });
 
+test('Health screen groups content into Sleep, Nutrition, and Follow-ups tabs', () => {
+  const panel = read('components/ascension/HealthPanel.tsx');
+  const page = read('app/(app)/health/page.tsx');
+  const styles = read('app/style.css');
+  for (const label of ['Sleep', 'Nutrition', 'Follow-ups']) assert.ok(panel.includes(`label: '${label}'`), label);
+  assert.match(panel, /role="tablist" aria-label="Health sections"/);
+  assert.match(panel, /aria-selected={section === item\.id}/);
+  assert.match(panel, /section === 'sleep'/);
+  assert.match(panel, /section === 'nutrition'/);
+  assert.match(panel, /section === 'follow-ups'/);
+  assert.match(page, /<HealthPanel followUps=/);
+  assert.match(page, /<StarterQuests specialist="health" \/>/);
+  assert.match(page, /<TrackTemplates track="health" \/>/);
+  assert.match(page, /<CategoryBoard only="health" limit={null} \/>/);
+  assert.match(panel, /data-missing-count={unknownNights\.length}/);
+  assert.match(panel, /\{unknownNights\.length\} \{unknownNights\.length === 1 \? 'day' : 'days'\} missing/);
+  assert.match(panel, /recordNight\(firstMissingNight\)/);
+  assert.doesNotMatch(panel, /NoDataPrompt/);
+  assert.match(styles, /\.health-tabs[\s\S]*?grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(styles, /\.health-tab[\s\S]*?min-height: 44px/);
+});
+
 test('health follow-ups unlock after two straight game weeks at the configured goal', () => {
   assert.equal(HEALTH_FOLLOW_UP_UNLOCK.nightsRequired, 6);
   assert.equal(HEALTH_FOLLOW_UP_UNLOCK.nightsInWeek, 7);
