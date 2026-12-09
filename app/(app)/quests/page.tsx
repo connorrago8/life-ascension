@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { quietDaysTestEnabled } from '../../../lib/finance/quietDaysTest';
+import { quietDaysHostedTestEnabled, quietDaysTestEnabled } from '../../../lib/finance/quietDaysTest';
 import { CategoryBoard } from '../../../components/ascension/CategoryBoard';
 import { QuestScheduleBanner } from '../../../components/ascension/QuestScheduleBanner';
 import { SeasonEventCard } from '../../../components/events/SeasonEventCard';
@@ -12,7 +12,7 @@ export default function QuestsPage() {
         <SeasonEventCard />
         <QuestScheduleBanner />
         <NewQuestForm />
-        <CategoryBoard quietDaysTest={quietDaysTestEnabled()} />
+        <CategoryBoard quietDaysTest={quietDaysTestEnabled() || quietDaysHostedTestEnabled()} />
       </main>
     </Suspense>
   );

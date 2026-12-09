@@ -1,3 +1,4 @@
+import { playtestSupabaseRef } from '../../../../../lib/playtestDeployment.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { gameDayParts } from '../../../../../lib/questStreak';
 import {
@@ -19,6 +20,7 @@ function reply(body: object, status = 200) {
 }
 
 export async function GET(request: Request) {
+  if (playtestSupabaseRef(process.env)) return reply({ configured: false });
   if (!cronSecretMatches(request.headers.get('authorization'), process.env.CRON_SECRET)) {
     return reply({ error: 'Unauthorized' }, 401);
   }

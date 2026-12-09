@@ -1,3 +1,4 @@
+import { playtestSupabaseRef } from '../../../../../lib/playtestDeployment.mjs';
 import { QUIET_DAYS_TEST_KEY, quietDaysTestEnabled } from '../../../../../lib/finance/quietDaysTest';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { financeImportStatus, handleMonarchImport, type ImportResult } from '../../../../../lib/finance/monarchImport';
@@ -16,6 +17,9 @@ export const dynamic = 'force-dynamic';
  * The token is hashed before it reaches the database. Amounts are not logged.
  */
 export async function POST(request: Request) {
+  if (playtestSupabaseRef(process.env)) {
+    return Response.json({ error: 'Live transaction imports are disabled for playtest.' }, { status: 403 });
+  }
   return handleMonarchImport(request, {
     importRows: async (tokenHash, body) => {
       if (body.coverage && (!quietDaysTestEnabled() || !cronSecretMatches(

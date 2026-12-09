@@ -4,23 +4,24 @@ import { evaluateTreasury } from '../../../../../lib/treasury/engine.mjs';
 import { evaluateMastery } from '../../../../../lib/treasury/mastery.mjs';
 import { applyPendingCookies, readSessionUser } from '../../../../../lib/supabaseServer';
 import { treasuryEvaluationPeriod, treasuryToday } from '../../../../../lib/finance/treasurySync';
-import { QUIET_DAYS_TEST_ACCOUNT, quietDaysEvidence, quietDaysTestEnabled } from '../../../../../lib/finance/quietDaysTest';
+import { QUIET_DAYS_TEST_ACCOUNT, quietDaysEvidence, quietDaysHostedTestEnabled, quietDaysTestEnabled } from '../../../../../lib/finance/quietDaysTest';
 import { shiftDate } from '../../../../../lib/ascension/dates';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
-  if (!quietDaysTestEnabled()) return new NextResponse(null, { status: 404 });
+  const local = quietDaysTestEnabled();
+  if (!local && !quietDaysHostedTestEnabled()) return new NextResponse(null, { status: 404 });
   const session = await readSessionUser(request);
   const reply = (body: Record<string, unknown>, status = 200) => applyPendingCookies(
     NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } }), session.pendingCookies,
   );
   const fail = () => reply({ error: 'Quiet Days could not verify this week.' }, 503);
-  if (!session.user) return reply({ error: 'Sign-in required.' }, 401);
+  if (!session.user || !session.client) return reply({ error: 'Sign-in required.' }, 401);
   const owner = session.user.id;
-  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  const db = local ? createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
-  });
+  }) : session.client;
   const [bond, enrollment] = await Promise.all([
     db.from('companion_bonds').select('id').eq('companion_id', owner).eq('status', 'active').limit(1),
     db.from('treasury_quiet_days_test').select('eligible_from,tier,mastery_tier').eq('owner_id', owner).maybeSingle(),
@@ -82,10 +83,14 @@ export async function POST(request: NextRequest) {
       { startDate: period.from, tier: progress.tier, main: quiet.main, finalized: true },
     ],
   });
-  const finished = await db.rpc('finance_quiet_days_finish_test', {
-    p_owner: owner, p_week: period.from, p_tier: progress.tier, p_main: quiet.main, p_recovery: quiet.recovery,
+  const receipt = { p_week: period.from, p_tier: progress.tier, p_main: quiet.main, p_recovery: quiet.recovery,
     p_next_tier: mastery.tier,
-  });
+  };
+  const finished = local
+    ? await db.rpc('finance_quiet_days_finish_test', { ...receipt, p_owner: owner })
+    : await db.rpc('finance_quiet_days_finish_playtest', {
+      ...receipt, p_writer: process.env.QUIET_DAYS_PLAYTEST_WRITER,
+    });
   if (finished.error) return fail();
   return display(finished.data);
 }

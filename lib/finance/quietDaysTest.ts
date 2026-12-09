@@ -1,3 +1,4 @@
+import { playtestSupabaseRef } from '../playtestDeployment.mjs';
 import { shiftDate } from '../ascension/dates.ts';
 
 export const QUIET_DAYS_TEST_KEY = 'quiet_days_weekly_test';
@@ -9,6 +10,12 @@ export function quietDaysTestEnabled(env: NodeJS.ProcessEnv = process.env): bool
     && !env.VERCEL && !env.VERCEL_ENV
     && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(env.NEXT_PUBLIC_SUPABASE_URL ?? '')
     && !!env.SUPABASE_SERVICE_ROLE_KEY;
+}
+
+export function quietDaysHostedTestEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  const ref = playtestSupabaseRef(env);
+  return !!ref && env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, '') === `https://${ref}.supabase.co`
+    && /^[a-f0-9]{64}$/.test(env.QUIET_DAYS_PLAYTEST_WRITER ?? '');
 }
 
 export function quietDaysEvidence(start: string, transactions: {

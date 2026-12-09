@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
+import { playtestSupabaseRef } from './playtestDeployment.mjs';
 import { readServerSupabaseConfig } from './supabaseRuntimeConfig';
 
 type PendingCookie = { name: string; value: string; options: CookieOptions };
@@ -28,7 +29,7 @@ export async function readSessionUser(request: NextRequest): Promise<{
   });
 
   const { data, error } = await client.auth.getUser();
-  if (error || !data.user) return { user: null, pendingCookies, configured: true };
+  if (error || !data.user || (playtestSupabaseRef(process.env) && data.user.app_metadata.life_ascension_playtest !== true)) return { user: null, pendingCookies, configured: true };
   return { user: data.user, client, pendingCookies, configured: true };
 }
 
@@ -68,7 +69,20 @@ export async function refreshSession(request: NextRequest) {
   });
 
   try {
-    await client.auth.getUser();
+    const { data } = await client.auth.getUser();
+    if (data.user && playtestSupabaseRef(process.env) && data.user.app_metadata.life_ascension_playtest !== true) {
+      const loginPath = request.nextUrl.pathname === '/login';
+      const denied = loginPath ? response : request.nextUrl.pathname.startsWith('/api/')
+        ? NextResponse.json({ error: 'Playtest account required' }, { status: 403 })
+        : NextResponse.redirect(new URL('/login', request.url));
+      const cookiePrefix = `sb-${new URL(url).hostname.split('.')[0]}-auth-token`;
+      for (const cookie of request.cookies.getAll()) {
+        if (cookie.name === cookiePrefix || cookie.name.startsWith(cookiePrefix + '.')) {
+          denied.cookies.set(cookie.name, '', { path: '/', maxAge: 0 });
+        }
+      }
+      return denied;
+    }
   } catch {
     return response;
   }

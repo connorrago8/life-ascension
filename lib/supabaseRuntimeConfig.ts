@@ -1,3 +1,5 @@
+import { PLAYTEST_BRANCH, playtestSupabaseRef } from './playtestDeployment.mjs';
+
 // Runtime defense-in-depth for server and Edge auth routes. The build guard
 // remains authoritative; this rejects post-build Preview configuration drift.
 // The operator must independently pin the intended project's public key.
@@ -37,10 +39,11 @@ export async function readServerSupabaseConfig(): Promise<{ url: string; key: st
 
   const target = process.env.VERCEL_ENV;
   if (!target && process.env.VERCEL !== '1') return { url, key }; // Local only.
-  const ref = target ? PROJECTS[target] : undefined;
+  const playtest = process.env.VERCEL_GIT_COMMIT_REF === PLAYTEST_BRANCH;
+  const ref = playtest ? playtestSupabaseRef(process.env) : target ? PROJECTS[target] : undefined;
   if (!ref) return null; // Unknown or missing Vercel target: fail closed.
   // Runtime defense if branch metadata drifts after the build-time guard ran.
-  if (target === 'preview' && !PROTECTED_QA_BRANCHES.has(process.env.VERCEL_GIT_COMMIT_REF ?? '')) return null;
+  if (target === 'preview' && !playtest && !PROTECTED_QA_BRANCHES.has(process.env.VERCEL_GIT_COMMIT_REF ?? '')) return null;
   // A Preview may receive an injected privileged key after the build. Deny
   // server/Edge public-key clients too, so the QA probe cannot report PASS
   // while a privileged credential is present in this runtime.
