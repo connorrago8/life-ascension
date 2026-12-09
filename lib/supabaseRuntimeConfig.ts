@@ -15,6 +15,7 @@ const PROTECTED_QA_BRANCHES = new Set([
   'codex/monarch-sync-20261208',
   'codex/gambling-free-practice-20261208',
   'codex/health-tabs-20261209',
+  'codex/together-more-20261209',
 ]);
 const PRIVILEGED_NONPRODUCTION_KEYS = [
   'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEY', 'DATABASE_URL',
