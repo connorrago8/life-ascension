@@ -12,6 +12,7 @@ import { DateNightOffer } from '../../../components/couple/DateNightOffer';
 import { DatePlanner } from '../../../components/couple/DatePlanner';
 import { DatePlans } from '../../../components/couple/DatePlans';
 import { GoalsPanel } from '../../../components/couple/GoalsPanel';
+import { KindnessCard } from '../../../components/couple/KindnessCard';
 import { HeartsMeter } from '../../../components/couple/HeartsMeter';
 import { gameDayParts } from '../../../lib/questStreak';
 import { supabase } from '../../../lib/supabase';
@@ -460,6 +461,7 @@ export default function CompanionPage() {
         <div className="together-panel" hidden={hubTab !== 'Goals'}><GoalsPanel compact /></div>
       </>}
       <div className="together-panel" hidden={connected && hubTab !== 'More'}>
+      {connected && board && hubTab === 'More' && <KindnessCard key={board.userId} partnerName={sendTo} />}
       {board?.bond && board.bond.status !== 'revoked' && (
         <details className="together-disclosure" open={!connected ? true : undefined}><summary>{connected ? 'Connection settings' : 'Invitation status'}</summary><section className="panel companion-card">
           <h2>{board.bond.status === 'active' ? 'Connected' : board.bond.status === 'pending' ? 'Invitation pending' : 'Connection closed'}</h2>
