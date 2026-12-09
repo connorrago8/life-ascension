@@ -42,6 +42,7 @@ test('Preview builds reject non-protected branches even with valid QA URL/key/pi
   assert.equal(validateDeploymentEnv({...qa, VERCEL_GIT_COMMIT_REF:'codex/treasury-quests-20261208'}), true);
   assert.equal(validateDeploymentEnv({...qa, VERCEL_GIT_COMMIT_REF:'codex/journal-stabilize-20261208'}), true);
   assert.equal(validateDeploymentEnv({...qa, VERCEL_GIT_COMMIT_REF:'codex/photo-rewards-stabilize-20261208'}), true);
+  assert.equal(validateDeploymentEnv({...qa, VERCEL_GIT_COMMIT_REF:'codex/health-tabs-20261209'}), true);
   for (const ref of [undefined, '', 'main',
     'audit/qa-isolation-and-reliability-20261027/other']) {
     assert.throws(() => validateDeploymentEnv({ ...qa, VERCEL_GIT_COMMIT_REF: ref }),

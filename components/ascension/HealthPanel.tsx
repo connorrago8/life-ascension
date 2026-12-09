@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   LIGHTS_OUT_BASE_XP,
@@ -13,7 +14,6 @@ import { healthGameDay, healthRecordWindow, lightsOutWeekLabel, rollingLightsOut
 import { BLANK_MEAL, mealIsLogged, type MealFlags } from '../../lib/ascension/meals';
 import { supabase } from '../../lib/supabase';
 import { useCompanionRole } from '../useCompanionRole';
-import { NoDataPrompt } from './NoDataPrompt';
 import { NutritionDiary } from './NutritionDiary';
 
 type FlagKey = keyof MealFlags;
@@ -33,13 +33,20 @@ const FLAGS: { key: FlagKey; label: string }[] = [
   { key: 'delivery', label: 'Delivery' },
 ];
 
-export function HealthPanel() {
+type HealthSection = 'sleep' | 'nutrition' | 'follow-ups';
+const HEALTH_SECTIONS: { id: HealthSection; label: string }[] = [
+  { id: 'sleep', label: 'Sleep' },
+  { id: 'nutrition', label: 'Nutrition' },
+  { id: 'follow-ups', label: 'Follow-ups' },
+];
+
+export function HealthPanel({ followUps }: { followUps?: ReactNode }) {
+  const [section, setSection] = useState<HealthSection>('sleep');
   const today = healthGameDay(new Date());
   const windowDays = healthRecordWindow(today);
   const [night, setNight] = useState(today);
   const [recorded, setRecorded] = useState<string[]>([]);
   const [missed, setMissed] = useState<string[]>([]);
-  const [dismissed, setDismissed] = useState<string[]>([]);
   const role = useCompanionRole();
   const [meal, setMeal] = useState<MealFlags>(BLANK_MEAL);
   const [sleep, setSleep] = useState('');
@@ -152,77 +159,94 @@ export function HealthPanel() {
   const recordedSet = new Set(recorded);
   const missedSet = new Set(missed);
   const unknownNights = role.status === 'ready' && role.mode === 'adventurer'
-    ? windowDays.filter((day) => classifyDay(recordedSet.has(day), missedSet.has(day)) === 'unknown' && !dismissed.includes(`lights_out:${day}`))
+    ? windowDays.filter((day) => classifyDay(recordedSet.has(day), missedSet.has(day)) === 'unknown')
     : [];
+  const firstMissingNight = unknownNights.at(-1);
   return (
-    <div className="ascension-track">
+    <div className="ascension-track health-workspace">
       <p className="eyebrow">HEALTH</p>
-      <h1>{LIGHTS_OUT_TITLE}</h1>
-      <p className="muted">The only required nightly health quest. {lightsOutWeekLabel(rollingLightsOutCount(recorded, today))}.</p>
-      <p className="muted">Health only: this game day or the previous 2. The day starts at 5:00 AM Chicago. This is not the 30-day activity window.</p>
-      <p className="muted">{LIGHTS_OUT_BASE_XP} XP plus {LIGHTS_OUT_STREAK_BONUS_XP} XP for each prior night, up to {LIGHTS_OUT_STREAK_BONUS_MAX_XP} extra XP. At most {LIGHTS_OUT_BASE_XP + LIGHTS_OUT_STREAK_BONUS_MAX_XP} XP a night. Separate from quest XP.</p>
-      <label>Night
-        <select className="field" value={night} onChange={(event) => setNight(event.target.value)}>
-          {windowDays.map((day) => <option key={day} value={day}>{day === today ? `${day} · this game day` : `${day} · earlier game day`}</option>)}
-        </select>
-      </label>
-      <button type="button" className="btn" disabled={busy || loggedTonight} onClick={() => { void recordNight(); }}>{loggedTonight ? 'Recorded' : 'Record lights out'}</button>
-      {unknownNights.map((day) => (
-        <NoDataPrompt
-          key={day}
-          role={role.mode}
-          day={day}
-          busy={busy}
-          onAdd={() => { void recordNight(day); }}
-          onDismiss={() => setDismissed((current) => current.includes(`lights_out:${day}`) ? current : [...current, `lights_out:${day}`])}
-        />
-      ))}
-      {autoReceipt && <p role="status">{autoReceipt}</p>}
-      <p className="muted"><a href="/settings/apple-health">Connect Apple Health</a> to record this from last night's sleep. Manual entry still works. Whichever arrives first is the one that counts.</p>
-      {nutrition && (
-        <section aria-label="Nutrition from Apple Health">
-          <h2>Nutrition</h2>
-          <p className="muted">A private Cronometer import. It does not complete a quest and it awards 0 XP. Only you can see it.</p>
-          {nutrition.energy_kcal == null && nutrition.protein_g == null && nutrition.carbs_g == null && nutrition.fat_g == null
-            ? <p>No log seen.</p>
-            : (
-              <ul>
-                {nutrition.energy_kcal != null && <li>Dietary energy {nutrition.energy_kcal} kcal</li>}
-                {nutrition.protein_g != null && <li>Protein {nutrition.protein_g} g</li>}
-                {nutrition.carbs_g != null && <li>Carbohydrates {nutrition.carbs_g} g</li>}
-                {nutrition.fat_g != null && <li>Total fat {nutrition.fat_g} g</li>}
-              </ul>
-            )}
-        </section>
-      )}
+      <h1>Health</h1>
+      <div className="health-tabs" role="tablist" aria-label="Health sections">
+        {HEALTH_SECTIONS.map((item) => (
+          <button
+            key={item.id}
+            id={`health-tab-${item.id}`}
+            type="button"
+            role="tab"
+            aria-selected={section === item.id}
+            aria-controls={`health-panel-${item.id}`}
+            className={section === item.id ? 'health-tab is-on' : 'health-tab'}
+            onClick={() => setSection(item.id)}
+          >{item.label}</button>
+        ))}
+      </div>
 
-      <NutritionDiary />
-
-      <section aria-label="Meal log">
-        <h2>Meal log</h2>
-        <p className="muted">Optional. 0 XP. Leave every flag unset and it stays unlogged.</p>
-        {FLAGS.map((flag) => (
-          <label key={flag.key}>{flag.label}
-            <select className="field" value={meal[flag.key] === null ? '' : meal[flag.key] ? 'yes' : 'no'} onChange={(event) => setFlag(flag.key, event.target.value)}>
-              <option value="">Not logged</option>
-              <option value="yes">Yes</option>
-              <option value="no">No</option>
+      <section id={`health-panel-${section}`} role="tabpanel" aria-labelledby={`health-tab-${section}`} className="health-panel">
+        {section === 'sleep' && <>
+          <h2>{LIGHTS_OUT_TITLE}</h2>
+          <p className="muted">The only required nightly health quest. {lightsOutWeekLabel(rollingLightsOutCount(recorded, today))}.</p>
+          <p className="muted">Health only: this game day or the previous 2. The day starts at 5:00 AM Chicago. This is not the 30-day activity window.</p>
+          <p className="muted">{LIGHTS_OUT_BASE_XP} XP plus {LIGHTS_OUT_STREAK_BONUS_XP} XP for each prior night, up to {LIGHTS_OUT_STREAK_BONUS_MAX_XP} extra XP. At most {LIGHTS_OUT_BASE_XP + LIGHTS_OUT_STREAK_BONUS_MAX_XP} XP a night. Separate from quest XP.</p>
+          {unknownNights.length > 0 && firstMissingNight && <p className="health-missing-days" role="status" data-missing-count={unknownNights.length}>
+            <span>{unknownNights.length} {unknownNights.length === 1 ? 'day' : 'days'} missing</span>
+            <span aria-hidden="true"> · </span>
+            <button type="button" className="health-add-link" disabled={busy} onClick={() => { void recordNight(firstMissingNight); }}>Add</button>
+          </p>}
+          <label>Night
+            <select className="field" value={night} onChange={(event) => setNight(event.target.value)}>
+              {windowDays.map((day) => <option key={day} value={day}>{day === today ? `${day} · this game day` : `${day} · earlier game day`}</option>)}
             </select>
           </label>
-        ))}
-        <button type="button" className="btn ghost" disabled={busy} onClick={() => { void saveMeal(); }}>Save meal</button>
-      </section>
+          <button type="button" className="btn" disabled={busy || loggedTonight} onClick={() => { void recordNight(); }}>{loggedTonight ? 'Recorded' : 'Record lights out'}</button>
+          {autoReceipt && <p role="status">{autoReceipt}</p>}
+          <p className="muted"><a href="/settings/apple-health">Connect Apple Health</a> to record this from last night's sleep. Manual entry still works. Whichever arrives first is the one that counts.</p>
+          <section aria-label="Sleep and recovery notes">
+            <h3>Sleep and recovery notes</h3>
+            <p className="muted">Only you can read these notes.</p>
+            <label>Sleep note
+              <textarea className="field" maxLength={500} value={sleep} onChange={(event) => setSleep(event.target.value)} />
+            </label>
+            <label>Recovery note
+              <textarea className="field" maxLength={500} value={recovery} onChange={(event) => setRecovery(event.target.value)} />
+            </label>
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => { void saveNotes(); }}>Save notes</button>
+          </section>
+        </>}
 
-      <section aria-label="Sleep and recovery notes">
-        <h2>Sleep and recovery</h2>
-        <p className="muted">Only you can read these notes.</p>
-        <label>Sleep note
-          <textarea className="field" maxLength={500} value={sleep} onChange={(event) => setSleep(event.target.value)} />
-        </label>
-        <label>Recovery note
-          <textarea className="field" maxLength={500} value={recovery} onChange={(event) => setRecovery(event.target.value)} />
-        </label>
-        <button type="button" className="btn ghost" disabled={busy} onClick={() => { void saveNotes(); }}>Save notes</button>
+        {section === 'nutrition' && <>
+          <h2>Nutrition</h2>
+          {nutrition && <section aria-label="Nutrition from Apple Health">
+            <p className="muted">A private Cronometer import. It does not complete a quest and it awards 0 XP. Only you can see it.</p>
+            {nutrition.energy_kcal == null && nutrition.protein_g == null && nutrition.carbs_g == null && nutrition.fat_g == null
+              ? <p>No log seen.</p>
+              : <ul>
+                  {nutrition.energy_kcal != null && <li>Dietary energy {nutrition.energy_kcal} kcal</li>}
+                  {nutrition.protein_g != null && <li>Protein {nutrition.protein_g} g</li>}
+                  {nutrition.carbs_g != null && <li>Carbohydrates {nutrition.carbs_g} g</li>}
+                  {nutrition.fat_g != null && <li>Total fat {nutrition.fat_g} g</li>}
+                </ul>}
+          </section>}
+          <NutritionDiary />
+          <section aria-label="Meal log">
+            <h3>Meal log</h3>
+            <p className="muted">Optional. 0 XP. Leave every flag unset and it stays unlogged.</p>
+            {FLAGS.map((flag) => (
+              <label key={flag.key}>{flag.label}
+                <select className="field" value={meal[flag.key] === null ? '' : meal[flag.key] ? 'yes' : 'no'} onChange={(event) => setFlag(flag.key, event.target.value)}>
+                  <option value="">Not logged</option>
+                  <option value="yes">Yes</option>
+                  <option value="no">No</option>
+                </select>
+              </label>
+            ))}
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => { void saveMeal(); }}>Save meal</button>
+          </section>
+        </>}
+
+        {section === 'follow-ups' && <>
+          <h2>Follow-ups</h2>
+          {followUps ?? <p className="muted">No follow-ups available.</p>}
+        </>}
       </section>
       {message && <p className="message" role="status">{message}</p>}
     </div>
