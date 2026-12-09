@@ -2,7 +2,7 @@
 
 Status: local implementation complete on `codex/treasury-quests-20261208`.
 
-- Tested implementation commit: `b38e746a11a8301e2c033b721568bab2cae1ad18`
+- Tested source commit: `128233428d11847a97336e0681d3a80f7c71412b` (its exact source tree was published as `fa70ce69d66586a67e6a8946021a9683ada98d2e`).
 - Branch base: `3f670b3` (via the private rules handoff commit)
 - Scope: flexible Treasury rule engine, owner settings and audit log, tuning UI, private last-month preview, Monarch sync coverage/snapshots, automated re-evaluation, synthetic unit fixtures, and additive migration/rollback.
 - No real balances, account identifiers, merchants, transaction exports, or personal financial records are in this branch.
