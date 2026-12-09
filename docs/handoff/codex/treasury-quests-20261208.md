@@ -14,8 +14,9 @@ Status: local implementation complete on `codex/treasury-quests-20261208`.
 - `git diff --check` — passed.
 - Treasury unit tests cover every rule type, editable tier behavior, refund netting, missing/pending data, no negative XP, event matching, and late/corrected daily rechecks.
 - SQL migration and rollback received static review only. This environment has no `psql`, Supabase CLI, or disposable TEST database connection, so the migration was not applied and RLS/rollback behavior has not been run against PostgreSQL.
-- No hosted TEST preview was created or checked. No branch was merged.
+- Vercel preview for published commit `052974cad65f127703612a0220c7bbdf63d2ce2a` failed before Next.js compilation: `Blocked preview build: not the protected QA branch`. The branch needs the approved protected QA entry and TEST Preview environment before a hosted build can run.
+- No hosted TEST database preview was checked or migration applied. No branch was merged.
 
 ## Next step
 
-Provision the protected TEST preview/database settings for this branch, apply the additive migration to disposable TEST, then run rollback and hosted synthetic checks there. Verify owner-only reads, `Data missing` = 0 XP, transaction coverage, corrected imports across the last seven closed game days, repeat-sync idempotency, and that a low reserve creates a zero-XP recovery prompt. Record the TEST deployment SHA and results here before requesting review. Beta still requires Connor's explicit approval.
+Add the branch to the protected QA allowlist and provision the TEST Preview/database settings, then rebuild. Apply the additive migration to disposable TEST, run rollback and hosted synthetic checks, and verify owner-only reads, `Data missing` = 0 XP, transaction coverage, corrected imports across the last seven closed game days, repeat-sync idempotency, and that a low reserve creates a zero-XP recovery prompt. Record the successful TEST deployment SHA and results here before requesting review. Beta still requires Connor's explicit approval.
