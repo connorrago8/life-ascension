@@ -7,12 +7,19 @@ export const testProject = localTest
   : 'https://njqwwimzrsunheehnnnt.supabase.co';
 const rest = new URL(testProject).pathname.replace(/\/$/, '') + '/rest/v1/';
 
+function authenticated(request) {
+  const payload = request.headers().authorization?.split('.')[1];
+  if (!payload) return false;
+  try { return JSON.parse(Buffer.from(payload, 'base64url').toString()).role === 'authenticated'; }
+  catch { return false; }
+}
+
 export async function responseFor(page, endpoint, method = 'POST') {
   for (;;) {
     const response = await page.waitForResponse(item =>
       item.url().startsWith(testProject + '/rest/v1/' + endpoint) &&
       new URL(item.url()).pathname === rest + endpoint &&
-      item.request().method() === method,
+      item.request().method() === method && authenticated(item.request()),
     );
     assert.ok(response.ok(), 'Unexpected TEST response for ' + endpoint);
     let body;

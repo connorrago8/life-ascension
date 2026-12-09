@@ -36,6 +36,9 @@ async function login(baseURL, email, password) {
   await page.addLocatorHandler(page.locator('.cosmetic-level-card'), async (dialog) => {
     await dialog.getByRole('button', { name: /^(Keep Going|Not now|Nice)$/i }).click();
   });
+  await page.addLocatorHandler(page.locator('.rp-reveal-card'), async (dialog) => {
+    await dialog.getByRole('button', { name: 'Nice', exact: true }).click();
+  });
   // Vercel-protected previews need the share token once per context to set the bypass cookie.
   if (env.LA_VERCEL_SHARE) await page.goto('/?_vercel_share=' + encodeURIComponent(env.LA_VERCEL_SHARE));
   await page.goto('/login');
