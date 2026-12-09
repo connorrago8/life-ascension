@@ -12,7 +12,6 @@ import { DateNightOffer } from '../../../components/couple/DateNightOffer';
 import { DatePlanner } from '../../../components/couple/DatePlanner';
 import { DatePlans } from '../../../components/couple/DatePlans';
 import { GoalsPanel } from '../../../components/couple/GoalsPanel';
-import { CheckInCard } from '../../../components/couple/CheckInCard';
 import { HeartsMeter } from '../../../components/couple/HeartsMeter';
 import { gameDayParts } from '../../../lib/questStreak';
 import { supabase } from '../../../lib/supabase';
@@ -591,9 +590,6 @@ export default function CompanionPage() {
       )}
       {board?.bond?.status === 'active' && (
         <button className="btn ghost" type="button" onClick={() => board.bond?.role === 'companion' ? setShowTutorial(true) : setShowConnorTip(true)}>How it works</button>
-      )}
-      {board?.bond?.status === 'active' && (
-        <CheckInCard partnerName={sendTo} />
       )}
       </div>
       {showTutorial && board && (

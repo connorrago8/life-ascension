@@ -34,6 +34,12 @@ export default function MorePage() {
     <main className="wrap more-page">
       <p className="eyebrow">SETTINGS</p>
       <h1>More</h1>
+      <section aria-label="My Space">
+        <h2>My Space</h2>
+        <nav className="more-list" aria-label="My Space">
+          <Link href="/more/check-ins"><strong>Check-ins</strong><small>Private reflections, shared only when you choose.</small></Link>
+        </nav>
+      </section>
       <nav className="more-list" aria-label="Settings">
         {LINKS.filter((item) => visibleMoreHrefs(role.status === 'loading' || role.mode === 'companion' ? 'companion' : role.mode, [item.href]).length > 0).map((item) => (
           <Link key={item.href} href={item.href}>
