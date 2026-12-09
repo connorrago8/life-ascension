@@ -26,8 +26,9 @@
 ## Published status
 
 - Draft PR #164: `https://github.com/connorrago8/life-ascension/pull/164`, targeting `grok/stabilize-20261207`.
-- Published source commit: `32e87d52a16e747e7ae657df3e5a70c190d7d833`; handoff commit at the time of Preview check: `1cc099be9829be948abdf0a5ad80ea2f0bb0d3a6`.
-- Vercel deployment `dpl_G3PjWgZEduM5tjjDW2ysh2ErqsAz` failed before Next.js with the first build error: `Supabase public URL and client key are required`.
+- The initial connector-created source commit `32e87d52a16e747e7ae657df3e5a70c190d7d833` had a truncated `app/style.css`. The full stylesheet was restored in `7f3b2bc2c50b7a256ddc13dcd0638272c6c8799a`; its tree matches the locally tested code commit exactly.
+- Current Preview-checked head: `7f3b2bc2c50b7a256ddc13dcd0638272c6c8799a`.
+- Vercel deployment `dpl_95zvhG9jZ2PJoevdjDzJUUu8QdYC` failed before Next.js with the first build error: `Supabase public URL and client key are required`.
 - No authenticated hosted UI check was possible because the TEST Preview deployment is blocked before build.
 
 ## Next
