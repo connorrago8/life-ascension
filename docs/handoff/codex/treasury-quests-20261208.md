@@ -12,11 +12,13 @@ Status: local implementation complete on `codex/treasury-quests-20261208`.
 - `npm run lint` — passed (`tsc --noEmit`).
 - `npm test` — passed: 943 tests, 0 failures.
 - `git diff --check` — passed.
+- `npx next build` — passed: optimized Next.js production build, page generation, and traces completed. It emitted one existing unrelated Autoprefixer warning in `app/preview/preview.css` about `end` alignment.
 - Treasury unit tests cover every rule type, editable tier behavior, refund netting, missing/pending data, no negative XP, event matching, and late/corrected daily rechecks.
 - SQL migration and rollback received static review only. This environment has no `psql`, Supabase CLI, or disposable TEST database connection, so the migration was not applied and RLS/rollback behavior has not been run against PostgreSQL.
-- Vercel preview for published commit `052974cad65f127703612a0220c7bbdf63d2ce2a` failed before Next.js compilation: `Blocked preview build: not the protected QA branch`. The branch is now included in the build, browser-bundle, and runtime protected QA allowlists; the resulting deployment must be checked for its next gate.
+- Vercel preview for published commit `052974cad65f127703612a0220c7bbdf63d2ce2a` first failed before Next.js compilation: `Blocked preview build: not the protected QA branch`. The branch is now included in the build, browser-bundle, and runtime protected QA allowlists.
+- The next preview, commit `fa70ce69d66586a67e6a8946021a9683ada98d2e`, passed the protected-branch gate and stopped at `Supabase public URL and client key are required`. No key or URL was exposed in logs. Next.js compilation did not start on Vercel. The same source also passed `npx next build` locally.
 - No hosted TEST database preview was checked or migration applied. No branch was merged.
 
 ## Next step
 
-Verify the next deployment after the QA allowlist change. If Vercel reaches its environment gate, provision the TEST Preview/database settings and rebuild. Apply the additive migration to disposable TEST, run rollback and hosted synthetic checks, and verify owner-only reads, `Data missing` = 0 XP, transaction coverage, corrected imports across the last seven closed game days, repeat-sync idempotency, and that a low reserve creates a zero-XP recovery prompt. Record the successful TEST deployment SHA and results here before requesting review. Beta still requires Connor's explicit approval.
+Provision the approved TEST Preview public URL, publishable key, and independent fingerprint in Vercel's Preview environment for this protected branch, then rebuild. Apply the additive migration to disposable TEST, run rollback and hosted synthetic checks, and verify owner-only reads, `Data missing` = 0 XP, transaction coverage, corrected imports across the last seven closed game days, repeat-sync idempotency, and that a low reserve creates a zero-XP recovery prompt. Record the successful TEST deployment SHA and results here before requesting review. Beta still requires Connor's explicit approval.
