@@ -556,7 +556,6 @@ export default function CompanionPage() {
       {board?.bond?.status === 'active' && (
         <button className="btn ghost" type="button" onClick={() => board.bond?.role === 'companion' ? setShowTutorial(true) : setShowConnorTip(true)}>How it works</button>
       )}
-      {board?.bond?.status === 'active' && <CheckInCard partnerName={sendTo} />}
       </div>
       <div className="together-more-section" hidden={moreTab !== 'Activity'}>
       {board?.bond?.status === 'active' && board.bond.role === 'inviter' && (

@@ -61,3 +61,19 @@ Exit code 1 indicates a trial failure. Exit code 2 means configuration or a
 prerequisite prevented at least one trial from running. For failures it
 reports the source location without printing Playwright diagnostics that
 could contain credentials or private fixture values.
+
+## Disposable Cloud TEST
+
+The combined integration can also run the harness against the app at
+`http://127.0.0.1:3000`. This exact origin uses the same-origin synthetic TEST
+gateway and still requires `LA_DISPOSABLE_TEST_ACCOUNTS=yes`. Keep the app's
+database and Storage bound to loopback. The original immutable Vercel TEST
+origin check still applies to hosted runs.
+
+The combined branch retains the Monarch migration at `202612080070`, moves the
+idempotent companion-state update to `202612080075`, and moves the Quiet Days
+migration to `202612090140` so the Journal Diary retains `202612090010`.
+The corresponding rollback files use the same new versions. A database
+previously used with an individual branch needs its recorded migration versions
+reconciled against the actual schema before an upgrade. In the disposable
+Quiet Days database, the previously applied Quiet Days schema was retained.

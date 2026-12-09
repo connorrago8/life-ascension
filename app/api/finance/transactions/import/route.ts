@@ -1,7 +1,8 @@
-import { QUIET_DAYS_TEST_KEY } from '../../../../../lib/finance/quietDaysTest';
+import { QUIET_DAYS_TEST_KEY, quietDaysTestEnabled } from '../../../../../lib/finance/quietDaysTest';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { financeImportStatus, handleMonarchImport, type ImportResult } from '../../../../../lib/finance/monarchImport';
 import { readServerSupabaseConfig } from '../../../../../lib/supabaseRuntimeConfig';
+import { cronSecretMatches } from '../../../../../lib/push/deliver';
 import { evaluateTreasuryRule } from '../../../../../lib/finance/treasury';
 import { mapTreasuryDefinition, treasuryDataForPeriod, treasuryPeriodsToRecheck, treasuryToday } from '../../../../../lib/finance/treasurySync';
 
@@ -17,6 +18,9 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
   return handleMonarchImport(request, {
     importRows: async (tokenHash, body) => {
+      if (body.coverage && (!quietDaysTestEnabled() || !cronSecretMatches(
+        request.headers.get('x-treasury-test-authorization'), process.env.CRON_SECRET,
+      ))) return { ok: false, status: 403, error: 'Trusted TEST coverage authorization required' };
       const config = await readServerSupabaseConfig();
       if (!config) return { ok: false, status: 503, error: 'Server not configured' };
       const db = createClient(config.url, config.key, {
@@ -37,13 +41,16 @@ export async function POST(request: Request) {
         return { ok: false, status: 500, error: 'Could not import transactions' };
       }
       if (body.coverage) {
-        const token = await db.from('finance_ingest_tokens').select('owner_id')
+        const treasuryDb = createClient(config.url, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const token = await treasuryDb.from('finance_ingest_tokens').select('owner_id')
           .eq('token_hash', tokenHash).is('revoked_at', null).maybeSingle();
         if (token.error || !token.data?.owner_id) {
           console.error('finance coverage owner lookup failed', token.error?.code ?? 'unknown');
           return { ok: false, status: 403, error: 'Finance coverage could not be recorded' };
         }
-        const coverage = await db.rpc('finance_treasury_record_sync', {
+        const coverage = await treasuryDb.rpc('finance_treasury_record_sync', {
           p_owner: token.data.owner_id,
           p_request_id: body.request_id,
           p_date_from: body.coverage.from,
@@ -55,7 +62,7 @@ export async function POST(request: Request) {
           console.error('finance coverage record failed', coverage.error.code ?? 'unknown');
           return { ok: false, status: 500, error: 'Finance coverage could not be recorded' };
         }
-        const refreshed = await refreshTreasuryResults(db, token.data.owner_id, body.coverage.from, body.coverage.through);
+        const refreshed = await refreshTreasuryResults(treasuryDb, token.data.owner_id, body.coverage.from, body.coverage.through);
         if (!refreshed) return { ok: false, status: 500, error: 'Treasury rules could not be refreshed' };
         result.treasury_coverage_recorded = true;
       }

@@ -14,10 +14,10 @@ test('Finance workspace groups payday, due dates, import, and templates into acc
   for (const section of ['payday', 'due-dates', 'import', 'templates']) {
     assert.match(workspace, new RegExp(`['"]?${section}['"]?`));
   }
-  assert.match(page, /payday={<><FinancePanel \/><StarterQuests specialist="finance" hidePayday \/><\/?>/);
+  assert.match(page, /payday={<><FinancePanel \/><TreasuryTuning \/><StarterQuests specialist="finance" hidePayday \/><\/?>/);
   assert.match(page, /dueDates={<FinanceDueList \/>}/);
   assert.match(page, /financeImport={<FinanceImport \/>}/);
-  assert.match(page, /templates={<><TrackTemplates track="finance" hidePayday \/><CategoryBoard only="finance" limit={null} hidePayday \/><\/?>/);
+  assert.match(page, /templates={<><GamblingPractice \/><TrackTemplates track="finance" hidePayday \/><CategoryBoard only="finance" limit={null} hidePayday \/><\/?>/);
   assert.equal((page.match(/<FinancePanel \/>/g) ?? []).length, 1);
   assert.match(css, /\.finance-tabs[\s\S]*?grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(css, /\.finance-tab[\s\S]*?min-height: 44px/);

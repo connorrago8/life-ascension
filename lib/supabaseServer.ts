@@ -1,12 +1,13 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import type { User } from '@supabase/supabase-js';
+import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { readServerSupabaseConfig } from './supabaseRuntimeConfig';
 
 type PendingCookie = { name: string; value: string; options: CookieOptions };
 
 export async function readSessionUser(request: NextRequest): Promise<{
   user: User | null;
+  client?: SupabaseClient;
   pendingCookies: PendingCookie[];
   configured: boolean;
 }> {
@@ -28,7 +29,7 @@ export async function readSessionUser(request: NextRequest): Promise<{
 
   const { data, error } = await client.auth.getUser();
   if (error || !data.user) return { user: null, pendingCookies, configured: true };
-  return { user: data.user, pendingCookies, configured: true };
+  return { user: data.user, client, pendingCookies, configured: true };
 }
 
 export function applyPendingCookies(response: NextResponse, pendingCookies: PendingCookie[]) {

@@ -117,20 +117,6 @@ export function DatePlans({ partnerName, active = true }: { partnerName: string;
     await load();
   }
 
-  function timePicker(id: string) {
-    return (
-      <div className="couple-actions">
-        <label>Day<select className="field" value={weekday} onChange={(event) => setWeekday(Number(event.target.value))}>
-          {WEEKDAYS.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
-        </select></label>
-        <label>Time<input className="field" type="time" step={300} value={`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`} onChange={(event) => {
-          const [h, m] = event.target.value.split(':').map(Number);
-          if (Number.isInteger(h) && Number.isInteger(m)) { setHour(h); setMinute(m); }
-        }} /></label>
-        <button className="btn ghost" type="button" disabled={busy} onClick={() => void reschedule(id)}>Pick another time</button>
-      </div>
-    );
-  }
 
   return (
     <section aria-label="Next date">

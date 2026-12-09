@@ -4,6 +4,7 @@ import {
   FINANCE_IMPORT_PATH, FINANCE_TOKEN_PATTERN, hashFinanceToken, type ImportResult,
 } from '../../../../../lib/finance/monarchImport';
 import { MonarchSignInRequired, syncMonarch } from '../../../../../lib/finance/monarchSync';
+import { quietDaysTestEnabled } from '../../../../../lib/finance/quietDaysTest';
 import { cronSecretMatches } from '../../../../../lib/push/deliver';
 import { readServerSupabaseConfig } from '../../../../../lib/supabaseRuntimeConfig';
 import { POST as importTransactions } from '../../transactions/import/route';
@@ -22,14 +23,15 @@ export async function GET(request: Request) {
     return reply({ error: 'Unauthorized' }, 401);
   }
   const fixture = process.env.MONARCH_SYNC_TEST_FIXTURE;
-  if (process.env.VERCEL_ENV !== 'preview' || !fixture) return reply({ configured: false });
+  const localTest = quietDaysTestEnabled();
+  if ((!localTest && process.env.VERCEL_ENV !== 'preview') || !fixture) return reply({ configured: false });
   if (!['pending', 'posted', 'sign_in_required', 'source_failed'].includes(fixture)) {
     return reply({ error: 'Invalid synthetic fixture' }, 503);
   }
 
   const config = await readServerSupabaseConfig();
   const token = process.env.MONARCH_SYNC_FINANCE_TOKEN;
-  if (config?.url.replace(/\/$/, '') !== testProject || !token || !FINANCE_TOKEN_PATTERN.test(token)) {
+  if (!config || (!localTest && config.url.replace(/\/$/, '') !== testProject) || !token || !FINANCE_TOKEN_PATTERN.test(token)) {
     return reply({ error: 'TEST sync is not configured' }, 503);
   }
   const db = createClient(config.url, config.key, {

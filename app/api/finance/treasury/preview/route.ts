@@ -1,11 +1,9 @@
 import { QUIET_DAYS_TEST_KEY } from '../../../../../lib/finance/quietDaysTest';
-import { createClient } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
 import { shiftDate } from '../../../../../lib/ascension/dates';
 import { evaluateTreasuryRule } from '../../../../../lib/finance/treasury';
 import { mapTreasuryDefinition, treasuryDataForPeriod, treasuryToday, type TreasuryPeriod } from '../../../../../lib/finance/treasurySync';
 import { applyPendingCookies, readSessionUser } from '../../../../../lib/supabaseServer';
-import { readServerSupabaseConfig } from '../../../../../lib/supabaseRuntimeConfig';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,13 +33,11 @@ export async function POST(request: NextRequest) {
     NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } }), session.pendingCookies,
   );
   if (!session.configured) return reply({ error: 'Server not configured' }, 503);
-  if (!session.user) return reply({ error: 'Sign-in required' }, 401);
-  const config = await readServerSupabaseConfig();
-  if (!config) return reply({ error: 'Server not configured' }, 503);
-  const db = createClient(config.url, config.key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const bond = await db.from('companion_bonds').select('id').eq('companion_id', session.user.id).eq('status', 'active').maybeSingle();
-  if (bond.error) return reply({ error: 'Treasury preview could not run.' }, 500);
-  if (bond.data) return reply({ error: 'Finance import is owner-only' }, 403);
+  if (!session.user || !session.client) return reply({ error: 'Sign-in required' }, 401);
+  const db = session.client;
+  const role = await db.rpc('finance_caller_is_companion');
+  if (role.error) return reply({ error: 'Treasury preview could not run.' }, 500);
+  if (role.data) return reply({ error: 'Finance import is owner-only' }, 403);
 
   const today = treasuryToday();
   const current = new Date(`${today}T12:00:00Z`);

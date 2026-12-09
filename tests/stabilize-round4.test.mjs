@@ -31,8 +31,8 @@ test('/settings redirects to the settings home and no link is dead', () => {
 });
 
 test('companion_state migration is idempotent on notices, serialised on spawns, and reversible', () => {
-  const up = read('supabase/migrations/202612080070_companion_state_race.sql');
-  const down = read('supabase/rollbacks/202612080070_companion_state_race_down.sql');
+  const up = read('supabase/migrations/202612080075_companion_state_race.sql');
+  const down = read('supabase/rollbacks/202612080075_companion_state_race_down.sql');
   assert.match(up, /on conflict \(quest_id, kind\) do nothing/);
   assert.match(up, /pg_advisory_xact_lock/);
   assert.doesNotMatch(down, /on conflict \(quest_id, kind\)/);

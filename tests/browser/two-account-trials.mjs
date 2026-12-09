@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 
-export const testProject = 'https://njqwwimzrsunheehnnnt.supabase.co';
+export const localTest = process.env.LA_DISPOSABLE_TEST_ACCOUNTS === 'yes'
+  && process.env.LA_BASE_URL === 'http://127.0.0.1:3000';
+export const testProject = localTest
+  ? 'http://127.0.0.1:3000/quiet-days-test-api'
+  : 'https://njqwwimzrsunheehnnnt.supabase.co';
+const rest = new URL(testProject).pathname.replace(/\/$/, '') + '/rest/v1/';
 
 export async function responseFor(page, endpoint, method = 'POST') {
   for (;;) {
     const response = await page.waitForResponse(item =>
       item.url().startsWith(testProject + '/rest/v1/' + endpoint) &&
-      new URL(item.url()).pathname === '/rest/v1/' + endpoint &&
+      new URL(item.url()).pathname === rest + endpoint &&
       item.request().method() === method,
     );
     assert.ok(response.ok(), 'Unexpected TEST response for ' + endpoint);
@@ -104,7 +109,7 @@ async function journalReview(page, title) {
   await page.goto('/');
   const journal = page.getByRole('region', { name: 'Daily journal' });
   await journal.getByLabel('Your journal entry').fill('Today I completed ' + title);
-  await button(journal, 'Review my day →').click();
+  await button(journal, 'Save & review →').click();
   const match = journal.getByRole('checkbox', { name: new RegExp(title) });
   await match.waitFor();
   assert.equal(await match.isChecked(), true);
@@ -127,7 +132,9 @@ export const trials = [
     // Persistence means that a later authenticated read of the reloaded page includes the quest.
     const persisted = new Promise(resolve => {
       const check = async response => {
-        if (!response.url().startsWith(testProject + '/rest/v1/quests?select=id,title') || response.request().method() !== 'GET') return;
+        const url = new URL(response.url());
+        if (url.origin !== new URL(testProject).origin || url.pathname !== rest + 'quests'
+          || !url.searchParams.get('select')?.startsWith('id,title') || response.request().method() !== 'GET') return;
         const rows = await response.json().catch(() => null);
         if (Array.isArray(rows) && rows.some(quest => quest.title === title)) { connor.off('response', check); resolve(true); }
       };
@@ -161,10 +168,10 @@ export const trials = [
       await plan.getByLabel('Say it in one line').fill(activity + ' ' + tag + ' Friday at 7 pm');
       await button(plan, 'Plan it').click();
       const offer = plan.getByRole('region', { name: 'Date night plan' });
-      const title = await offer.getByRole('heading', { name: new RegExp(activity, 'i') }).innerText();
-      assert.equal(await offer.getByRole('listitem').count(), 1, 'Expected a single-activity date');
-      await button(offer, 'Propose this night').click();
-      await status(offer, /Planning earns no XP/);
+      const title = await offer.getByLabel('Title', { exact: true }).inputValue();
+      assert.equal((await offer.getByLabel(/^Activities/).inputValue()).trim().split('\n').length, 1, 'Expected a single-activity date');
+      await button(offer, 'Send proposal').click();
+      await status(offer, /They can accept/);
       return title;
     }
     function waiting(page, title) {
@@ -176,15 +183,17 @@ export const trials = [
     await button(waiting(izzy, title), 'Accept').click();
     await status(izzy, /Date agreed/);
     const declined = await propose('A museum visit');
-    await button(waiting(izzy, declined), 'Decline').click();
-    await status(izzy, /Declined\. No penalty/);
+    await button(waiting(izzy, declined), 'Pass for now').click();
+    await status(izzy, /Passed for now/);
 
     const next = connor.getByRole('article').filter({ has: connor.getByRole('heading', { name: 'Next date', exact: true }) });
     await next.getByText(title, { exact: true }).waitFor();
-    await next.getByText('Reschedule date', { exact: true }).click();
-    await next.getByLabel(/^Day/).selectOption('6');
+    await button(next, 'Suggest another time').click();
+    const newDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Chicago' })
+      .format(new Date(Date.now() + 8 * 86400000));
+    await next.getByLabel('Date', { exact: true }).fill(newDate);
     await next.getByLabel(/^Time/).fill('20:25');
-    await button(next, 'Pick another time').click();
+    await button(next, 'Send suggestion').click();
     await button(waiting(izzy, title), 'Accept').click();
     await status(izzy, /Date agreed/);
 
@@ -194,14 +203,14 @@ export const trials = [
       const accepted = board.quests.find(quest => quest.title === title);
       assert.ok(accepted?.dueAt, 'Accepted date was not persisted');
       dates.push(accepted.dueAt);
-      await page.locator('summary').filter({ hasText: /^Declined$/ }).click();
+      await page.locator('summary').filter({ hasText: /^Passed for now \(/ }).click();
       await page.getByText(declined, { exact: true }).waitFor();
     }
     assert.equal(dates[0], dates[1]);
     const time = new Intl.DateTimeFormat('en-GB', {
       timeZone: 'America/Chicago', weekday: 'long', hour: '2-digit', minute: '2-digit',
     }).format(new Date(dates[0]));
-    assert.match(time, /Saturday.*20:25/);
+    assert.match(time, /20:25/);
   }],
   ['Secret reward visibility and reveal', async ({ connor, izzy, tag }) => {
     const title = 'QA secret quest ' + tag;
@@ -230,9 +239,7 @@ export const trials = [
       assert.ok(Number.isInteger(hearts?.hearts), 'Heart count missing');
       await page.getByText('Connection settings', { exact: true }).click();
       await page.getByRole('region', { name: 'Shared moments' }).getByText(hearts.hearts + ' hearts', { exact: true }).first().waitFor();
-      const check = page.getByRole('region', { name: 'Check in' });
-      const [shared] = await Promise.all([responseFor(page, 'rpc/couple_checkins_shared'), button(check, 'Check in').click()]);
-      return { check, hearts, shared };
+      return { hearts };
     }
 
     if (!fixtures.shared) return 'Set LA_SHARED_HEART_QUEST to the disposable pair’s ready shared quest.';
@@ -254,29 +261,23 @@ export const trials = [
     assert.equal(afterQuest.hearts.credits, first.hearts.credits + 1);
     assert.ok(await xp(connor) > ownerXP);
     assert.ok(await xp(izzy, true) > companionXP);
-    const checkin = await open(connor);
-    const entry = checkin.check;
-    await entry.getByLabel('How are you feeling today?').fill(privateNote);
+    await connor.goto('/more/check-ins');
+    const entry = connor.getByRole('region', { name: 'Private check-in' });
+    await button(entry, 'Write a check-in').click();
+    await entry.getByLabel(/^What felt good/).fill(sharedNote);
+    await entry.getByLabel(/^What felt heavy/).fill(privateNote);
     await button(entry, 'Save privately').click();
-    await entry.getByRole('article').getByText(privateNote, { exact: true }).waitFor();
-    await entry.getByLabel('How are you feeling today?').fill(sharedNote);
-    await button(entry.locator('.couple-actions'), 'Share with Izzy').click();
-    await entry.getByRole('article').getByText(sharedNote, { exact: true }).waitFor();
+    const answer = connor.locator('article section').filter({ hasText: sharedNote });
+    await button(answer, 'Share with Izzy').click();
 
-    const owner = await open(connor);
-    for (const note of [privateNote, sharedNote]) await owner.check.getByText(note, { exact: true }).waitFor();
+    const shared = await read(izzy, '/more/check-ins', 'rpc/my_checkins_shared');
+    assert.ok(!JSON.stringify(shared).includes(privateNote), 'Private check-in was sent to partner');
+    assert.ok(JSON.stringify(shared).includes(sharedNote), 'The selected answer did not reach Izzy');
     const partner = await open(izzy);
-    await partner.check.getByText(sharedNote, { exact: true }).waitFor();
-    assert.ok(!JSON.stringify(partner.shared).includes(privateNote), 'Private check-in was sent to partner');
-    assert.equal(partner.shared.filter(item => item.feeling === sharedNote).length, 1);
-    assert.equal(owner.hearts.hearts, afterQuest.hearts.hearts);
     assert.equal(partner.hearts.hearts, afterQuest.hearts.hearts);
     assert.equal(partner.hearts.credits, afterQuest.hearts.credits);
-    for (const note of [privateNote, sharedNote]) {
-      const row = owner.check.getByRole('article').filter({ hasText: note });
-      await button(row, 'Delete').click();
-      await row.waitFor({ state: 'detached' });
-    }
+    await connor.goto('/more/check-ins');
+    await button(answer, 'Stop sharing').click();
   }],
   ['Wardrobe persistence and account isolation', async ({ connor, izzy }) => {
     const ownerGear = () => read(connor, '/character', 'rpc/get_earned_gear');
@@ -357,7 +358,11 @@ export const trials = [
     function contains(data, marker) {
       return JSON.stringify(data).includes(marker);
     }
-    const finance = await read(connor, '/finance', 'rpc/finance_week_summary');
+    await connor.goto('/finance');
+    const [finance] = await Promise.all([
+      responseFor(connor, 'rpc/finance_week_summary'),
+      connor.getByRole('tab', { name: 'Import', exact: true }).click(),
+    ]);
     assert.ok(finance.owner && contains(finance, fixtures.finance), 'Owner finance fixture missing from this week');
     await connor.getByRole('region', { name: 'Finance import' }).getByText(fixtures.finance, { exact: true }).waitFor();
 
@@ -412,15 +417,15 @@ export const trials = [
       const firstJournal = await journalReview(connor, title);
       const staleJournal = await journalReview(second, title);
       const [first] = await Promise.all([
-        responseFor(connor, 'rpc/complete_journal_quest'),
-        button(firstJournal, 'Complete 1 task').click(),
+        responseFor(connor, 'rpc/journal_entry_complete_quest'),
+        button(firstJournal, 'Apply 1 choice').click(),
       ]);
       assert.equal(first.quest_completion_confirmed, true);
       assert.ok(first.xp_awarded > 0, 'First journal completion awarded no XP');
-      await status(firstJournal, /1 quest confirmed.*XP/);
+      await status(firstJournal, /1 quest completed.*XP/);
       const [duplicate] = await Promise.all([
-        responseFor(second, 'rpc/complete_journal_quest'),
-        button(staleJournal, 'Complete 1 task').click(),
+        responseFor(second, 'rpc/journal_entry_complete_quest'),
+        button(staleJournal, 'Apply 1 choice').click(),
       ]);
       assert.equal(duplicate.quest_completion_confirmed, true);
       assert.equal(duplicate.xp_awarded, 0);

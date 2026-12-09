@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
     if (!quietDaysTest) return [];
     return [
       { source: '/quiet-days-test-api/auth/v1/:path*', destination: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/:path*` },
+      {
+        source: '/quiet-days-test-api/storage/v1/object/sign/reward-photos/:path*',
+        destination: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/sign/reward-photos/:path*`,
+      },
       { source: '/quiet-days-test-api/rest/v1/:path*', destination: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/:path*` },
     ];
   },

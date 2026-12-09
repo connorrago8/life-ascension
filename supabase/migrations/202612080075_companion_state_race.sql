@@ -1,6 +1,6 @@
 -- Round 4: concurrent companion_state calls raced on the 'completed' notice insert (unique companion_notices_once,
 -- HTTP 409) and could race the repeat-spawn insert. Notice insert is now idempotent; materialize is serialised per bond.
--- Additive, behaviour-preserving, reversible (see rollbacks/202612080070_companion_state_race_down.sql).
+-- Additive, behaviour-preserving, reversible (see rollbacks/202612080075_companion_state_race_down.sql).
 
 CREATE OR REPLACE FUNCTION public._companion_materialize(p_bond uuid)
  RETURNS void

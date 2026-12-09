@@ -17,7 +17,8 @@ test('Together More groups partner, activity, and plans into focused sections', 
 
   assert.match(partnerSection, /Connection settings|Invitation status/);
   assert.match(partnerSection, /How it works/);
-  assert.match(partnerSection, /CheckInCard/);
+  assert.match(partnerSection, /KindnessCard/);
+  assert.doesNotMatch(page, /CheckInCard/);
   assert.match(activitySection, /Log their activity/);
   assert.match(activitySection, /Activity history/);
   assert.match(plansSection, /<CompanionHome/);

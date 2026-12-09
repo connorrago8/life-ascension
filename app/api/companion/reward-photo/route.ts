@@ -4,6 +4,7 @@ import { createServerClient } from '@supabase/ssr';
 import {
   isRewardPhotoPath, prepareRewardPhoto, REWARD_PHOTO_BUCKET, REWARD_PHOTO_URL_SECONDS,
 } from '../../../../lib/rewardPhoto';
+import { quietDaysTestEnabled } from '../../../../lib/finance/quietDaysTest';
 import { readServerSupabaseConfig } from '../../../../lib/supabaseRuntimeConfig';
 import { applyPendingCookies, readSessionUser } from '../../../../lib/supabaseServer';
 
@@ -61,7 +62,13 @@ export async function GET(request: NextRequest) {
   if (resolved.error || !isRewardPhotoPath(path)) return missing();
   const signed = await client.storage.from(REWARD_PHOTO_BUCKET).createSignedUrl(path, REWARD_PHOTO_URL_SECONDS);
   if (signed.error || !signed.data?.signedUrl) return missing();
-  return reply(session, { url: signed.data.signedUrl, expiresIn: REWARD_PHOTO_URL_SECONDS });
+  let url = signed.data.signedUrl;
+  if (quietDaysTestEnabled()) {
+    const signedUrl = new URL(url);
+    if (!signedUrl.pathname.startsWith('/storage/v1/object/sign/reward-photos/')) return missing();
+    url = '/quiet-days-test-api' + signedUrl.pathname + signedUrl.search;
+  }
+  return reply(session, { url, expiresIn: REWARD_PHOTO_URL_SECONDS });
 }
 
 /** Delete an upload that was never attached (`?path=`), then remove everything queued for deletion. */

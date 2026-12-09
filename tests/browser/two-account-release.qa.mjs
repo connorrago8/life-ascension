@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { chromium } from 'playwright';
-import { responseFor, testProject, trials } from './two-account-trials.mjs';
+import { localTest, responseFor, testProject, trials } from './two-account-trials.mjs';
 
 const env = process.env;
 const required = ['LA_BASE_URL', 'LA_CONNOR_EMAIL', 'LA_CONNOR_PASSWORD', 'LA_IZZY_EMAIL', 'LA_IZZY_PASSWORD'];
@@ -30,6 +30,12 @@ async function login(baseURL, email, password) {
   });
 
   const page = await context.newPage();
+  await page.addLocatorHandler(page.locator('.companion-tutorial-card'), async (dialog) => {
+    await dialog.getByRole('button', { name: 'Skip', exact: true }).click();
+  });
+  await page.addLocatorHandler(page.locator('.cosmetic-level-card'), async (dialog) => {
+    await dialog.getByRole('button', { name: /^(Keep Going|Not now|Nice)$/i }).click();
+  });
   // Vercel-protected previews need the share token once per context to set the bypass cookie.
   if (env.LA_VERCEL_SHARE) await page.goto('/?_vercel_share=' + encodeURIComponent(env.LA_VERCEL_SHARE));
   await page.goto('/login');
@@ -38,8 +44,7 @@ async function login(baseURL, email, password) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   const [authentication] = await Promise.all([
     page.waitForResponse(response =>
-      new URL(response.url()).origin === testProject &&
-      new URL(response.url()).pathname === '/auth/v1/token' &&
+      response.url().startsWith(testProject + '/auth/v1/token?') &&
       response.request().method() === 'POST',
     ),
     page.getByRole('button', { name: 'Sign in', exact: true }).click(),
@@ -79,15 +84,18 @@ try {
     throw new Error('Missing TEST configuration');
   }
   const base = new URL(env.LA_BASE_URL);
-  assert.equal(base.protocol, 'https:');
-  assert.match(base.hostname, /^life-ascension-[a-z0-9]+(?:-[a-z0-9]+)+\.vercel\.app$/);
-  assert.ok(!base.username && !base.password && !base.port && base.pathname === '/' && !base.search && !base.hash);
+  if (!localTest) {
+    assert.equal(base.protocol, 'https:');
+    assert.match(base.hostname, /^life-ascension-[a-z0-9]+(?:-[a-z0-9]+)+\.vercel\.app$/);
+    assert.ok(!base.username && !base.password && !base.port && base.pathname === '/' && !base.search && !base.hash);
+  }
   assert.equal(env.LA_DISPOSABLE_TEST_ACCOUNTS, 'yes');
   assert.notEqual(env.LA_CONNOR_EMAIL.trim().toLowerCase(), env.LA_IZZY_EMAIL.trim().toLowerCase());
 
   preflight = 'Launch Chromium and sign in to both disposable TEST accounts.';
   browser = await chromium.launch({
     headless: true,
+    ...(localTest ? { args: ['--no-sandbox'] } : {}),
     ...(env.CHROMIUM_PATH ? { executablePath: env.CHROMIUM_PATH } : {}),
   });
   const connor = await login(base.origin, env.LA_CONNOR_EMAIL, env.LA_CONNOR_PASSWORD);
