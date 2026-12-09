@@ -13,11 +13,11 @@ test('date filters combine without mutating the idea list', () => {
   assert.ok(homeEvenings.every((idea) => idea.cost === '$' && idea.duration === 'evening' && idea.setting === 'home'));
   assert.equal(DATE_NIGHT_IDEAS.map((idea) => idea.id).join(','), before);
   assert.equal(DATE_NIGHT_IDEAS.slice(0, 30).length, 30);
-  assert.equal(DATE_NIGHT_IDEAS.length, 40);
+  assert.equal(DATE_NIGHT_IDEAS.length, 50);
   assert.equal(DATE_NIGHT_IDEAS[29].title, 'Plan a dream trip');
   const rainy = filterIdeas(DATE_NIGHT_IDEAS, { cost: null, duration: null, setting: null, rainy: true });
   assert.deepEqual(rainy.map((idea) => idea.id), [31, 32, 35, 37]);
-  assert.ok(DATE_NIGHT_IDEAS.slice(30).every((idea) => idea.setting === 'home'));
+  assert.ok(DATE_NIGHT_IDEAS.slice(30, 40).every((idea) => idea.setting === 'home'));
 });
 
 test('next date is the earliest agreed future night', () => {
@@ -50,4 +50,20 @@ test('the planner is shared and the date cards stay free of finance and amounts'
     assert.doesNotMatch(source, /lib\/finance|lib\/nutrition|appleHealth/);
   }
   assert.doesNotMatch(plans, /\bxp\b/i);
+});
+
+test('date proposals are editable and only sent explicitly; both roles get neutral response controls', () => {
+  const offer = read('components/couple/DateNightOffer.tsx');
+  const plans = read('components/couple/DatePlans.tsx');
+  const planner = read('components/couple/DatePlanner.tsx');
+  assert.match(offer, /couple_create_date_night_at/);
+  assert.match(offer, /Send proposal/);
+  assert.match(offer, /type="date"/);
+  assert.match(offer, /not a booking/);
+  assert.match(planner, /Review idea/);
+  assert.doesNotMatch(planner, /couple_choose_date_idea/);
+  assert.match(plans, /Pass for now/);
+  assert.match(plans, /Suggest another time/);
+  assert.match(plans, /Previously agreed/);
+  assert.deepEqual(DATE_NIGHT_IDEAS.slice(40).map(i => i.id), [41,42,43,44,45,46,47,48,49,50]);
 });

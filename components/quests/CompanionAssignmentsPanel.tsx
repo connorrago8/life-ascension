@@ -140,7 +140,7 @@ export default function CompanionAssignmentsPanel() {
         <button className="btn cq-spark" type="submit" disabled={busy || text.trim().length < 1}>Turn into quests</button>
       </form></details>
       {label && <p className="companion-draft-source" role="status">{label}</p>}
-      {dateNight && <DateNightOffer plan={dateNight} />}
+      {dateNight && <DateNightOffer key={JSON.stringify(dateNight)} plan={dateNight} />}
       {drafts.length > 0 && (
         <form className="companion-card" onSubmit={(event) => void send(event)}>
           {drafts.map((draft, index) => (

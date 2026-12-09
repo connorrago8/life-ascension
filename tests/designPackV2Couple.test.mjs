@@ -52,8 +52,8 @@ test('Sunday recap uses the ten headlines and refuses an invented moment', () =>
 });
 
 test('thirty date-night ideas carry cost, duration, and home or out', () => {
-  assert.equal(DATE_NIGHT_IDEAS.length, 40);
-  assert.equal(new Set(DATE_NIGHT_IDEAS.map((idea) => idea.id)).size, 40);
+  assert.equal(DATE_NIGHT_IDEAS.length, 50);
+  assert.equal(new Set(DATE_NIGHT_IDEAS.map((idea) => idea.id)).size, 50);
   const original = DATE_NIGHT_IDEAS.slice(0, 30);
   assert.equal(original.length, 30);
   assert.equal(original[0].id, 1);
@@ -65,7 +65,7 @@ test('thirty date-night ideas carry cost, duration, and home or out', () => {
     assert.equal(idea.rainy, undefined);
     assert.match(migration, new RegExp(idea.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
-  const added = DATE_NIGHT_IDEAS.slice(30);
+  const added = DATE_NIGHT_IDEAS.slice(30, 40);
   assert.ok(added.every((idea) => idea.setting === 'home' && idea.cost === '$'));
   assert.deepEqual(added.filter((idea) => idea.rainy).map((idea) => idea.id), [31, 32, 35, 37]);
   assert.match(migration, /sunday_chicago_5am_previous_7/);
