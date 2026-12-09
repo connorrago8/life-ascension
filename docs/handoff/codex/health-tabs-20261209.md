@@ -23,7 +23,13 @@
 - `npm run build`: stopped at the deployment guard because local `VERCEL_ENV` is unset. No TEST Preview environment values are available in this workspace.
 - `git diff --check`: passed.
 
+## Published status
+
+- Draft PR #164: `https://github.com/connorrago8/life-ascension/pull/164`, targeting `grok/stabilize-20261207`.
+- Published source commit: `32e87d52a16e747e7ae657df3e5a70c190d7d833`; handoff commit at the time of Preview check: `1cc099be9829be948abdf0a5ad80ea2f0bb0d3a6`.
+- Vercel deployment `dpl_G3PjWgZEduM5tjjDW2ysh2ErqsAz` failed before Next.js with the first build error: `Supabase public URL and client key are required`.
+- No authenticated hosted UI check was possible because the TEST Preview deployment is blocked before build.
+
 ## Next
 
-- Publish this branch and open a draft PR to `grok/stabilize-20261207`.
 - Grok/Connor needs to configure branch-scoped TEST Preview public Supabase settings. The build guard requires `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_PUBLIC_KEY_SHA256`; no values belong in GitHub. Then check the phone-size tab flow on the exact deployed SHA.
