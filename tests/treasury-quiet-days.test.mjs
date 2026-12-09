@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {evaluateQuietDays} from "../lib/treasury/quiet-days.mjs";
+const startDate="2027-01-04";
+const fixture=(amounts)=>amounts.map((flexCents,i)=>({date:"2027-01-"+String(i+4).padStart(2,"0"),flexCents,complete:true}));
+const run=(amounts,opts={})=>evaluateQuietDays({startDate,days:fixture(amounts),...opts});
+test("inclusive threshold and tier",()=>{assert.equal(run([2500,2500,5000,5000,5000,5000,5000]).main,true);assert.equal(run([2500,2500,5000,5000,5000,5000,5000],{tier:3}).main,false)});
+test("recovery is separate from main success",()=>{const a=[4000,5000,5000,5000,5000,5000,5000];assert.equal(run(a,{consecutiveMisses:2}).recovery,true);assert.equal(run(a,{consecutiveMisses:1}).recovery,false);assert.equal(run([0,0,0,0,0,0,0],{consecutiveMisses:2}).recovery,false)});
+test("missing or incomplete evidence cannot qualify",()=>{assert.equal(run([0,0]).status,"unknown");const days=fixture([0,0,0,0,0,0,0]);days[0].complete=false;assert.equal(evaluateQuietDays({startDate,days}).status,"unknown")});
+test("duplicate dates rejected",()=>{const days=fixture([0,0,0,0,0,0,0]);days[1].date=days[0].date;assert.equal(evaluateQuietDays({startDate,days}).status,"unknown")});
+test("invalid amounts and tier rejected",()=>{assert.equal(run([-1,0,0,0,0,0,0]).status,"unknown");assert.throws(()=>run([0,0,0,0,0,0,0],{tier:5}),RangeError)});
