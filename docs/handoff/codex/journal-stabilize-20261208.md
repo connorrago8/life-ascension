@@ -21,3 +21,11 @@
 ## Next
 
 Open a draft PR from this branch to `grok/stabilize-20261207`, then confirm exact-head CI and the TEST preview. After that, stack `codex/photo-rewards-stabilize-20261208` on this branch and port photo rewards.
+
+
+## Published status (2026-12-08)
+
+- Draft PR #162: `https://github.com/connorrago8/life-ascension/pull/162`, branch head `4802180056b4c28c6cdec90e21f15c80273a2d20`, base `grok/stabilize-20261207` at `c03ba9fd4cf9c13c49e155db45a59d8d9afe53af`.
+- Local code verification: 939 unit tests passed, lint passed. GitHub Actions returned no workflow runs for this head.
+- Vercel Preview build failed before Next.js because the TEST Preview Supabase public URL and client key are not configured for this branch (`Supabase public URL and client key are required`). Connor or Grok must configure the TEST Preview environment; then rerun checks on the resulting exact head. No hosted signed-in test was run.
+- PR remains draft and unmerged.
