@@ -6,6 +6,7 @@ import { FinanceImport } from '../../../components/ascension/FinanceImport';
 import { StarterQuests } from '../../../components/ascension/StarterQuests';
 import { FinanceDueList } from '../../../components/ascension/FinanceDueList';
 import { FinancePanel } from '../../../components/ascension/FinancePanel';
+import { FinanceWorkspace } from '../../../components/ascension/FinanceWorkspace';
 import { TrackTemplates } from '../../../components/ascension/TrackTemplates';
 import { usePersonalSetup } from '../../../components/usePersonalSetup';
 
@@ -33,12 +34,12 @@ export default function FinancePage() {
   }
   return (
     <main className="wrap">
-      <StarterQuests specialist="finance" />
-      <FinancePanel />
-      <FinanceDueList />
-      <FinanceImport />
-      <TrackTemplates track="finance" />
-      <CategoryBoard only="finance" limit={null} />
+      <FinanceWorkspace
+        payday={<><FinancePanel /><StarterQuests specialist="finance" hidePayday /></>}
+        dueDates={<FinanceDueList />}
+        financeImport={<FinanceImport />}
+        templates={<><TrackTemplates track="finance" /><CategoryBoard only="finance" limit={null} hidePayday /></>}
+      />
     </main>
   );
 }
