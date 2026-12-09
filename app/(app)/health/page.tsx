@@ -8,10 +8,13 @@ import { CategoryBoard } from '../../../components/ascension/CategoryBoard';
 export default function HealthPage() {
   return (
     <main className="wrap">
-      <StarterQuests specialist="health" />
-      <HealthPanel />
-      <TrackTemplates track="health" />
-      <CategoryBoard only="health" limit={null} />
+      <HealthPanel followUps={
+        <>
+          <StarterQuests specialist="health" />
+          <TrackTemplates track="health" />
+          <CategoryBoard only="health" limit={null} />
+        </>
+      } />
     </main>
   );
 }
