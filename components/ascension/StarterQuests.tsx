@@ -14,7 +14,7 @@ import { supabase } from '../../lib/supabase';
  * shows each quest with its purpose. Completing still goes through the
  * existing Lights Out and payday controls, so XP and exactly-once are unchanged.
  */
-export function StarterQuests({ specialist }: { specialist: SpecialistId }) {
+export function StarterQuests({ specialist, hidePayday = false }: { specialist: SpecialistId; hidePayday?: boolean }) {
   const [run, setRun] = useState<SpecialistRun | null>(null);
 
   useEffect(() => {
@@ -52,6 +52,9 @@ export function StarterQuests({ specialist }: { specialist: SpecialistId }) {
   }, [specialist]);
 
   if (!run) return null;
-  return <StarterQuestView run={run} />;
+  const visibleRun = hidePayday && specialist === 'finance'
+    ? { ...run, assignments: run.assignments.filter((assignment) => !assignment.ruleId.startsWith('finance.payday_')) }
+    : run;
+  return <StarterQuestView run={visibleRun} />;
 }
 

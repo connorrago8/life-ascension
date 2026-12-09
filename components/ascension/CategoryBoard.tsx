@@ -54,7 +54,7 @@ function dueLabel(row: Row, today: string): string {
   return `Upcoming · ${due}`;
 }
 
-export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; limit?: number | null }) {
+export function CategoryBoard({ only, limit = 2, hidePayday = false }: { only?: QuestCategoryId; limit?: number | null; hidePayday?: boolean }) {
   const role = useCompanionRole();
   const personal = usePersonalSetup();
   // Lights Out, payday checks and payment sync are Connor's personal setup. Clean accounts skip them.
@@ -117,7 +117,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
         client.from('health_lights_out').select('game_day').eq('owner_id', user.id).in('game_day', nights),
         client.from('health_sleep_ingest').select('game_day,credited,source_name').eq('owner_id', user.id).in('game_day', nights),
       ]) : null,
-      owner && only !== 'health'
+      owner && only !== 'health' && !hidePayday
         ? client.from('finance_payday_checks').select('payday').eq('owner_id', user.id).limit(100)
         : null,
       owner && only !== 'health'
@@ -219,7 +219,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
     setRows(dropConfirmedRows(next, confirmedRows.current));
     setLoaded(true);
     if (!preserveMessage) { setMessage(''); setMessageCategory(null); }
-  }, [only, owner]);
+  }, [only, owner, hidePayday]);
 
   useEffect(() => {
     if (!flagReady) return;

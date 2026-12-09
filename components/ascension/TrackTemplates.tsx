@@ -6,7 +6,7 @@ import { healthFollowUpsUnlocked, type TemplateState, type TrackId } from '../..
 import { gameDayParts } from '../../lib/questStreak';
 import { supabase } from '../../lib/supabase';
 
-export function TrackTemplates({ track }: { track: TrackId }) {
+export function TrackTemplates({ track, hidePayday = false }: { track: TrackId; hidePayday?: boolean }) {
   const [states, setStates] = useState<TemplateState[]>([]);
   const [nights, setNights] = useState<string[]>([]);
   const [paydayDone, setPaydayDone] = useState(false);
@@ -26,7 +26,7 @@ export function TrackTemplates({ track }: { track: TrackId }) {
       track === 'health'
         ? client.from('health_lights_out').select('game_day').eq('owner_id', auth.user.id)
         : Promise.resolve({ data: [], error: null }),
-      track === 'finance'
+      track === 'finance' && !hidePayday
         ? client.from('finance_payday_checks').select('payday').eq('owner_id', auth.user.id).limit(1)
         : Promise.resolve({ data: [], error: null }),
     ]);
@@ -35,7 +35,7 @@ export function TrackTemplates({ track }: { track: TrackId }) {
       .map((row) => ({ id: row.template_id, status: row.status })));
     if (!nightResult.error) setNights((nightResult.data ?? []).map((row) => String((row as { game_day: string }).game_day)));
     setPaydayDone(!checkResult.error && (checkResult.data ?? []).length > 0);
-  }, [track]);
+  }, [track, hidePayday]);
 
   useEffect(() => {
     void load();
@@ -74,7 +74,8 @@ export function TrackTemplates({ track }: { track: TrackId }) {
   }
 
   const merged = paydayDone ? [...states.filter((state) => state.id !== 'payday_check'), { id: 'payday_check', status: 'complete' as const }] : states;
-  const rows = templateRowModels(track, merged, unlocked);
+  const rows = templateRowModels(track, merged, unlocked)
+    .filter((row) => !(hidePayday && track === 'finance' && row.id === 'payday_check'));
   return (
     <section className="ascension-track" aria-label={track === 'health' ? 'Health follow-ups' : 'Finance templates'}>
       <h2>{track === 'health' ? 'Optional follow-ups' : 'Finance templates'}</h2>
