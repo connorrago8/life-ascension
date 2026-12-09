@@ -1,6 +1,17 @@
 import type { NextConfig } from 'next';
+import { quietDaysTestEnabled } from './lib/finance/quietDaysTest';
+
+const quietDaysTest = quietDaysTestEnabled();
 
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_QUIET_DAYS_TEST_PROXY: quietDaysTest ? '1' : '0' },
+  async rewrites() {
+    if (!quietDaysTest) return [];
+    return [
+      { source: '/quiet-days-test-api/auth/v1/:path*', destination: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/:path*` },
+      { source: '/quiet-days-test-api/rest/v1/:path*', destination: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/:path*` },
+    ];
+  },
   async redirects() {
     return [
       { source: '/companion/home', destination: '/', permanent: false },

@@ -1,3 +1,4 @@
+import { QUIET_DAYS_TEST_KEY } from '../../../../../lib/finance/quietDaysTest';
 import { createClient } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
 import { shiftDate } from '../../../../../lib/ascension/dates';
@@ -48,7 +49,7 @@ export async function POST(request: NextRequest) {
   const monthEnd = new Date(Date.UTC(current.getUTCFullYear(), current.getUTCMonth(), 0)).toISOString().slice(0, 10);
   const fromLookback = shiftDate(monthStart, -120);
   const [defs, txns, balances, coverage, bills] = await Promise.all([
-    db.from('treasury_quest_defs').select('*').eq('owner_id', session.user.id),
+    db.from('treasury_quest_defs').select('*').eq('owner_id', session.user.id).neq('quest_key', QUIET_DAYS_TEST_KEY),
     db.from('finance_transactions').select('posted_on,category,merchant,account_label,amount,pending').eq('owner_id', session.user.id).gte('posted_on', fromLookback).lte('posted_on', monthEnd).limit(10000),
     db.from('finance_account_snapshots').select('account_label,observed_on,balance').eq('owner_id', session.user.id).gte('observed_on', fromLookback).lte('observed_on', monthEnd).limit(2000),
     db.from('finance_treasury_sync_coverage').select('date_from,date_through,account_labels').eq('owner_id', session.user.id).lte('date_from', monthEnd).gte('date_through', fromLookback).limit(200),

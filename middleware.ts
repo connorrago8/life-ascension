@@ -2,6 +2,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { refreshSession } from './lib/supabaseServer';
 
 export async function middleware(request: NextRequest) {
+  if (process.env.NEXT_PUBLIC_QUIET_DAYS_TEST_PROXY === '1' && request.nextUrl.pathname.startsWith('/quiet-days-test-api/')) {
+    return NextResponse.next();
+  }
   // Sample preview and read-only QA probe must not refresh or write an auth session.
   if (request.nextUrl.pathname === '/api/qa-isolation' ||
       request.nextUrl.pathname === '/preview' || request.nextUrl.pathname.startsWith('/preview/')) {

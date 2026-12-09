@@ -23,6 +23,7 @@ import { companionTrackVisible } from '../../lib/companionAccess';
 import { useCompanionRole } from '../useCompanionRole';
 import { supabase } from '../../lib/supabase';
 import { usePersonalSetup } from '../usePersonalSetup';
+import { QuietDaysTest } from './QuietDaysTest';
 import { PERSONAL_SECTIONS } from '../../lib/personalSetup';
 
 type Row = {
@@ -54,7 +55,7 @@ function dueLabel(row: Row, today: string): string {
   return `Upcoming · ${due}`;
 }
 
-export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; limit?: number | null }) {
+export function CategoryBoard({ only, limit = 2, quietDaysTest = false }: { only?: QuestCategoryId; limit?: number | null; quietDaysTest?: boolean }) {
   const role = useCompanionRole();
   const personal = usePersonalSetup();
   // Lights Out, payday checks and payment sync are Connor's personal setup. Clean accounts skip them.
@@ -372,7 +373,7 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
       )}
       {loaded && categories.map((category) => {
         const ranked = prioritizeQuests(rows.filter((row) => row.category === category.id && row.place !== 'missed'), today, limit);
-        if (!only && personal === false && PERSONAL_SECTIONS.has(category.id) && ranked.length === 0) return null;
+        if (!only && personal === false && PERSONAL_SECTIONS.has(category.id) && ranked.length === 0 && !(quietDaysTest && category.id === 'finance')) return null;
         const items = category.id === 'finance' ? ranked.slice(0, 3) : ranked;
         const accent = category.id === 'health' ? 'magenta' : category.id === 'finance' ? 'gold' : category.id === 'companionship' ? 'cyan' : 'muted';
         return (
@@ -390,6 +391,9 @@ export function CategoryBoard({ only, limit = 2 }: { only?: QuestCategoryId; lim
               </p>
             )}
             {message && messageCategory === category.id && <p className="message" role="status">{message}</p>}
+            {quietDaysTest && role.mode === 'adventurer' && category.id === 'finance' && account.current && (
+              <QuietDaysTest key={account.current} ownerId={account.current} />
+            )}
             {items.length === 0 && <p className="muted">No open quests in this section.</p>}
             <ul className="ascension-rows">
               {items.map((row) => (

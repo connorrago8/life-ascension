@@ -1,3 +1,4 @@
+import { QUIET_DAYS_TEST_KEY } from '../../../../../lib/finance/quietDaysTest';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { financeImportStatus, handleMonarchImport, type ImportResult } from '../../../../../lib/finance/monarchImport';
 import { readServerSupabaseConfig } from '../../../../../lib/supabaseRuntimeConfig';
@@ -71,7 +72,7 @@ async function refreshTreasuryResults(db: SupabaseClient<any>, ownerId: string, 
   const recurringStart = recurringLookback.toISOString().slice(0, 10);
   const lookbackDate = recurringStart;
   const [definitionResult, transactionResult, snapshotResult, coverageResult, billResult] = await Promise.all([
-    db.from('treasury_quest_defs').select('*').eq('owner_id', ownerId),
+    db.from('treasury_quest_defs').select('*').eq('owner_id', ownerId).neq('quest_key', QUIET_DAYS_TEST_KEY),
     db.from('finance_transactions').select('posted_on,category,merchant,account_label,amount,pending').eq('owner_id', ownerId).gte('posted_on', lookbackDate).lte('posted_on', through).limit(10000),
     db.from('finance_account_snapshots').select('account_label,observed_on,balance').eq('owner_id', ownerId).gte('observed_on', lookbackDate).lte('observed_on', through).limit(2000),
     db.from('finance_treasury_sync_coverage').select('date_from,date_through,account_labels').eq('owner_id', ownerId).lte('date_from', through).gte('date_through', lookbackDate).limit(200),
