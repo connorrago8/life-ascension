@@ -1,64 +1,67 @@
 # Treasury quest rules
 
-Status: implementation handoff. This file contains generic rules and synthetic fixtures only; it contains no household balances, real transaction amounts, account identifiers, or Monarch exports.
+Status: flexible starting rules for the Treasury engine. This file contains generic settings and synthetic fixtures only. All personal thresholds, account labels, transactions, balances, and notes stay in private owner settings and are not written here.
 
-## Source and calibration
+## Hard rules
 
-The low-spend tiers were selected after a private review of Monarch activity. The historical sample has incomplete source coverage, so it is not a complete statement of household spending. These are fixed starter thresholds; do not infer zero spend from missing rows or automatically retune them. Award XP only when the day has trusted, complete coverage for every designated spending account.
+- Quests evaluate automatically from trusted, committed Monarch syncs. No manual completion controls.
+- A missing source window gives 0 XP, no penalty, and a `Data missing` state. Pending or unclassified activity gives 0 XP until verified.
+- No Treasury rule subtracts XP. A miss may end a streak or offer a recovery quest. Previously earned XP is never removed.
+- Settings belong to the owner. Every edit is versioned and logged with one-tap undo. Categories and merchant keywords are editable settings.
+- Trusted syncs re-evaluate the last seven closed game days so late or corrected activity can update results. Refunds reduce eligible spend.
+- Real financial values stay server-side in owner-only data. TEST only; additive migration with rollback; no merge without Connor's approval.
 
-## Low-spend day
+## Engine
 
-Measure posted discretionary outflows for the Chicago game day. Use the existing game-day date helper; date-only imported transactions stay on their posted date. Exclude pending transactions from awards and show Pending verification if a relevant pending or unclassified expense could change the result.
+A quest definition stores a key, name, description, active state, cadence, rule type, JSON parameters, XP, streak bonus, version, and update time. Supported cadences: daily, weekly, monthly, event. Supported rule types:
 
-Eligible categories are discretionary food away from home, shopping/personal purchases, entertainment/recreation, travel, cash withdrawals, and rideshare. Do not count groceries, rent, utilities, routine transportation, medical care, education, debt payments, credit-card payments, or transfers toward the threshold. Count sportsbook deposits and gambling fees as discretionary outflows; a gambling deposit or fee disqualifies that day from the low-spend quest regardless of the dollar threshold. Never net a withdrawal, refund, credit, or other inflow against an outflow.
+- `no_activity_in`
+- `spend_under`
+- `balance_up` / `balance_down`
+- `paid_by_due`
+- `milestone`
+- `new_recurring_charge`
+- `balance_below`
 
-| Verified daily discretionary outflow | XP |
-|---|---:|
-| $0.00–$25.00 | 15 |
-| $25.01–$75.00 | 10 |
-| Above $75.00 | 0 |
+Starter values are editable defaults, not fixed rules. New quests should reuse a supported rule type when possible.
 
-One payout maximum per owner per Chicago game day. The higher tier replaces the lower tier; never stack both. Missing coverage, pending/unclassified activity, or a gambling outflow yields 0 XP and no penalty. Over-threshold days never remove XP already earned.
+## Starter definitions
 
-## Other Treasury quest rewards
+- Gambling-free day with a configurable streak bonus.
+- Weekly on-pace flexible spending quest.
+- Quiet-day tiers, initially 15 XP up to $25 eligible spend and 10 XP up to $75. These are editable starter values.
+- Comeback week after a missed week.
+- Never Miss a Payment.
+- Debt going down, savings going up, and goal-fund milestones.
+- New subscription review.
+- Reserve-below-floor recovery prompt; the low-balance state itself awards no XP.
 
-| Quest | Completion rule | XP |
-|---|---|---:|
-| Treasury Review | Complete the weekly review and choose a next action; no spending outcome required | 10 |
-| Budget Guardian | Complete the monthly budget review and set the next month's flexible plan; overspending is not penalized | 15 |
-| Debt Slayer | Complete the chosen, user-confirmed debt action or verified balance review; a 401(k) loan is an allowed generic target | 15 |
-| Never Miss a Payment | Reconcile every bill due in the cycle and verify each was paid by its due date | 15 per cycle |
-| Protect the Reserve | Review the user-defined reserve floor and record a plan; award for the review, not for having a particular balance | 10 |
-| Subscription Audit | Review recurring subscriptions and confirm keep, cancel, or change for each | 10 monthly |
-| Gambling-free week | Complete verified coverage for the week with no posted sportsbook deposit or gambling purchase | 20 weekly |
-| Recovery action | After activity is detected, choose and complete a supportive next action | 10; never subtract XP |
-| Six-month ramp step | Complete the current month's planned finance action | 15 per step; 25 XP once for finishing the ramp |
+XP should stay near non-finance quests requiring similar effort. Thresholds and XP must remain editable in the app without a new build.
 
-All cadence keys are owner-scoped and idempotent. Replaying a completion returns no additional XP. No Treasury quest can subtract XP.
+## Data and review states
 
-## Data states
+- **Data missing:** trusted sync coverage does not span the whole rule window, or a required account/balance is absent. Award zero and show a sync action.
+- **Pending verification:** a potentially relevant transaction is pending or uncategorized. Award zero until resolved.
+- **Matched / not matched:** evaluate only with complete trusted coverage. Positive refunds reduce eligible spend. Transfers and configured exclusions do not count toward spending thresholds.
+- **Paused for review:** “This isn't right” pauses the quest and records a private case. XP already earned is untouched.
 
-- **Data missing:** one or more designated accounts lack trusted coverage for the full day/cycle, an import failed, or a linked source is disconnected. Award 0 XP; do not infer a clean day from an empty transaction list. Show the missing-source/sync action.
-- **Pending verification:** a relevant transaction is pending or its category is unknown/uncategorized. Award 0 XP until it is resolved.
-- **Verified:** all designated accounts have reconciled coverage through the closed period and there are no unresolved relevant transactions. Evaluate the rule once and record the receipt.
-
-Coverage must be written by a trusted server-side reconciler after all designated accounts are synced and the posted transaction import commits. Client-provided "clean" claims do not create coverage.
+The last-month preview runs against private data on the server and returns only quest names, XP, and status to the signed-in owner. The monthly note is private; automated systems may suggest changes, but Connor approves edits. Change log undo restores previous settings while retaining the history.
 
 ## Synthetic fixture matrix
 
-All fixture owners, transactions, and amounts below are fabricated and must run inside a rollback transaction in disposable TEST.
+All owners, accounts, transactions, bill entries, and balances below are fabricated and must run in disposable TEST. The SQL smoke test must roll all fixtures back.
 
-| Fixture | Synthetic records | Expected state | XP |
-|---|---|---|---:|
-| Missing source | No coverage for one designated account; no transactions | Data missing | 0 |
-| Clean no-spend day | Complete coverage; no eligible outflows | Verified | 15 |
-| Strict boundary | Complete coverage; eligible outflow totals $25.00 | Verified | 15 |
-| Standard boundary | Complete coverage; eligible outflow totals $25.01 or $75.00 | Verified | 10 |
-| Over limit | Complete coverage; eligible outflow totals $75.01 | Verified | 0 |
-| Pending category | Complete coverage; pending or uncategorized relevant expense | Pending verification | 0 |
-| Gambling outflow | Complete coverage; posted sportsbook deposit plus same-day withdrawal | Verified activity; low-spend ineligible | 0 low-spend XP |
-| Retry | Repeat a previously awarded owner/game-day check | Existing receipt | 0 additional |
-| Excluded essentials | Complete coverage; groceries, rent, and debt payments only | Verified | 15 |
-| Recovery | Activity found; user completes a supportive next action | Recovery action complete | 10; prior XP unchanged |
-
-Tests must also assert that positive withdrawals/refunds do not reduce eligible outflow, accounts cannot read another owner's Treasury state, no XP is awarded for missing/pending data, and all synthetic rows disappear after rollback.
+| Fixture | Synthetic setup | Expected result |
+|---|---|---|
+| Missing source | One required account lacks coverage | Data missing; 0 XP |
+| Clean daily window | Full coverage, no eligible outflow | Evaluate the configured quiet-day tier |
+| Editable threshold | Change a tier in settings | New threshold applies without code change |
+| Refund | Eligible spend followed by a posted refund | Refund reduces eligible period spend |
+| Pending / unknown | Pending or unclassified expense | Pending verification; 0 XP |
+| Gambling activity | Synthetic sportsbook outflow plus a withdrawal | Activity remains found; gambling-free rule misses |
+| Late correction | Replace a posted transaction inside the rolling window | All impacted closed daily results re-evaluate |
+| Retry | Re-submit a previously awarded sync/result | Existing receipt; no additional XP |
+| Balance rule | Missing snapshot or incomplete account coverage | Data missing; 0 XP |
+| Reserve prompt | Balance below the private floor | Prompt only; the low balance earns 0 XP |
+| Privacy | Read another synthetic owner's records | No rows returned |
+| Rollback | Run migration and smoke fixture transaction, then rollback | Synthetic rows removed; existing finance and XP history retained |

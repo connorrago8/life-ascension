@@ -81,6 +81,8 @@ test('monarch import rejects a bad token and accepts the documented JSON shape',
   const body = {
     request_id: '00000000-0000-4000-8000-00000000d701',
     source: FINANCE_IMPORT_SOURCE,
+    coverage: { from: '2026-11-01', through: '2026-11-30', accounts: ['Synthetic Checking'] },
+    account_snapshots: [{ account_label: 'Synthetic Checking', observed_on: '2026-11-30', balance: 123.45 }],
     transactions: [{
       id: 'txn_synthetic_1',
       date: '2026-11-25',
@@ -92,6 +94,8 @@ test('monarch import rejects a bad token and accepts the documented JSON shape',
     }],
   };
   assert.equal(parseMonarchImport(body).ok, true);
+  assert.equal(parseMonarchImport({ ...body, account_snapshots: [{ ...body.account_snapshots[0], balance: 'not-a-number' }] }).ok, false);
+  assert.equal(parseMonarchImport({ ...body, coverage: { ...body.coverage, accounts: [] } }).ok, false);
   let calls = 0;
   const bad = await handleMonarchImport(new Request('http://local.test/api/finance/transactions/import', {
     method: 'POST',
@@ -108,6 +112,8 @@ test('monarch import rejects a bad token and accepts the documented JSON shape',
   }), {
     importRows: async (tokenHash, parsed) => {
       seen.push({ tokenHash, id: parsed.transactions[0].id, pending: parsed.transactions[0].pending });
+      assert.deepEqual(parsed.coverage.accounts, ['Synthetic Checking']);
+      assert.equal(parsed.account_snapshots[0].balance, 123.45);
       return {
         ok: true,
         result: {

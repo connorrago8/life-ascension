@@ -7,6 +7,7 @@ import { StarterQuests } from '../../../components/ascension/StarterQuests';
 import { FinanceDueList } from '../../../components/ascension/FinanceDueList';
 import { FinancePanel } from '../../../components/ascension/FinancePanel';
 import { TrackTemplates } from '../../../components/ascension/TrackTemplates';
+import { TreasuryTuning } from '../../../components/ascension/TreasuryTuning';
 import { usePersonalSetup } from '../../../components/usePersonalSetup';
 
 export default function FinancePage() {
@@ -35,6 +36,7 @@ export default function FinancePage() {
     <main className="wrap">
       <StarterQuests specialist="finance" />
       <FinancePanel />
+      <TreasuryTuning />
       <FinanceDueList />
       <FinanceImport />
       <TrackTemplates track="finance" />

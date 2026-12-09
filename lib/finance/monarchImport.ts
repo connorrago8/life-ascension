@@ -28,6 +28,8 @@ export type MonarchImportBody = {
   request_id: string;
   source: typeof FINANCE_IMPORT_SOURCE;
   transactions: MonarchTransaction[];
+  coverage?: { from: string; through: string; accounts: string[] };
+  account_snapshots?: { account_label: string; observed_on: string; balance: number }[];
 };
 
 export type ImportResult = {
@@ -38,6 +40,7 @@ export type ImportResult = {
   updated: number;
   unchanged: number;
   verification: Record<string, unknown>;
+  treasury_coverage_recorded?: boolean;
 };
 
 type ImportDeps = {
@@ -74,7 +77,43 @@ export function parseMonarchImport(body: unknown): { ok: true; value: MonarchImp
     if (!row) return { ok: false, error: 'Invalid finance import' };
     transactions.push(row);
   }
-  return { ok: true, value: { request_id: record.request_id, source: FINANCE_IMPORT_SOURCE, transactions } };
+  let coverage: MonarchImportBody['coverage'];
+  if (record.coverage !== undefined) {
+    const value = record.coverage;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return { ok: false, error: 'Invalid finance import' };
+    const window = value as Record<string, unknown>;
+    if (typeof window.from !== 'string' || typeof window.through !== 'string'
+      || !DATE_PATTERN.test(window.from) || !DATE_PATTERN.test(window.through)
+      || !isCalendar(window.from) || !isCalendar(window.through) || window.through < window.from
+      || !Array.isArray(window.accounts) || window.accounts.length < 1 || window.accounts.length > 50) {
+      return { ok: false, error: 'Invalid finance import' };
+    }
+    const accounts = window.accounts.map((item) => typeof item === 'string' ? item.trim() : '');
+    if (accounts.some((item) => item.length < 1 || item.length > 160 || /[\u0000-\u001F\u007F]/.test(item))) {
+      return { ok: false, error: 'Invalid finance import' };
+    }
+    coverage = { from: window.from, through: window.through, accounts: [...new Set(accounts)] };
+  }
+  let account_snapshots: NonNullable<MonarchImportBody['account_snapshots']> | undefined;
+  if (record.account_snapshots !== undefined) {
+    if (!Array.isArray(record.account_snapshots) || record.account_snapshots.length > 200) return { ok: false, error: 'Invalid finance import' };
+    account_snapshots = [];
+    for (const item of record.account_snapshots) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return { ok: false, error: 'Invalid finance import' };
+      const row = item as Record<string, unknown>;
+      if (typeof row.account_label !== 'string' || row.account_label.trim().length < 1 || row.account_label.length > 160
+        || /[\u0000-\u001F\u007F]/.test(row.account_label)
+        || typeof row.observed_on !== 'string' || !DATE_PATTERN.test(row.observed_on) || !isCalendar(row.observed_on)
+        || typeof row.balance !== 'number' || !Number.isFinite(row.balance) || row.balance <= -100000000 || row.balance >= 100000000) {
+        return { ok: false, error: 'Invalid finance import' };
+      }
+      account_snapshots.push({ account_label: row.account_label.trim(), observed_on: row.observed_on, balance: Math.round(row.balance * 100) / 100 });
+    }
+  }
+  if (account_snapshots?.length && !coverage) return { ok: false, error: 'Invalid finance import' };
+  if (coverage && account_snapshots?.some((row) => row.observed_on < coverage!.from || row.observed_on > coverage!.through
+    || !coverage!.accounts.includes(row.account_label))) return { ok: false, error: 'Invalid finance import' };
+  return { ok: true, value: { request_id: record.request_id, source: FINANCE_IMPORT_SOURCE, transactions, ...(coverage ? { coverage } : {}), ...(account_snapshots ? { account_snapshots } : {}) } };
 }
 
 function parseRow(item: unknown): MonarchTransaction | null {
