@@ -275,6 +275,8 @@ export const trials = [
     await entry.getByLabel(/^What felt heavy/).fill(privateNote);
     await button(entry, 'Save privately').click();
     const answer = connor.locator('article section').filter({ hasText: sharedNote });
+    const saved = connor.locator('summary').filter({ hasText: /^Your check-ins/ });
+    if (await saved.locator('..').getAttribute('open') === null) await saved.click();
     await button(answer, 'Share with Izzy').click();
 
     const shared = await read(izzy, '/more/check-ins', 'rpc/my_checkins_shared');
@@ -284,6 +286,7 @@ export const trials = [
     assert.equal(partner.hearts.hearts, afterQuest.hearts.hearts);
     assert.equal(partner.hearts.credits, afterQuest.hearts.credits);
     await connor.goto('/more/check-ins');
+    if (await saved.locator('..').getAttribute('open') === null) await saved.click();
     await button(answer, 'Stop sharing').click();
   }],
   ['Wardrobe persistence and account isolation', async ({ connor, izzy }) => {
@@ -310,6 +313,12 @@ export const trials = [
       assert.ok(ownerAfter.equippedItemIds.includes(hood));
       assert.deepEqual(worn(await companionGear()), worn(companionBefore), 'Owner equipment changed companion gear');
 
+      const categoryTabs = izzy.getByRole('tablist', { name: 'Unlock categories' }).getByRole('tab');
+      await categoryTabs.first().waitFor();
+      for (const tab of await categoryTabs.all()) {
+        if (await tier.isVisible()) break;
+        await tab.click();
+      }
       await button(tier, 'Wear').click();
       await button(tier, 'Take off').waitFor();
       const companionAfter = await companionGear();
@@ -415,7 +424,8 @@ export const trials = [
     assert.deepEqual(partnerRecap.partners.map(item => item.role), ['companion']);
   }],
   ['Journal completion and duplicate XP prevention', async ({ connor, izzy, tag }) => {
-    const title = 'Sort practice flashcards ' + tag;
+    const codeWord = tag.replace(/[0-9]/g, digit => String.fromCharCode(103 + Number(digit)));
+    const title = 'Catalog rehearsal cue cards ' + codeWord;
     const before = await xp(connor);
     const partnerBefore = await xp(izzy, true);
     await individualQuest(connor, title);
