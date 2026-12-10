@@ -148,6 +148,7 @@ export function financeImportStatus(message: string | undefined, code: string | 
   if (code === '28000' || message === 'Invalid or revoked finance token') return { status: 401, error: 'Invalid or revoked finance token' };
   if (code === '53300' || message === 'Too many finance imports') return { status: 429, error: 'Too many finance imports' };
   if (code === '54000' || message === 'Too many transactions') return { status: 400, error: 'Too many transactions' };
+  if (message === 'Finance connector is disabled') return { status: 403, error: message };
   if (code === '42501' || message === 'Finance import is owner-only') return { status: 403, error: 'Finance import is owner-only' };
   const status = message ? SAFE_ERRORS.get(message) : undefined;
   if (status) return { status, error: message ?? 'Invalid finance import' };

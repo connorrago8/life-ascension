@@ -44,6 +44,7 @@ async function record(tokenHash: string, input: HealthIngestBody): Promise<Inges
   const row = (data && typeof data === 'object' ? data : null) as { ok?: boolean; error?: string; xp_awarded?: number } | null;
   if (!row || row.ok !== true) {
     const code = row?.error ?? 'invalid';
+    if (code === 'connector_disabled') return { ok: false, status: 403, error: 'Sleep connector is disabled' };
     if (code === 'unauthorized') return { ok: false, status: 401, error: 'Invalid or revoked token' };
     if (code === 'rate_limited') return { ok: false, status: 429, error: 'Too many requests' };
     if (code === 'duplicate_request_id') return { ok: false, status: 409, error: 'That request id was already used' };
