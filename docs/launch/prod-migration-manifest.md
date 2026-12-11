@@ -1,6 +1,7 @@
 # Production migration manifest (built from repo files, 2026-12-11)
 
-Status: **NOT APPLIED.** Launch stopped at the audit step (see "Stop reasons").
+Status: **SUPERSEDED (2026-12-11).** The repo-file list below was not runnable as-is. Production was
+migrated with the rehearsed TEST-order sequence in `prod-apply-sequence.md` (128/128 applied).
 Any prod apply needs Connor's explicit approval, a fresh backup (see backup-and-rollback.md),
 and one migration at a time through the Supabase connector (never `db push`).
 
