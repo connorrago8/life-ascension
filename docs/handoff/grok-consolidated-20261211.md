@@ -115,3 +115,21 @@ Connor approved production at 8:54 AM CT. Launch stopped at step A/C (audit), be
 - RPC `unvoid_quest_completion(instance_id)`: restores it; both actions audited with timestamp.
 - Rollback file drops the RPCs and the table. Tests: owner-only, partner denied, idempotent,
   XP total floor, un-void restores the original total.
+
+## Update 2026-12-11 ~9:25 AM CT (production launch)
+
+Connor re-approved production ("Go for prod I trust you", "Whatever you need").
+
+- Rehearsal (local Postgres 17 on the box): prod schema rebuilt from repo core..0007 + the prod
+  revoke statement; catalog diff vs prod = identical. Backup rows loaded. TEST-order sequence of
+  128 migrations: 128/128 PASS; rows preserved; schema matches TEST minus TEST-only objects.
+- Production: same 128 applied one at a time via the Supabase connector, all succeeded.
+  Counts after: quests 11, quest_instances 41, quest_events 10, xp_ledger 10 (10 XP), api_keys 2.
+  `private.connector_modes` = disabled (sleep, finance) for every existing user.
+- Repo additions: `supabase/migrations/202612110010_launch_private_schema.sql`,
+  `202612110020_launch_treasury_gate.sql`, `tests/sql/rehearsal/platform_stubs.sql`,
+  `docs/launch/prod-apply-sequence.md`.
+- Launch PR: #170 into main (merge commit).
+- Rollback: Vercel promote `dpl_3JNbi7rZkrcFYRiUwpEZCUBcF8NS`; private data backup on the box.
+- Izzy has no production account yet; she signs up on production.
+- "Fix a wrong accomplishment" remains spec only (see above).
