@@ -99,8 +99,19 @@ begin
     join public.quest_instances i on i.id = l.instance_id
     join public.quests q on q.id = i.quest_id
     where q.owner_id = a and q.title = 'No-Spend Day';
+  if v_xp <> 0 then
+    raise exception 'missing prior-day coverage awarded XP: % receipts', v_xp;
+  end if;
+
+  v_income := jsonb_set(v_income, '{0,date}', to_jsonb(v_today - 1));
+  perform public.import_monarch_transactions(v_hash, '00000000-0000-4000-8000-00000000d709', v_income);
+  perform public.import_monarch_transactions(v_hash, '00000000-0000-4000-8000-00000000d709', v_income);
+  select count(*) into v_xp from public.xp_ledger l
+    join public.quest_instances i on i.id = l.instance_id
+    join public.quests q on q.id = i.quest_id
+    where q.owner_id = a and q.title = 'No-Spend Day';
   if v_xp <> 1 then
-    raise exception 'no-spend day paid more than once';
+    raise exception 'eligible prior day should have exactly one receipt, got %', v_xp;
   end if;
 
   select count(*) into v_full from public.finance_transactions
