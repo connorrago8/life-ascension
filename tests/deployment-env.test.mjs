@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { validateDeploymentEnv } from '../scripts/verify-deployment-env.mjs';
+import * as playtestDeployment from '../lib/playtestDeployment.mjs';
 
 const qaRef = 'njqwwimzrsunheehnnnt';
 const qaBranch = 'audit/qa-isolation-and-reliability-20261027';
@@ -211,6 +212,10 @@ async function runtimePublicConfig(env) {
   const module = { exports: {} };
   runInNewContext(runtimeCompiled, {
     module, exports: module.exports, process: { env }, URL, TextEncoder, atob, crypto: webcrypto,
+    require: (id) => {
+      if (id === './playtestDeployment.mjs') return playtestDeployment;
+      throw new Error(`unexpected require: ${id}`);
+    },
   });
   return module.exports.readServerSupabaseConfig();
 }
