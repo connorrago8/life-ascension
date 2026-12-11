@@ -86,3 +86,32 @@ conflict resolutions.
 1. Connor phone-tests on the hosted TEST playtest (`codex/life-ascension-playtest`), both accounts.
 2. Run trial 8 (#159) on Sun Dec 13 after 5 AM CT.
 3. Ask Connor before anything touches beta or production.
+
+## Update 2026-12-11 ~9:05 AM CT (launch attempt)
+
+Connor approved production at 8:54 AM CT. Launch stopped at step A/C (audit), before any prod change.
+
+- Added `docs/launch/prod-migration-manifest.md` (84 ordered files, flags, stop reasons) and
+  `docs/launch/backup-and-rollback.md`.
+- Prod audit (read-only): 8 recorded migrations (last 2026-10-27), 7 public tables, 1 auth user,
+  Vercel prod on main @ ddd9918. 84 repo migrations pending; 11 contain top-level drop/rename/
+  delete/update (on tables created inside the sequence); history names differ (core, a prod-only
+  revoke_client_truncate migration).
+- Prod backup taken privately on the box (not in git); counts matched live: quests 11,
+  quest_instances 41, quest_events 10, xp_ledger 10, quest_progress 0, profiles 0, api_keys 2.
+- No prod migrations applied. No deploy. main untouched.
+- `connector_award_modes` needs `create schema if not exists private;` on prod (the schema is
+  created only by an excluded TEST-only migration).
+- Production build also needs `SUPABASE_PUBLIC_KEY_SHA256` + prod anon key on the Production
+  target (not verified).
+
+### Not done: "fix a wrong accomplishment" (spec only)
+
+- Table `quest_completion_voids(id, owner_id, instance_id unique, reason text 1..280,
+  voided_at, unvoided_at)`; RLS owner_id = auth.uid() for select; writes via RPC only.
+- RPC `void_quest_completion(instance_id, reason)`: checks the instance's owner is auth.uid()
+  (never the partner's), marks the void, excludes that entry's xp_ledger rows from totals
+  (filter, never delete; never negative XP, never below the pre-entry total).
+- RPC `unvoid_quest_completion(instance_id)`: restores it; both actions audited with timestamp.
+- Rollback file drops the RPCs and the table. Tests: owner-only, partner denied, idempotent,
+  XP total floor, un-void restores the original total.
