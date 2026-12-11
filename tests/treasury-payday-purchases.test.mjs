@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {evaluatePayday,evaluateDeadline} from "../lib/treasury/payday-deadlines.mjs";
+import {detectPurchaseReviews} from "../lib/treasury/purchase-review.mjs";
+const allocation={required:100000,flex:130000,savings:20000,extraDebt:30000,other:0};
+test("payday requires confirmation and sufficient funds",()=>{const b={paycheckCents:335000,allocations:allocation,evidenceComplete:true};assert.equal(evaluatePayday({...b,confirmed:true}).remainingCents,55000);assert.equal(evaluatePayday(b).reviewComplete,false);assert.equal(evaluatePayday({...b,paycheckCents:100000,confirmed:true}).reviewComplete,false)});
+test("incomplete payday evidence cannot qualify",()=>assert.equal(evaluatePayday({evidenceComplete:false}).status,"unknown"));
+test("deadline boundaries and verified payoff",()=>{const b={asOf:"2027-01-01",balanceCents:10000,earmarkedCents:10000,complete:true};for(const [dueDate,stage] of [["2027-04-02","monitor"],["2027-04-01","prepare"],["2027-03-02","review"],["2027-01-31","urgent"],["2026-12-31","expired"]])assert.equal(evaluateDeadline({...b,dueDate}).stage,stage);assert.equal(evaluateDeadline({...b,dueDate:"2027-01-31"}).paid,false);assert.equal(evaluateDeadline({...b,dueDate:"2027-01-31",balanceCents:0}).paid,true)});
+const purchase=(id,date,cents,extra={})=>({id,date,cents,merchantId:"m",posted:true,classification:"discretionary",...extra});
+test("rolling seven days inclusive and individual alerts",()=>{const a=detectPurchaseReviews([purchase("a","2027-01-01",15000),purchase("b","2027-01-07",15000),purchase("c","2027-01-08",30000)]);assert.deepEqual(a.map(x=>x.kind),["related_candidate","individual"])});
+test("outside window and excluded purchases",()=>assert.equal(detectPurchaseReviews([purchase("a","2027-01-01",15000),purchase("b","2027-01-08",15000),purchase("c","2027-01-08",40000,{recurring:true}),purchase("d","2027-01-08",40000,{posted:false})]).length,0));
+test("duplicate transaction rejected",()=>{const a=purchase("a","2027-01-01",30000);assert.throws(()=>detectPurchaseReviews([a,a]))});

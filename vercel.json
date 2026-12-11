@@ -1,0 +1,21 @@
+{
+  "crons": [
+    {
+      "path": "/api/push/cron",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/finance/monarch/cron",
+      "schedule": "15 12 * * *"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" },
+        { "key": "Service-Worker-Allowed", "value": "/" }
+      ]
+    }
+  ]
+}

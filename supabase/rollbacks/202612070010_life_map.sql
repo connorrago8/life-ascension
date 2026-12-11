@@ -1,0 +1,11 @@
+drop trigger if exists life_map_tag_guard on public.quests;
+drop function if exists public.life_map_tag_guard();
+drop function if exists public.life_map_board();
+drop function if exists public.life_map_tag(uuid, uuid);
+drop function if exists public.life_boss_finish(uuid, text);
+drop function if exists public.life_boss_start(text, text, date, date, integer);
+drop function if exists public.life_map_save(text, text, text, text, text[]);
+drop function if exists public.life_map_plain(text, integer);
+alter table public.quests drop column if exists boss_fight_id;
+drop table if exists public.life_boss_fights;
+drop table if exists public.life_maps;

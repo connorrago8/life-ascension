@@ -8,11 +8,14 @@ import {
   secureCompareHex,
 } from './apiKey';
 import { createServiceRoleClient } from './supabaseAdmin';
+import { readServerSupabaseConfig } from './supabaseRuntimeConfig';
 
 const REALM = 'Bearer realm="life-ascension"';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const JWT_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const ALLOWED_SCOPES = new Set(['quests:read', 'quests:write']);
+/** Not issuable on personal API keys. Nutrition grants are a separate revoked table. */
+export const DISABLED_NUTRITION_SCOPES = ['nutrition:summary', 'nutrition:history', 'nutrition:trends', 'nutrition:saved'] as const;
 const ZERO_HASH = '0'.repeat(64);
 
 export type AuthSuccess = {
@@ -115,9 +118,9 @@ async function authenticateApiKey(token: string): Promise<AuthResult> {
 }
 
 async function authenticateUserJwt(token: string): Promise<AuthResult> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) return unavailable('Server not configured');
+  const config = await readServerSupabaseConfig();
+  if (!config) return unavailable('Server not configured');
+  const { url, key: anonKey } = config;
 
   try {
     const db = createClient(url, anonKey, {
