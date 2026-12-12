@@ -39,6 +39,7 @@ export default function MorePage() {
         <h2>Home</h2>
         <nav className="more-list" aria-label="Home">
           <Link href="/chores"><strong>Chore board</strong><small>This week's shared chores. Claim one, finish it, clear the board together.</small></Link>
+          <Link href="/house"><strong>Izzy's house</strong><small>Her dollhouse. Her chores earn home tokens for furniture. Visit and leave a heart.</small></Link>
         </nav>
       </section>
       <section aria-label="My Space">

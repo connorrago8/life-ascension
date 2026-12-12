@@ -8,7 +8,7 @@ import { useCompanionRole } from '../../components/useCompanionRole';
 import { usePersonalSetup } from '../../components/usePersonalSetup';
 import { togetherLabel } from '../../lib/personalSetup';
 
-type IconName = 'home' | 'quests' | 'play' | 'character' | 'izzy' | 'history';
+type IconName = 'home' | 'quests' | 'play' | 'character' | 'house' | 'izzy' | 'history';
 
 function Icon({ name }: { name: IconName }) {
   return (
@@ -35,6 +35,13 @@ function Icon({ name }: { name: IconName }) {
         <>
           <circle cx="12" cy="8.4" r="3.1" />
           <path d="M5.6 19.4c1.1-2.8 3.4-4.2 6.4-4.2s5.3 1.4 6.4 4.2" />
+        </>
+      )}
+      {name === 'house' && (
+        <>
+          <path d="M5 10.5 12 5l7 5.5V19H5z" />
+          <path d="M10 19v-4.5h4V19" />
+          <path d="M8.2 11.8h1.8M14 11.8h1.8" />
         </>
       )}
       {name === 'izzy' && (

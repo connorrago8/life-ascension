@@ -1,5 +1,6 @@
 'use client';
 
+import { HouseEntryCard } from '../../../components/house/HouseEntryCard';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { draftSourceLabel } from '../../../lib/companionAccess';
@@ -246,6 +247,7 @@ export default function CompanionPage() {
         {HUB_TABS.map((tab) => <button key={tab} type="button" aria-pressed={hubTab === tab} onClick={() => setHubTab(tab)}>{tab}{tab === 'Quests' && activeQuests.length > 0 ? ` (${activeQuests.length})` : ''}</button>)}
       </nav>}
       {connected && <Link className="btn ghost" style={{ display: "block", textAlign: "center", margin: "10px 0" }} href="/chores">Chore board · this week</Link>}
+      {connected && <HouseEntryCard />}
       {message && <p className="message" role="status">{message}</p>}
       {!ready && <p>Loading…</p>}
       {ready && !signedIn && (

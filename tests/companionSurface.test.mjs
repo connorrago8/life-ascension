@@ -34,7 +34,7 @@ test('a companion does not see Connor private tracks or their routes', () => {
 });
 
 test('her bottom nav adds History and renames the fourth tab to Together', () => {
-  assert.deepEqual(COMPANION_NAV.map((item) => item.label), ['Home', 'Quests', 'Character', 'Together', 'History']);
+  assert.deepEqual(COMPANION_NAV.map((item) => item.label), ['Home', 'Quests', 'Character', 'House', 'Together', 'History']);
   assert.equal(COMPANION_NAV.find((item) => item.label === 'History')?.href, '/more/history');
   assert.equal(COMPANION_NAV.find((item) => item.label === 'Together')?.href, '/izzy');
   assert.deepEqual(NAV_ITEMS.map((item) => item.label), ['Home', 'Quests', 'Character', 'Play', 'Izzy']);
