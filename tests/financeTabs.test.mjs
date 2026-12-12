@@ -14,7 +14,7 @@ test('Finance workspace groups payday, due dates, import, and templates into acc
   for (const section of ['payday', 'due-dates', 'import', 'templates']) {
     assert.match(workspace, new RegExp(`['"]?${section}['"]?`));
   }
-  assert.match(page, /payday={<><FinancePanel \/><TreasuryTuning \/><StarterQuests specialist="finance" hidePayday \/><\/?>/);
+  assert.match(page, /payday={<><MoneyQuests \/><FinancePanel \/><TreasuryTuning \/><StarterQuests specialist="finance" hidePayday \/><\/?>/);
   assert.match(page, /dueDates={<FinanceDueList \/>}/);
   assert.match(page, /financeImport={<FinanceImport \/>}/);
   assert.match(page, /templates={<><GamblingPractice \/><TrackTemplates track="finance" hidePayday \/><CategoryBoard only="finance" limit={null} hidePayday \/><\/?>/);

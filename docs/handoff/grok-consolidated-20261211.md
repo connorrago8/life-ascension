@@ -141,3 +141,11 @@ Connor re-approved production ("Go for prod I trust you", "Whatever you need").
 - Verified on TEST: SQL smoke (rolled back), and the real app (local Next.js against TEST, synthetic
   Oura fixture) for Connect, auto sync, Sync now, Health receipt, Disconnect, Izzy isolation.
 - Production untouched. Prod needs the Oura app, env vars, the migration and an opt-in mode flip.
+
+## Update 2026-12-11 ~7:50 PM CT (Monarch + Treasury money quests, TEST only)
+
+- Branch `grok/monarch-treasury-20261211` (from Oura 291b5cb), draft PR into main. See `docs/monarch-treasury-quests.md`.
+- TEST migration applied: `monarch_treasury_quests_202612110040` (file `202612110040_monarch_treasury_quests.sql`, down file in rollbacks).
+- Verified on TEST: SQL smoke (rolled back), real app (local Next.js against TEST, synthetic Monarch fixture): connect, XP, idempotent re-sync,
+  Finance money quests panel, Subscription Hunter review, Izzy isolation, disabled/shadow modes give 0 XP.
+- Production untouched.
