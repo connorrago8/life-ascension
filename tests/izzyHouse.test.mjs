@@ -6,7 +6,7 @@ import { COMPANION_NAV } from '../lib/companionAccess.ts';
 
 const mig = readFileSync(new URL('../supabase/migrations/20261212090000_izzy_house.sql', import.meta.url), 'utf8');
 const down = readFileSync(new URL('../supabase/rollbacks/20261212090000_izzy_house_down.sql', import.meta.url), 'utf8');
-const ui = ['../components/house/HouseView.tsx', '../components/house/art.tsx', '../components/house/HouseEntryCard.tsx', '../components/house/useHouse.ts', '../app/(app)/house/page.tsx', '../lib/house/house.ts']
+const ui = ['../components/house/HouseView.tsx', '../components/house/art.tsx', '../components/house/scenery.tsx', '../components/house/HouseEntryCard.tsx', '../components/house/useHouse.ts', '../app/(app)/house/page.tsx', '../lib/house/house.ts']
   .map((p) => readFileSync(new URL(p, import.meta.url), 'utf8')).join('\n');
 
 const defs = new Map([
@@ -85,4 +85,27 @@ test('house: no randomness and nothing that hints at a surprise companion animal
   for (const w of ['pet', 'treat', 'paw', 'cat tree', 'litter', 'scratch', 'kitten', 'kitty', 'meow', 'whisker', 'carrier', 'tiara', 'princess', 'queen', 'galaxy', 'bowl', 'animal']) {
     assert.doesNotMatch(all, new RegExp('\\b' + w + 's?\\b'), w);
   }
+});
+
+test('house art: every catalog piece has its own illustration or finish, and motion respects reduced-motion', () => {
+  const art = readFileSync(new URL('../components/house/art.tsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../app/house.css', import.meta.url), 'utf8');
+  const rows = [...mig.matchAll(/^\s+\('([a-z0-9_]+)','[^']+','[a-z]+','(furniture|decor|wallpaper|floor|light)'/gm)];
+  assert.equal(rows.length, 54, 'all 54 catalog items are found');
+  const drawn = art.slice(art.indexOf('const ART: Record'), art.indexOf('export const ART_KEYS'));
+  const seen = new Set();
+  for (const [, key, kind] of rows) {
+    if (kind === 'furniture' || kind === 'decor') {
+      assert.match(drawn, new RegExp('\\b' + key + '\\b'), key + ' has art');
+      seen.add(key);
+    } else {
+      const map = kind === 'wallpaper' ? 'WALLPAPER' : kind === 'floor' ? 'FLOOR' : 'LIGHT';
+      const body = art.slice(art.indexOf('export const ' + map));
+      assert.match(body, new RegExp('\\b' + key + ':'), key + ' has a ' + kind + ' style');
+    }
+  }
+  assert.ok(seen.size >= 38);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(css, /\.ih-star-still \{ display: block; \}/, 'a static star replaces the sparkle burst');
+  assert.match(readFileSync(new URL('../components/house/scenery.tsx', import.meta.url), 'utf8'), /America\/Chicago/);
 });

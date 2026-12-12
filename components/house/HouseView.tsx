@@ -1,31 +1,56 @@
 'use client';
 
-import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   ROOMS, canPlace, finishOf, footprint, heartsFor, nextRot, roomBoostHint, roomName, shopStatus,
   type CatalogItem, type HouseState, type Kind, type PlacedItem, type RoomId, type Rot,
 } from '../../lib/house/house';
-import { FLOOR, ItemArt, LIGHT, WALLPAPER } from './art';
+import { FLOOR, GLOWS, ItemArt, LIGHT, WALLPAPER } from './art';
+import { Facade, Garden, Roof, Sparkle, SkyDecor, WindowArt, chicagoHour, todForHour, type Tod } from './scenery';
 import type { useHouse } from './useHouse';
 
 type Actions = Pick<ReturnType<typeof useHouse>, 'buy' | 'place' | 'store' | 'setFinish' | 'heart'>;
 type Def = Pick<CatalogItem, 'key' | 'name' | 'w' | 'h' | 'layer' | 'kind'>;
 
-function RoomBox({ house, room, defs, compact, selected, onCell, onItemDown }: {
+const WINDOW_PREF: Record<RoomId, number> = { bedroom: 4, bathroom: 1, living: 1, kitchen: 4, laundry: 4, entry: 4 };
+
+/** First free wall column for this room's window, starting at its favourite spot. Pieces on the wall always win. */
+function windowCol(house: HouseState, room: RoomId, defs: ReadonlyMap<string, Def>): number | null {
+  const taken = new Set<number>();
+  for (const i of house.items) {
+    const d = defs.get(i.key);
+    if (i.room !== room || !d || d.layer !== 'wall' || i.x == null) continue;
+    const w = footprint(d, i.rot).w;
+    for (let c = i.x; c < i.x + w; c += 1) taken.add(c);
+  }
+  const order = [WINDOW_PREF[room], 1, 2, 3, 4, 0, 5];
+  return order.find((c) => c >= 0 && c < house.grid.cols && !taken.has(c)) ?? null;
+}
+
+function RoomBox({ house, room, defs, compact, selected, sparkle, onCell, onItemDown }: {
   house: HouseState; room: RoomId; defs: ReadonlyMap<string, Def>; compact?: boolean; selected?: string | null;
+  sparkle?: { x: number; y: number; stamp: number } | null;
   onCell?: (x: number, y: number) => void; onItemDown?: (item: PlacedItem, e: ReactPointerEvent) => void;
 }) {
   const { cols, rows } = house.grid;
   const f = finishOf(house, room);
   const placed = house.items.filter((i) => i.room === room && i.x != null && i.y != null);
   const order = { rug: 0, wall: 1, floor: 2 } as const;
-  placed.sort((a, b) => order[defs.get(a.key)?.layer ?? 'floor'] - order[defs.get(b.key)?.layer ?? 'floor']);
+  placed.sort((a, b) => order[defs.get(a.key)?.layer ?? 'floor'] - order[defs.get(b.key)?.layer ?? 'floor'] || (a.y ?? 0) - (b.y ?? 0));
   const wallPct = 100 / rows;
+  const wc = windowCol(house, room, defs);
   return (
     <div className={'ih-room' + (compact ? ' ih-room-compact' : '')} data-room={room}
       style={{ ['--ih-cols' as string]: cols, ['--ih-rows' as string]: rows }}>
       <div className="ih-wall" style={{ height: wallPct + '%', background: WALLPAPER[f.wallpaper ?? 'default'] ?? WALLPAPER.default }} />
       <div className="ih-floor" style={{ top: wallPct + '%', background: FLOOR[f.floor ?? 'default'] ?? FLOOR.default }} />
+      <div className="ih-baseboard" style={{ top: 'calc(' + wallPct + '% - 3px)' }} />
+      {wc != null && (
+        <>
+          <div className="ih-window" aria-hidden="true" data-testid="house-window" style={{ left: (wc / cols) * 100 + '%', width: 100 / cols + '%', height: wallPct + '%' }}><WindowArt /></div>
+          <div className="ih-beam" aria-hidden="true" style={{ left: ((wc - 0.2) / cols) * 100 + '%', top: wallPct + '%', width: (100 / cols) * 1.6 + '%', height: (100 - wallPct) * 0.7 + '%' }} />
+        </>
+      )}
       {f.light && <div className="ih-light" style={{ background: LIGHT[f.light] }} />}
       {onCell && (
         <div className="ih-cells" data-testid="house-grid">
@@ -40,7 +65,6 @@ function RoomBox({ house, room, defs, compact, selected, onCell, onItemDown }: {
         const def = defs.get(item.key);
         if (!def) return null;
         const fp = footprint(def, item.rot);
-        const turned = item.rot === 90 || item.rot === 270;
         const boxW = (fp.w / cols) * 100, boxH = (fp.h / rows) * 100;
         return (
           <div key={item.id} className={'ih-item ih-layer-' + def.layer + (selected === item.id ? ' is-selected' : '')}
@@ -48,13 +72,21 @@ function RoomBox({ house, room, defs, compact, selected, onCell, onItemDown }: {
             style={{ left: ((item.x ?? 0) / cols) * 100 + '%', top: ((item.y ?? 0) / rows) * 100 + '%', width: boxW + '%', height: boxH + '%' }}
             onPointerDown={onItemDown ? (e) => onItemDown(item, e) : undefined}
             role={onItemDown ? 'button' : undefined} aria-label={onItemDown ? def.name : undefined} tabIndex={onItemDown ? 0 : undefined}>
-            <ItemArt itemKey={item.key} w={def.w} h={def.layer === 'wall' ? 1 : def.h}
-              style={turned && def.layer !== 'wall'
-                ? { width: (fp.h / fp.w) * 100 + '%', height: (fp.w / fp.h) * 100 + '%', transform: 'translate(-50%, -50%) rotate(' + item.rot + 'deg)', position: 'absolute', left: '50%', top: '50%' }
-                : { width: '100%', height: '100%', transform: item.rot === 180 && def.layer !== 'wall' ? 'rotate(180deg)' : undefined }} />
+            <ItemArt itemKey={item.key} w={fp.w} h={fp.h} flip={item.rot === 180 || item.rot === 270} style={{ width: '100%', height: '100%' }} />
           </div>
         );
       })}
+      {placed.map((item) => {
+        const g = GLOWS[item.key];
+        const def = defs.get(item.key);
+        if (!g || !def) return null;
+        const fp = footprint(def, item.rot);
+        const cx = (((item.x ?? 0) + fp.w / 2) / cols) * 100, cy = (((item.y ?? 0) + fp.h * (0.5 - g.dy / 2)) / rows) * 100;
+        return <span key={'g' + item.id} className="ih-glow" aria-hidden="true"
+          style={{ left: cx + '%', top: cy + '%', width: (g.r * 2 / cols) * 100 + '%', background: 'radial-gradient(circle, ' + g.c + ', transparent 68%)' }} />;
+      })}
+      {sparkle && <Sparkle stamp={sparkle.stamp} cx={((sparkle.x + 0.5) / cols) * 100} cy={((sparkle.y + 0.5) / rows) * 100} />}
+      <div className="ih-vignette" aria-hidden="true" />
     </div>
   );
 }
@@ -62,10 +94,17 @@ function RoomBox({ house, room, defs, compact, selected, onCell, onItemDown }: {
 function Dollhouse({ house, defs, onOpen, onHeart, busy }: {
   house: HouseState; defs: ReadonlyMap<string, Def>; onOpen: (r: RoomId) => void; onHeart?: (r: RoomId) => void; busy: boolean;
 }) {
+  const [tod, setTod] = useState<Tod>('day');
+  useEffect(() => {
+    const tick = () => setTod(todForHour(chicagoHour()));
+    tick();
+    const t = window.setInterval(tick, 5 * 60 * 1000);
+    return () => window.clearInterval(t);
+  }, []);
   return (
-    <section className="ih-dollhouse" aria-label="Izzy's house" data-testid="house-dollhouse">
-      <div className="ih-sky" aria-hidden="true"><span /><span /><span /><span /></div>
-      <div className="ih-roof" aria-hidden="true"><span className="ih-chimney" /><span className="ih-window-round" /></div>
+    <section className="ih-dollhouse" aria-label="Izzy's house" data-testid="house-dollhouse" data-tod={tod}>
+      <SkyDecor tod={tod} />
+      <Roof />
       <div className="ih-floors">
         {ROOMS.map((r) => {
           const h = heartsFor(r.id, house.hearts, house.today);
@@ -85,7 +124,8 @@ function Dollhouse({ house, defs, onOpen, onHeart, busy }: {
           );
         })}
       </div>
-      <div className="ih-ground" aria-hidden="true" />
+      <Facade />
+      <Garden />
     </section>
   );
 }
@@ -123,9 +163,9 @@ function Shop({ house, onBuy, busy }: { house: HouseState; onBuy: (item: Catalog
                         : <ItemArt itemKey={c.key} w={c.w} h={c.layer === 'wall' ? 1 : c.h} />}
                     </div>
                     <strong>{c.name}</strong>
-                    <small>{c.room ? roomName(c.room) : 'Any room'}</small>
+                    <small className="ih-room-tag">{c.room ? roomName(c.room) : 'Any room'}</small>
                     {st === 'owned' ? <span className="ih-owned">Owned</span>
-                      : st === 'locked' ? <span className="ih-locked">Lv {c.unlockLevel}{hint ? ' · ' + hint + ' ' + (c.room ? roomName(c.room).toLowerCase() : '') + ' chore' + (hint === 1 ? '' : 's') + ' to unlock sooner' : ''}</span>
+                      : st === 'locked' ? <span className="ih-locked"><b>🔒 Level {c.unlockLevel}</b>{hint ? <em>{hint + ' ' + (c.room ? roomName(c.room).toLowerCase() : '') + ' chore' + (hint === 1 ? '' : 's') + ' to unlock sooner'}</em> : null}</span>
                       : <button type="button" className="ih-buy" disabled={busy || st === 'short'} onClick={() => onBuy(c)} data-testid={'buy-' + c.key}>
                           ✦ {c.price}
                         </button>}
@@ -145,6 +185,12 @@ function RoomEditor({ house, room, defs, actions, busy, onBack, onNotice }: {
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
+  const [sparkle, setSparkle] = useState<{ x: number; y: number; stamp: number } | null>(null);
+  useEffect(() => {
+    if (!sparkle) return;
+    const t = window.setTimeout(() => setSparkle(null), 1500);
+    return () => window.clearTimeout(t);
+  }, [sparkle]);
   const gridRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string; startX: number; startY: number; moved: boolean } | null>(null);
   const stored = house.items.filter((i) => i.room == null);
@@ -156,14 +202,14 @@ function RoomEditor({ house, room, defs, actions, busy, onBack, onNotice }: {
   async function tryPlace(item: PlacedItem, x: number, y: number, rot: Rot) {
     const check = canPlace(house, defs, item.id, item.key, room, x, y, rot);
     if (!check.ok) { onNotice(check.reason); return; }
-    if (await actions.place(item.id, room, x, y, rot)) { setMoving(false); setSelected(item.id); }
+    if (await actions.place(item.id, room, x, y, rot)) { setMoving(false); setSelected(item.id); setSparkle({ x, y, stamp: Date.now() }); }
   }
   function onCell(x: number, y: number) {
     if (!editable || !sel) return;
     if (sel.room !== room || moving) void tryPlace(sel, x, y, sel.rot);
   }
   function cellFromPoint(clientX: number, clientY: number) {
-    const box = gridRef.current?.getBoundingClientRect();
+    const box = (gridRef.current?.querySelector('.ih-room') as HTMLElement | null)?.getBoundingClientRect();
     if (!box) return null;
     const x = Math.floor(((clientX - box.left) / box.width) * house.grid.cols);
     const y = Math.floor(((clientY - box.top) / box.height) * house.grid.rows);
@@ -189,7 +235,7 @@ function RoomEditor({ house, room, defs, actions, busy, onBack, onNotice }: {
       if (!d || !d.moved) return;
       const def = defs.get(item.key);
       const fp = def ? footprint(def, item.rot) : { w: 1, h: 1 };
-      const box = gridRef.current?.getBoundingClientRect();
+      const box = (gridRef.current?.querySelector('.ih-room') as HTMLElement | null)?.getBoundingClientRect();
       const cellW = box ? box.width / house.grid.cols : 0, cellH = box ? box.height / house.grid.rows : 0;
       const c = cellFromPoint(ev.clientX - ((fp.w - 1) * cellW) / 2, ev.clientY - ((fp.h - 1) * cellH) / 2);
       if (c) void tryPlace(item, c.x, c.y, item.rot);
@@ -206,7 +252,7 @@ function RoomEditor({ house, room, defs, actions, busy, onBack, onNotice }: {
         <span />
       </header>
       <div className="ih-editor-stage" ref={gridRef}>
-        <RoomBox house={house} room={room} defs={defs} selected={selected} onCell={editable ? onCell : undefined} onItemDown={editable ? onItemDown : undefined} />
+        <RoomBox house={house} room={room} defs={defs} selected={selected} sparkle={sparkle} onCell={editable ? onCell : undefined} onItemDown={editable ? onItemDown : undefined} />
       </div>
       {editable && sel && sel.room === room && selDef && (
         <div className="ih-toolbar" data-testid="house-toolbar">
