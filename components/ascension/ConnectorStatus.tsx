@@ -29,6 +29,7 @@ const ERROR_LABEL: Record<string, string> = {
   import_failed: 'Could not save the data.',
   connector_disabled: 'Sync is turned off for this account.',
   not_connected: 'Not connected.',
+  forbidden: 'Only the account owner can connect Monarch.',
   invalid_token: 'That Monarch token does not look right.',
 };
 const HOW: Record<ConnectorRow['connector'], string> = {

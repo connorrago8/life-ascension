@@ -24,7 +24,7 @@ export function readMonarchEnv(env: Record<string, string | undefined> = process
 export async function saveMonarchToken(db: SupabaseClient, env: MonarchEnv, ownerId: string, token: string, fixture: boolean) {
   if (!env.key) throw new MonarchError('not_configured');
   const { error } = await db.rpc('monarch_save_connection', { p_token: encryptToken(env.key, ownerId, token, 'monarch'), p_fixture: fixture });
-  if (error) throw new MonarchError('import_failed');
+  if (error) throw new MonarchError(error.code === '42501' ? 'forbidden' : 'import_failed');
 }
 
 async function gql(token: string, query: string, variables: Record<string, unknown>) {

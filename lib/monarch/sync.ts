@@ -7,7 +7,7 @@ export type MonarchTxn = { id: string; date: string; merchant: string; category:
 export type MonarchBill = { id: string; label: string; match: string; due_on: string; minimum: number | null; paid_on: string | null };
 export type MonarchPull = { transactions: MonarchTxn[]; bills: MonarchBill[]; accounts: string[] };
 
-export type MonarchErrorCode = 'not_configured' | 'sign_in_required' | 'source_failed' | 'import_failed' | 'connector_disabled';
+export type MonarchErrorCode = 'not_configured' | 'sign_in_required' | 'source_failed' | 'import_failed' | 'connector_disabled' | 'forbidden';
 export class MonarchError extends Error {
   readonly code: MonarchErrorCode;
   constructor(code: MonarchErrorCode) { super(code); this.code = code; }

@@ -55,6 +55,14 @@ test('migration keeps money quests owner-only, idempotent and mode-gated', () =>
   assert.ok(read('supabase/rollbacks/202612110040_monarch_treasury_quests_down.sql').includes('drop table if exists private.monarch_connections'));
 });
 
+test('connect route returns 403 (not 500) for a companion or a refused save', () => {
+  const route = read('app/api/connectors/monarch/connect/route.ts');
+  assert.match(route, /finance_caller_is_companion/);
+  assert.match(route, /error: 'forbidden' \}, 403\)/);
+  assert.match(read('lib/monarch/server.ts'), /error\.code === '42501' \? 'forbidden'/);
+  assert.doesNotMatch(route, /import_failed' \}, 403/);
+});
+
 test('fixture mode needs the TEST project and is off on Production', async () => {
   const { readMonarchEnv } = await import('../lib/monarch/server.ts').catch(() => ({ readMonarchEnv: null }));
   if (!readMonarchEnv) return; // server module imports Next-only paths in some runners

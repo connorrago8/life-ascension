@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { sameOrigin } from '../../../../../lib/oura/server';
 import { requestOrigin } from '../../../../../lib/requestOrigin';
 import { applyPendingCookies, readSessionUser } from '../../../../../lib/supabaseServer';
+import { MonarchError } from '../../../../../lib/monarch/sync';
 import { readMonarchEnv, saveMonarchToken, syncMonarchForUser } from '../../../../../lib/monarch/server';
 
 export const runtime = 'nodejs';
@@ -15,6 +16,8 @@ export async function POST(request: NextRequest) {
   if (!session.configured) return reply({ error: 'not_configured' }, 503);
   if (!session.user || !session.client) return reply({ error: 'Sign in required' }, 401);
   if (!sameOrigin(request, requestOrigin(request))) return reply({ error: 'Forbidden' }, 403);
+  const companion = await session.client.rpc('finance_caller_is_companion');
+  if (companion.data === true) return reply({ error: 'forbidden' }, 403);
   const env = readMonarchEnv();
   if (!env.key) return reply({ error: 'not_configured' }, 503);
   let token = 'fixture-token';
@@ -25,7 +28,8 @@ export async function POST(request: NextRequest) {
   }
   try {
     await saveMonarchToken(session.client, env, session.user.id, token, env.fixture);
-  } catch {
+  } catch (e) {
+    if (e instanceof MonarchError && e.code === 'forbidden') return reply({ error: 'forbidden' }, 403);
     return reply({ error: 'import_failed' }, 500);
   }
   const outcome = await syncMonarchForUser(session.client, env, session.user.id);
