@@ -12,6 +12,7 @@ import { HUB, PLAYER, PREVIEW_BANNER } from '../../lib/crypt/content';
 import { WayfarerMark } from './WayfarerMark';
 import { ACTIVE_RUN_KEY } from '../../lib/cryptActiveRun';
 import { useCompanionRole } from '../useCompanionRole';
+import { CatTagAlong } from '../cat/CatCarrierCard';
 
 // Default Rusty Sword / Rusty Armor (0 stats) on the hero sprite.
 const STARTER_OVERLAYS = gearOverlays({});
@@ -66,6 +67,7 @@ export function AdventureHub() {
         <h1>Optional for you</h1>
         <p>Play is Connor&apos;s adventure. Your level comes from the quests and activities you log.</p>
         <Link className="btn" href="/quests">Go to quests</Link>
+        <CatTagAlong />
       </main>
     );
   }
@@ -78,6 +80,7 @@ export function AdventureHub() {
       </div>
       <p className="preview-banner" role="status">{PREVIEW_BANNER}</p>
       <WayfarerMark />
+      <CatTagAlong />
       <h1>{HUB.title}</h1>
       <p className="lede">{HUB.lede}</p>
 
