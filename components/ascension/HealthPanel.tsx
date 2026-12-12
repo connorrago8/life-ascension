@@ -80,7 +80,7 @@ export function HealthPanel({ followUps }: { followUps?: ReactNode }) {
       .filter((row) => row.credited === false && !recordedSet.has(String(row.game_day)))
       .map((row) => String(row.game_day)));
     const sleep = sleepRows.data as { credited?: boolean; source?: string | null; source_name?: string | null } | null;
-    setAutoReceipt(sleep?.credited ? (sleep.source === 'oura' ? 'Auto from Oura' : lightsOutReceipt(sleep.source_name)) : null);
+    setAutoReceipt(sleep?.credited ? (sleep.source === 'oura' ? 'Auto from Oura' : sleep.source === 'whoop' ? 'Auto from WHOOP' : lightsOutReceipt(sleep.source_name)) : null);
     setNutrition(nutritionRows.data ? nutritionRows.data as NutritionRow : null);
     const mealRow = meals.data as MealFlags | null;
     setMeal(mealRow ? {
@@ -201,7 +201,7 @@ export function HealthPanel({ followUps }: { followUps?: ReactNode }) {
           <button type="button" className="btn" disabled={busy || loggedTonight} onClick={() => { void recordNight(); }}>{loggedTonight ? 'Recorded' : 'Record lights out'}</button>
           {autoReceipt && <p role="status">{autoReceipt}</p>}
           <ConnectorStatus only="oura" onSynced={() => { void load(); }} />
-          <p className="muted"><a href="/settings/connectors">Connect Oura</a> or <a href="/settings/apple-health">Apple Health</a> to record this from last night's sleep. Manual entry still works. Whichever arrives first is the one that counts.</p>
+          <p className="muted"><a href="/settings/connectors">Connect Oura or WHOOP</a> or <a href="/settings/apple-health">Apple Health</a> to record this from last night's sleep. Manual entry still works. Whichever arrives first is the one that counts.</p>
           <section aria-label="Sleep and recovery notes">
             <h3>Sleep and recovery notes</h3>
             <p className="muted">Only you can read these notes.</p>
