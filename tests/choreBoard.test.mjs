@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { choreWeek, isLiveWeek, localFiveAm, resetCountdown } from '../lib/chores/week.ts';
 import {
-  choreState, completeMessage, frequencyLabel, groupByArea, parseBoard, parseComplete, partnerName, progressPercent, whoLabel,
+  burstLevel, choreState, completeMessage, defaultRoom, frequencyLabel, groupByArea, lastWeekLine, parseBoard, parseComplete,
+  partnerName, personOf, progressPercent, recapLine, roomStats, streakLabel, undoMessage, whoLabel,
 } from '../lib/chores/board.ts';
+import { burstParticles } from '../lib/chores/burst.ts';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const CHICAGO = 'America/Chicago';
@@ -132,6 +134,9 @@ test('no pet, reward-pool or random wording leaks into chore UI, copy or SQL', (
   const files = [
     'lib/chores/board.ts', 'lib/chores/week.ts', 'components/chores/ChoreBoardView.tsx', 'components/chores/useChoreBoard.ts',
     'app/(app)/chores/page.tsx', 'app/chores.css', 'supabase/migrations/20261211220000_chore_board.sql',
+    'lib/chores/burst.ts', 'components/chores/Burst.tsx', 'components/chores/ChoreRow.tsx', 'components/chores/ProgressRing.tsx',
+    'components/chores/RoomArt.tsx', 'components/chores/RoomMap.tsx', 'supabase/migrations/20261211223000_chore_board_round2.sql',
+    'docs/chore-board.md',
   ];
   for (const file of files) {
     const text = read(file);
@@ -142,4 +147,103 @@ test('no pet, reward-pool or random wording leaks into chore UI, copy or SQL', (
 test('both people can reach the board from More and Together', () => {
   assert.match(read('app/(app)/more/page.tsx'), /href="\/chores"/);
   assert.match(read('app/(app)/companion/page.tsx'), /href="\/chores"/);
+});
+
+const raw2 = (items, extra = {}) => raw(items, {
+  room_clear_xp: 3, tag_team_xp: 2, streak: { weeks: 2, this_week_cleared: false },
+  tag_team: { me_today: true, partner_today: false, paid_me: false },
+  last_week: { total: 20, my_done: 9, partner_done: 11, cleared: false }, ...extra,
+});
+
+test('round 2 board fields parse, with safe defaults when the server omits them', () => {
+  const board = parseBoard(raw2([item('a', { done_by: THEM, done_at: 'x', thanked_by_me: true, can_undo: true })]));
+  assert.equal(board.roomClearXp, 3);
+  assert.equal(board.tagTeamXp, 2);
+  assert.equal(board.streakWeeks, 2);
+  assert.equal(board.tagTeam.meToday, true);
+  assert.equal(board.items[0].thankedByMe, true);
+  assert.equal(board.items[0].canUndo, true);
+  assert.equal(board.items[0].thankedMe, false);
+  const old = parseBoard(raw([item('a')]));
+  assert.equal(old.streakWeeks, 0);
+  assert.equal(old.tagTeam.paidMe, false);
+  assert.equal(old.items[0].canUndo, false);
+});
+
+test('room stats color each pip by person and flag a cleared room', () => {
+  const board = parseBoard(raw2([
+    item('a', { done_by: ME, done_at: 'x' }), item('b', { done_by: THEM, done_at: 'x' }),
+    item('c', { area: 'Bedroom', done_by: ME, done_at: 'x' }), item('d', { area: 'Bedroom' }),
+  ]));
+  assert.equal(personOf(ME, board), 'connor');
+  assert.equal(personOf(THEM, board), 'izzy');
+  assert.equal(personOf(null, board), null);
+  const rooms = roomStats(board.items, board);
+  assert.deepEqual(rooms.map((r) => [r.area, r.cleared, r.pips]), [['Kitchen', true, ['connor', 'izzy']], ['Bedroom', false, ['connor', null]]]);
+  assert.equal(defaultRoom(rooms), 'Bedroom');
+  const izzy = { me: THEM, role: 'companion' };
+  assert.equal(personOf(THEM, izzy), 'izzy');
+  assert.equal(personOf(ME, izzy), 'connor');
+});
+
+test('recap and streak copy are friendly: both names, no winner or loser', () => {
+  assert.equal(recapLine({ role: 'adventurer', myDone: 6, partnerDone: 7, total: 20 }), 'Connor did 6, Izzy did 7');
+  assert.equal(recapLine({ role: 'companion', myDone: 7, partnerDone: 6, total: 20 }), 'Connor did 6, Izzy did 7');
+  assert.match(lastWeekLine(parseBoard(raw2([item('a')]))), /Connor 9, Izzy 11/);
+  assert.equal(lastWeekLine({ role: 'adventurer', lastWeek: { total: 0, myDone: 0, partnerDone: 0, cleared: false } }), null);
+  assert.match(streakLabel(0, false), /start a streak/);
+  assert.equal(streakLabel(1, true), '1 week cleared');
+  assert.match(streakLabel(3, false), /3 weeks in a row/);
+  for (const text of [recapLine({ role: 'adventurer', myDone: 1, partnerDone: 9, total: 20 }), streakLabel(0, false), undoMessage(5)]) {
+    assert.doesNotMatch(text, /\b(win|wins|won|lose|lost|loser|winner|behind|ahead|rank|beat)\b/i);
+  }
+});
+
+test('complete and undo messages show own XP only, with no negative numbers', () => {
+  const both = parseComplete({ ok: true, xp_awarded: 5, bonus_xp: 0, room_xp: 3, tag_xp: 2, room_cleared: 'Kitchen', tag_team: true, cleared: false });
+  assert.match(completeMessage(both), /\+5 XP/);
+  assert.match(completeMessage(both), /\+3 XP/);
+  assert.match(completeMessage(both), /\+2 XP/);
+  assert.equal(burstLevel(both), 'room');
+  assert.equal(burstLevel(parseComplete({ ok: true, xp_awarded: 5, cleared: true, bonus_xp: 15 })), 'board');
+  assert.equal(burstLevel(parseComplete({ ok: true, xp_awarded: 5 })), 'sparkle');
+  assert.equal(burstLevel(parseComplete({ ok: true, already: true })), null);
+  assert.doesNotMatch(undoMessage(8), /-\d/);
+  assert.match(undoMessage(0), /Undone/);
+});
+
+test('the celebration is deterministic and never draws a random number', () => {
+  assert.deepEqual(burstParticles('room'), burstParticles('room'));
+  assert.ok(burstParticles('sparkle').length < burstParticles('room').length);
+  assert.ok(burstParticles('room').length < burstParticles('board').length);
+  assert.doesNotMatch(read('lib/chores/burst.ts') + read('components/chores/Burst.tsx'), /Math\.random|crypto\.getRandom/);
+});
+
+test('motion respects prefers-reduced-motion in both CSS and script', () => {
+  assert.match(read('app/chores.css'), /@media \(prefers-reduced-motion: reduce\)[\s\S]*animation: none !important/);
+  assert.match(read('lib/chores/burst.ts'), /prefers-reduced-motion: reduce/);
+  assert.match(read('components/chores/Burst.tsx'), /prefersReducedMotion\(\)/);
+});
+
+test('round 2 SQL: tunable bonuses, one pay per event, personal ledgers, own-undo only, and a rollback', () => {
+  const up = read('supabase/migrations/20261211223000_chore_board_round2.sql');
+  const down = read('supabase/rollbacks/20261211223000_chore_board_round2_down.sql');
+  for (const col of ['room_clear_xp', 'tag_team_xp', 'undo_window_days']) assert.match(up, new RegExp(col));
+  assert.match(up, /room_clear_xp integer not null default 3 check \(room_clear_xp between 0 and 50\)/);
+  assert.match(up, /tag_team_xp integer not null default 2 check \(tag_team_xp between 0 and 50\)/);
+  for (const idx of ['chore_events_done_once', 'chore_events_room_once', 'chore_events_tag_once', 'chore_events_board_once']) {
+    assert.match(up, new RegExp(`unique index ${idx}[^;]*?reversed_at is null`));
+  }
+  assert.match(up, /alter table public\.chore_events force row level security/);
+  assert.match(up, /alter table public\.chore_thanks force row level security/);
+  assert.doesNotMatch(up, /grant (insert|update|delete)/i);
+  assert.doesNotMatch(up, /xp[^;\n]*-\s*\d/i);
+  assert.doesNotMatch(up, /\b(?<!gen_)random\s*\(/);
+  // Undo: only the doer, only this caller's own events.
+  assert.match(up, /done_by <> u/);
+  assert.match(up, /e\.user_id = u/);
+  for (const name of ['chore_undo', 'chore_thank']) assert.match(down, new RegExp(`drop function if exists public\\.${name}`));
+  assert.match(down, /drop table if exists public\.chore_events/);
+  assert.match(down, /drop table if exists public\.chore_thanks/);
+  assert.match(down, /drop column if exists room_clear_xp/);
 });

@@ -6,7 +6,7 @@ import { ChoreBoardView } from '../../../components/chores/ChoreBoardView';
 import { useChoreBoard } from '../../../components/chores/useChoreBoard';
 
 export default function ChoresPage() {
-  const { data, busyId, notice, reload, claim, release, finish } = useChoreBoard();
+  const { data, busyId, notice, burst, reload, claim, release, finish, undo, thank } = useChoreBoard();
   return (
     <main className="wrap chore-page" data-testid="chore-board">
       {data.status === 'loading' && <p role="status">Loading the chore board…</p>}
@@ -25,7 +25,8 @@ export default function ChoresPage() {
         </section>
       )}
       {data.status === 'ready' && (
-        <ChoreBoardView board={data.board} busyId={busyId} notice={notice} actions={{ claim, release, finish }} onWeekRolled={reload} />
+        <ChoreBoardView board={data.board} busyId={busyId} notice={notice} burst={burst}
+          actions={{ claim, release, finish, undo, thank }} onWeekRolled={reload} />
       )}
     </main>
   );

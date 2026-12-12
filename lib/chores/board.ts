@@ -1,5 +1,6 @@
 /** Shapes and pure helpers for the weekly chore board. The database RPCs (chore_board, chore_claim,
- * chore_release, chore_complete) are the only place XP is decided; nothing here awards anything. */
+ * chore_release, chore_complete, chore_undo, chore_thank) are the only place XP is decided; nothing here awards
+ * anything, and nothing here is random. */
 
 export type ChoreItem = {
   id: string;
@@ -12,6 +13,12 @@ export type ChoreItem = {
   claimedBy: string | null;
   doneBy: string | null;
   doneAt: string | null;
+  /** I sent a thank-you heart on my partner's finished chore. */
+  thankedByMe: boolean;
+  /** My partner sent a thank-you heart on my finished chore. */
+  thankedMe: boolean;
+  /** I finished it and the undo window (same game day by default) is still open. */
+  canUndo: boolean;
 };
 
 export type ChoreBoard = {
@@ -28,12 +35,20 @@ export type ChoreBoard = {
   myBonusXp: number;
   cleared: boolean;
   clearBonusXp: number;
+  roomClearXp: number;
+  tagTeamXp: number;
+  /** Consecutive cleared weeks. Display only: it never pays anything. */
+  streakWeeks: number;
+  tagTeam: { meToday: boolean; partnerToday: boolean; paidMe: boolean };
+  lastWeek: { total: number; myDone: number; partnerDone: number; cleared: boolean };
 };
 
 export type ChoreState = 'open' | 'mine' | 'theirs' | 'done';
+export type Person = 'connor' | 'izzy';
 
 const num = (value: unknown, fallback = 0): number => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
 const idOrNull = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
+const obj = (value: unknown): Record<string, unknown> => (value && typeof value === 'object' ? (value as Record<string, unknown>) : {});
 
 export function parseBoard(raw: unknown): ChoreBoard | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -57,8 +72,14 @@ export function parseBoard(raw: unknown): ChoreBoard | null {
       claimedBy: idOrNull(e.claimed_by),
       doneBy: idOrNull(e.done_by),
       doneAt: idOrNull(e.done_at),
+      thankedByMe: e.thanked_by_me === true,
+      thankedMe: e.thanked_me === true,
+      canUndo: e.can_undo === true,
     });
   }
+  const streak = obj(r.streak);
+  const tag = obj(r.tag_team);
+  const last = obj(r.last_week);
   return {
     me: r.me,
     role: r.role === 'companion' ? 'companion' : 'adventurer',
@@ -73,6 +94,11 @@ export function parseBoard(raw: unknown): ChoreBoard | null {
     myBonusXp: num(r.my_bonus_xp),
     cleared: r.cleared === true,
     clearBonusXp: num(r.clear_bonus_xp),
+    roomClearXp: num(r.room_clear_xp),
+    tagTeamXp: num(r.tag_team_xp),
+    streakWeeks: Math.max(0, num(streak.weeks)),
+    tagTeam: { meToday: tag.me_today === true, partnerToday: tag.partner_today === true, paidMe: tag.paid_me === true },
+    lastWeek: { total: num(last.total), myDone: num(last.my_done), partnerDone: num(last.partner_done), cleared: last.cleared === true },
   };
 }
 
@@ -95,7 +121,7 @@ export function frequencyLabel(slots: number): string {
   return `${slots}× a week`;
 }
 
-/** "Dishes (2 of 3)" when a chore has several slots this week. */
+/** "1 of 3" when a chore has several slots this week. */
 export function slotLabel(item: ChoreItem): string {
   return item.slots > 1 ? `${item.slot} of ${item.slots}` : '';
 }
@@ -118,24 +144,110 @@ export function partnerName(role: ChoreBoard['role']): string {
   return role === 'companion' ? 'Connor' : 'Izzy';
 }
 
+export function myName(role: ChoreBoard['role']): string {
+  return role === 'companion' ? 'Izzy' : 'Connor';
+}
+
+/** Connor is always the adventurer and Izzy the companion, so each person keeps one color on both phones. */
+export function personOf(userId: string | null, board: Pick<ChoreBoard, 'me' | 'role'>): Person | null {
+  if (!userId) return null;
+  const mine = userId === board.me;
+  return mine === (board.role === 'adventurer') ? 'connor' : 'izzy';
+}
+
 export function whoLabel(userId: string | null, board: Pick<ChoreBoard, 'me' | 'role'>): string {
   if (!userId) return '';
   return userId === board.me ? 'You' : partnerName(board.role);
 }
 
-export type CompleteResult = { xpAwarded: number; bonusXp: number; cleared: boolean; already: boolean };
+export type RoomStats = {
+  area: string;
+  total: number;
+  done: number;
+  cleared: boolean;
+  /** One entry per chore slot, in board order: who finished it, or null while open. */
+  pips: (Person | null)[];
+  open: number;
+  /** Open chores someone has claimed. */
+  held: number;
+};
+
+export function roomStats(items: readonly ChoreItem[], board: Pick<ChoreBoard, 'me' | 'role'>): RoomStats[] {
+  return groupByArea(items).map((group) => {
+    const pips = group.items.map((item) => (item.doneAt ? personOf(item.doneBy, board) : null));
+    return {
+      area: group.area,
+      total: group.items.length,
+      done: group.done,
+      cleared: group.items.length > 0 && group.done === group.items.length,
+      pips,
+      open: group.items.length - group.done,
+      held: group.items.filter((item) => !item.doneAt && item.claimedBy).length,
+    };
+  });
+}
+
+/** The room to show first: the first one that still has chores, else the first room. */
+export function defaultRoom(stats: readonly RoomStats[]): string | null {
+  return (stats.find((room) => !room.cleared) ?? stats[0])?.area ?? null;
+}
+
+export function streakLabel(weeks: number, clearedThisWeek: boolean): string {
+  if (weeks <= 0) return 'Clear the board to start a streak';
+  const base = weeks === 1 ? '1 week cleared' : `${weeks} weeks in a row`;
+  return clearedThisWeek ? base : `${base} · keep it going`;
+}
+
+/** Friendly weekly line: both names, both counts, no ranking. Connor is always listed first. */
+export function recapLine(board: Pick<ChoreBoard, 'role' | 'myDone' | 'partnerDone' | 'total'>): string {
+  const connor = board.role === 'adventurer' ? board.myDone : board.partnerDone;
+  const izzy = board.role === 'adventurer' ? board.partnerDone : board.myDone;
+  return `Connor did ${connor}, Izzy did ${izzy}`;
+}
+
+export function lastWeekLine(board: Pick<ChoreBoard, 'role' | 'lastWeek'>): string | null {
+  const { total, myDone, partnerDone, cleared } = board.lastWeek;
+  if (total <= 0) return null;
+  const connor = board.role === 'adventurer' ? myDone : partnerDone;
+  const izzy = board.role === 'adventurer' ? partnerDone : myDone;
+  return `Last week: Connor ${connor}, Izzy ${izzy}${cleared ? ', board cleared' : ' · a fresh start this week'}`;
+}
+
+export type CompleteResult = {
+  xpAwarded: number; bonusXp: number; roomXp: number; tagXp: number; roomCleared: string | null; tagTeam: boolean;
+  cleared: boolean; already: boolean;
+};
 
 export function parseComplete(raw: unknown): CompleteResult | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   if (r.ok !== true) return null;
-  return { xpAwarded: num(r.xp_awarded), bonusXp: num(r.bonus_xp), cleared: r.cleared === true, already: r.already === true };
+  return {
+    xpAwarded: num(r.xp_awarded), bonusXp: num(r.bonus_xp), roomXp: num(r.room_xp), tagXp: num(r.tag_xp),
+    roomCleared: typeof r.room_cleared === 'string' ? r.room_cleared : null,
+    tagTeam: r.tag_team === true, cleared: r.cleared === true, already: r.already === true,
+  };
 }
 
 export function completeMessage(result: CompleteResult): string {
   if (result.already) return 'That one was already finished.';
-  const base = `+${result.xpAwarded} XP`;
-  if (result.bonusXp > 0) return `${base}, and +${result.bonusXp} XP for clearing the whole board!`;
-  if (result.cleared) return `${base}. The board is cleared!`;
-  return base;
+  const parts = [`+${result.xpAwarded} XP`];
+  if (result.roomXp > 0 && result.roomCleared) parts.push(`+${result.roomXp} XP room cleared: ${result.roomCleared}`);
+  if (result.tagXp > 0) parts.push(`+${result.tagXp} XP tag team`);
+  if (result.bonusXp > 0) parts.push(`+${result.bonusXp} XP for clearing the whole board!`);
+  else if (result.cleared) parts.push('the board is cleared!');
+  return parts.join(', ');
+}
+
+/** What the sparkle should celebrate for a finished chore. */
+export type BurstLevel = 'sparkle' | 'room' | 'board';
+export function burstLevel(result: CompleteResult): BurstLevel | null {
+  if (result.already) return null;
+  if (result.cleared) return 'board';
+  if (result.roomCleared) return 'room';
+  return 'sparkle';
+}
+
+export function undoMessage(reversedXp: number): string {
+  return reversedXp > 0 ? `Undone. ${reversedXp} XP taken back from that chore.` : 'Undone.';
 }
