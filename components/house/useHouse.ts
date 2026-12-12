@@ -41,6 +41,18 @@ export function useHouse() {
     }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  // Chores finished or undone on the chore board change her tokens, so re-read whenever she comes back to the house.
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === 'visible') void load(); };
+    window.addEventListener('focus', refresh);
+    window.addEventListener('pageshow', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('pageshow', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [load]);
 
   const run = useCallback(async (rpc: string, args: Record<string, unknown>, ok?: string): Promise<boolean> => {
     setBusy(true); setNotice('');

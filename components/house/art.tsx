@@ -80,7 +80,7 @@ export function ItemArt({ itemKey, w = 1, h = 1, className, style }: { itemKey: 
 
 /** Wallpapers and floors are CSS backgrounds; lights tint the room. Defaults keep an empty room soft, not blank. */
 export const WALLPAPER: Record<string, string> = {
-  default: 'linear-gradient(180deg, #3a3150, #2e2742)',
+  default: 'linear-gradient(180deg, #fff6e8, #f8e8d2)',
   wall_cream: 'linear-gradient(180deg, #fff6e6, #f3e3c8)',
   wall_blush: 'repeating-linear-gradient(90deg, #ffd9e8 0 8px, #ffeaf2 8px 16px)',
   wall_sage: 'radial-gradient(circle at 25% 40%, #c9e7cf 2px, transparent 3px) 0 0/14px 14px, #e3f3e3',
@@ -90,7 +90,7 @@ export const WALLPAPER: Record<string, string> = {
   wall_iridescent: 'linear-gradient(120deg, #ffe1f0, #e1f0ff, #e9ffe9, #fff2d9)',
 };
 export const FLOOR: Record<string, string> = {
-  default: 'linear-gradient(180deg, #4a3f5e, #3d3450)',
+  default: 'repeating-linear-gradient(90deg, #e6c49a 0 22px, #dcb588 22px 23px)',
   floor_oak: 'repeating-linear-gradient(90deg, #c8955f 0 22px, #b98451 22px 23px)',
   floor_tile: 'conic-gradient(#f4f1ea 25%, #d9d3e6 0 50%, #f4f1ea 0 75%, #d9d3e6 0) 0 0/24px 24px',
   floor_herring: 'repeating-linear-gradient(45deg, #b07a4b 0 10px, #c48d5a 10px 20px)',
