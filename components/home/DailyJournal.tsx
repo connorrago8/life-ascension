@@ -6,7 +6,7 @@ import { gameDayParts } from '../../lib/questStreak';
 import { JournalComposer } from '../journal/JournalComposer';
 import { JournalDiary } from '../journal/JournalDiary';
 import { JournalRecap } from '../journal/JournalRecap';
-import { JournalReview } from '../journal/JournalReview';
+import { JournalSuggestions } from '../journal/JournalSuggestions';
 import { useJournalDiary } from '../journal/useJournalDiary';
 import { useJournalPartner } from '../journal/useJournalPartner';
 
@@ -14,7 +14,7 @@ type Tab = 'write' | 'today' | 'diary';
 const TABS: [Tab, string][] = [['write', 'Write'], ['today', 'Today'], ['diary', 'Diary']];
 
 /** Home journal card: write an entry, see today's recap, browse the private diary. */
-export function DailyJournal({ name, onComplete, preview = false }: { name: string; onComplete?: () => void; preview?: boolean }) {
+export function DailyJournal({ name, onComplete, preview = false, accent = 'cyan' }: { name: string; onComplete?: () => void; preview?: boolean; accent?: 'cyan' | 'magenta' }) {
   const [tab, setTab] = useState<Tab>('write');
   const [target, setTarget] = useState<{ id: string; text: string } | null>(null);
   const diary = useJournalDiary(!preview);
@@ -30,8 +30,8 @@ export function DailyJournal({ name, onComplete, preview = false }: { name: stri
     <div role="tabpanel" id={`jd-panel-${tab}`} aria-labelledby={`jd-tab-${tab}`} className="jd-panel">
       {tab === 'write' && (target
         ? <>
-            <p className="jd-saved" role="status">Entry saved privately.</p>
-            <JournalReview key={target.id} entryId={target.id} text={target.text} today={today} partner={partner}
+            <p className="jd-saved" role="status">Entry saved privately. Tap a card to confirm it, or skip it.</p>
+            <JournalSuggestions key={target.id} entryId={target.id} text={target.text} today={today} partner={partner} accent={accent}
               onApplied={() => { void diary.reload(); onComplete?.(); }} onClose={() => { setTarget(null); void diary.reload(); }} />
           </>
         : <JournalComposer name={name} preview={preview} onSaved={entry => { setTarget(entry); void diary.reload(); }} />)}

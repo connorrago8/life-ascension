@@ -32,7 +32,7 @@ export function JournalComposer({ name, preview, onSaved }: {
       <textarea rows={4} maxLength={4000} value={text} placeholder="Today I…" disabled={busy} onChange={e => { setText(e.target.value); setMessage(''); }} />
     </label>
     <p className="muted daily-journal-note">Saved privately. Only you can read your entries. Nothing completes or gets created until you confirm.</p>
-    <button type="button" className="btn daily-journal-review" disabled={busy || !text.trim()} onClick={() => void save()}>{busy ? 'Saving…' : 'Save & review →'}</button>
+    <button type="button" className="btn daily-journal-review" disabled={busy || !text.trim()} onClick={() => void save()}>{busy ? 'Saving…' : 'Save entry →'}</button>
     {message && <p role="status" className="message">{message}</p>}
   </div>;
 }

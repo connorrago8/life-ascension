@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { DailyJournal } from '../../../../components/home/DailyJournal';
+import { PlanReminders, PlansCard } from '../../../../components/plans/Plans';
 import { CompanionHero } from '../../../../components/companion/CompanionHero';
 import { useCompanionWardrobe } from '../../../../components/companion/CompanionWardrobe';
 import { HeartsMeter } from '../../../../components/couple/HeartsMeter';
@@ -89,6 +90,7 @@ export default function CompanionModeHome() {
           )}
         </div>
       </section>
+      <PlanReminders accent="magenta" onXp={() => void reload()} />
       <SundayRecapCard viewer="companion" />
       {receipt && <p className="message" role="status">{receipt}</p>}
       <Link className="btn companion-create" href="/log">Log activity</Link>
@@ -107,7 +109,8 @@ export default function CompanionModeHome() {
       {banner.length > 0 && (
         <p className="companion-fanfare" role="status">New gear unlocked: {banner.join(', ')}.</p>
       )}
-      <DailyJournal name={name} onComplete={() => void reload()} />
+      <DailyJournal name={name} accent="magenta" onComplete={() => void reload()} />
+      <PlansCard accent="magenta" />
       {showTutorial && board && (
         <IzzyStoryTutorial
           userId={board.userId}

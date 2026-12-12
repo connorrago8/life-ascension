@@ -16,6 +16,7 @@ import { QuestScheduleBanner } from '../../components/ascension/QuestScheduleBan
 import { FinanceBriefing } from '../../components/ascension/FinanceBriefing';
 import { SundayRecapCard } from '../../components/couple/SundayRecapCard';
 import { DailyJournal } from '../../components/home/DailyJournal';
+import { PlanReminders, PlansCard } from '../../components/plans/Plans';
 import { ReturnBanner } from '../../components/home/ReturnBanner';
 import { useCompanionRole } from '../../components/useCompanionRole';
 import { usePersonalSetup } from '../../components/usePersonalSetup';
@@ -136,6 +137,7 @@ function AdventurerHome() {
     <main className="wrap home-hub">
       {state.preview && <p className="preview-banner" role="status">Layout preview. Sign in to load your adventurer.</p>}
       <ReturnBanner />
+      <PlanReminders accent="cyan" preview={state.preview} onXp={() => void load()} />
       <header className="hub-header">
         <div className="eyebrow">LIFE ASCENSION</div>
         <h1 className="hub-name">{state.name}</h1>
@@ -164,6 +166,7 @@ function AdventurerHome() {
       <SundayRecapCard viewer="owner" />
       {personal === true && <FinanceBriefing companion={false} />}
       <DailyJournal name={state.name} preview={state.preview} onComplete={() => void load()} />
+      <PlansCard accent="cyan" preview={state.preview} />
     </main>
   );
 }
