@@ -133,3 +133,11 @@ Connor re-approved production ("Go for prod I trust you", "Whatever you need").
 - Rollback: Vercel promote `dpl_3JNbi7rZkrcFYRiUwpEZCUBcF8NS`; private data backup on the box.
 - Izzy has no production account yet; she signs up on production.
 - "Fix a wrong accomplishment" remains spec only (see above).
+
+## Update 2026-12-11 ~7:00 PM CT (Oura sleep sync, TEST only)
+
+- Branch `grok/oura-sleep-sync-20261211`, draft PR into main. See `docs/oura-sleep-sync.md`.
+- TEST migration applied: `oura_sleep_sync_202612110030` (file `202612110030_oura_sleep_sync.sql`).
+- Verified on TEST: SQL smoke (rolled back), and the real app (local Next.js against TEST, synthetic
+  Oura fixture) for Connect, auto sync, Sync now, Health receipt, Disconnect, Izzy isolation.
+- Production untouched. Prod needs the Oura app, env vars, the migration and an opt-in mode flip.
