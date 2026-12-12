@@ -14,6 +14,7 @@ import { healthGameDay, healthRecordWindow, lightsOutWeekLabel, rollingLightsOut
 import { BLANK_MEAL, mealIsLogged, type MealFlags } from '../../lib/ascension/meals';
 import { supabase } from '../../lib/supabase';
 import { useCompanionRole } from '../useCompanionRole';
+import { ConnectorStatus } from './ConnectorStatus';
 import { NutritionDiary } from './NutritionDiary';
 
 type FlagKey = keyof MealFlags;
@@ -66,7 +67,7 @@ export function HealthPanel({ followUps }: { followUps?: ReactNode }) {
       client.from('health_lights_out').select('game_day').eq('owner_id', auth.user.id),
       client.from('health_meals').select('game_day,balanced,protein,produce,delivery').eq('owner_id', auth.user.id).eq('game_day', night).maybeSingle(),
       client.from('health_notes').select('sleep_note,recovery_note').eq('owner_id', auth.user.id).eq('game_day', night).maybeSingle(),
-      client.from('health_sleep_ingest').select('credited,source_name').eq('owner_id', auth.user.id).eq('game_day', night).maybeSingle(),
+      client.from('health_sleep_ingest').select('credited,source,source_name').eq('owner_id', auth.user.id).eq('game_day', night).maybeSingle(),
       client.from('health_nutrition_days').select('energy_kcal,protein_g,carbs_g,fat_g,read_status').eq('owner_id', auth.user.id).eq('game_day', night).maybeSingle(),
       client.from('health_sleep_ingest').select('game_day,credited').eq('owner_id', auth.user.id).in('game_day', windowDays),
     ]);
@@ -78,8 +79,8 @@ export function HealthPanel({ followUps }: { followUps?: ReactNode }) {
       .map((row) => row as { game_day: string; credited?: boolean })
       .filter((row) => row.credited === false && !recordedSet.has(String(row.game_day)))
       .map((row) => String(row.game_day)));
-    const sleep = sleepRows.data as { credited?: boolean; source_name?: string | null } | null;
-    setAutoReceipt(sleep?.credited ? lightsOutReceipt(sleep.source_name) : null);
+    const sleep = sleepRows.data as { credited?: boolean; source?: string | null; source_name?: string | null } | null;
+    setAutoReceipt(sleep?.credited ? (sleep.source === 'oura' ? 'Auto from Oura' : lightsOutReceipt(sleep.source_name)) : null);
     setNutrition(nutritionRows.data ? nutritionRows.data as NutritionRow : null);
     const mealRow = meals.data as MealFlags | null;
     setMeal(mealRow ? {
@@ -199,7 +200,8 @@ export function HealthPanel({ followUps }: { followUps?: ReactNode }) {
           </label>
           <button type="button" className="btn" disabled={busy || loggedTonight} onClick={() => { void recordNight(); }}>{loggedTonight ? 'Recorded' : 'Record lights out'}</button>
           {autoReceipt && <p role="status">{autoReceipt}</p>}
-          <p className="muted"><a href="/settings/apple-health">Connect Apple Health</a> to record this from last night's sleep. Manual entry still works. Whichever arrives first is the one that counts.</p>
+          <ConnectorStatus only="oura" onSynced={() => { void load(); }} />
+          <p className="muted"><a href="/settings/connectors">Connect Oura</a> or <a href="/settings/apple-health">Apple Health</a> to record this from last night's sleep. Manual entry still works. Whichever arrives first is the one that counts.</p>
           <section aria-label="Sleep and recovery notes">
             <h3>Sleep and recovery notes</h3>
             <p className="muted">Only you can read these notes.</p>
