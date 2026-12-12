@@ -1,0 +1,21 @@
+/* Core Habits rows. Reuses the board's ascension-section / ascension-row look; only adds tier chips, progress dots and log buttons. */
+html body .ascension-section > .ch-intro { margin: 0; padding: 0 0 10px; white-space: normal; overflow: visible; text-overflow: clip; display: block; }
+.ch-section .message { margin: 0 12px 8px; }
+.ch-tierup { color: var(--la-cyan, #00f0ff); border: 1px solid color-mix(in srgb, var(--la-cyan, #00f0ff) 45%, transparent); border-radius: 12px; padding: 10px 12px; background: rgba(0, 240, 255, 0.08); }
+.ch-row { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.ch-main { display: grid; gap: 2px; min-width: 0; }
+.ch-tier { display: inline-block !important; margin-left: 6px; padding: 1px 8px; border-radius: 9999px; border: 1px solid color-mix(in srgb, var(--la-cyan, #00f0ff) 45%, transparent); color: var(--la-cyan, #00f0ff); font-family: var(--la-mono, ui-monospace, monospace); font-size: 11px; font-weight: 500; letter-spacing: 0.04em; vertical-align: middle; }
+.ch-dots { display: flex !important; align-items: center; gap: 6px; margin-top: 4px; }
+.ch-dots i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--la-ash, #62666d); background: transparent; display: inline-block; }
+.ch-dots i.on { background: var(--la-cyan, #00f0ff); border-color: var(--la-cyan, #00f0ff); box-shadow: 0 0 8px -2px var(--la-cyan, #00f0ff); }
+.ch-dots small { display: inline !important; margin-left: 4px; font-family: var(--la-mono, ui-monospace, monospace); font-size: 11px; color: var(--la-fog, #8a8f98); }
+.ch-today, .ch-pending { font-size: 12px; color: var(--la-cyan, #00f0ff); }
+.ch-pending { color: var(--la-gold, #c9a227); }
+.ch-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ch-chip { flex: 1 1 0; min-width: 76px; min-height: 44px; font-size: 13px; }
+.ch-ladder { font-size: 12px; }
+.ch-ladder > summary { min-height: 36px; font-family: var(--la-mono, ui-monospace, monospace); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--la-fog, #8a8f98); cursor: pointer; display: flex; align-items: center; }
+.ch-ladder ol { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--la-fog, #8a8f98); }
+.ch-ladder li.now { color: var(--la-paper, #fff); font-weight: 600; }
+.ch-ladder li.done { color: var(--la-cyan, #00f0ff); }
+.ch-ladder p { margin: 6px 0 0; }

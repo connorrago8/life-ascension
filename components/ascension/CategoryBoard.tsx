@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { prioritizeQuests, type BoardStatus } from '../../lib/ascension/board';
 import { buildCategoryRows, confirmedRowToken, dropConfirmedRows, mergeCategoryInstances, type CategoryInstanceInput } from '../../lib/ascension/boardRows';
@@ -56,7 +56,7 @@ function dueLabel(row: Row, today: string): string {
   return `Upcoming · ${due}`;
 }
 
-export function CategoryBoard({ only, limit = 2, quietDaysTest = false, hidePayday = false }: { only?: QuestCategoryId; limit?: number | null; quietDaysTest?: boolean; hidePayday?: boolean }) {
+export function CategoryBoard({ only, limit = 2, quietDaysTest = false, hidePayday = false, afterCategories }: { only?: QuestCategoryId; limit?: number | null; quietDaysTest?: boolean; hidePayday?: boolean; afterCategories?: ReactNode }) {
   const role = useCompanionRole();
   const personal = usePersonalSetup();
   // Lights Out, payday checks and payment sync are Connor's personal setup. Clean accounts skip them.
@@ -425,6 +425,7 @@ export function CategoryBoard({ only, limit = 2, quietDaysTest = false, hidePayd
           </details>
         );
       })}
+      {loaded && afterCategories}
       {loaded && (
       <details className="ascension-section" data-accent="muted">
         <summary>Missed ({missed.length})</summary>
