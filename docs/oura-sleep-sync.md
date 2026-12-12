@@ -80,7 +80,7 @@ Example: `update private.oura_sleep_config set lights_out_deadline = '23:30';`
 - Background sync with no app open (cron or Oura webhooks). Needs a service-role path, which is
   allowed only on Production by design.
 
-## Steps and activity (added with 202612110040_activity_sync.sql)
+## Steps and activity (added with 202612110050_activity_sync.sql)
 Every Oura sync also reads **daily_activity** (steps, active calories, activity score, moderate and
 vigorous minutes) and, if allowed, **workout**. It runs after the sleep step and is best effort: an
 activity error is shown in the sync result and never fails the sleep sync.
@@ -116,5 +116,5 @@ Account settings and the More page both list Connected apps (/settings/connector
 Health sleep tab under the Oura sync card.
 
 ## Rollback of activity
-`supabase/rollbacks/202612110040_activity_sync_down.sql` restores lifetime_xp_total and the couple recap, then drops the
+`supabase/rollbacks/202612110050_activity_sync_down.sql` restores lifetime_xp_total and the couple recap, then drops the
 activity tables. It deletes activity_days and activity_awards, so activity XP earned is removed.

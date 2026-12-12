@@ -99,8 +99,8 @@ test('a sleep failure skips activity entirely', async () => {
 });
 
 test('migration is additive, tunable, RLS-protected and has a down file', () => {
-  const up = read('supabase/migrations/202612110040_activity_sync.sql');
-  const down = read('supabase/rollbacks/202612110040_activity_sync_down.sql');
+  const up = read('supabase/migrations/202612110050_activity_sync.sql');
+  const down = read('supabase/rollbacks/202612110050_activity_sync_down.sql');
   assert.doesNotMatch(up, /drop\s+(table|column)/i);
   assert.match(up, /private\.activity_config/);
   assert.match(up, /step_goal[^\n]*8000/i);
