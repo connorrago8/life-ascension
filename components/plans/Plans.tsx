@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import './plans.css';
 import { gameDayParts } from '../../lib/questStreak';
 import { addPlans, announcePlansChanged, cancelPlan, markPlan, planDayLabel, timeLabel, type Plan } from '../../lib/plans/api';
@@ -28,36 +28,52 @@ function PlanRow({ plan, today, partnerName, onMark, onCancel, busy }: {
   </li>;
 }
 
-/** Survives the page reloading its own data after XP changes, so the toast stays visible for a moment. */
-let lastToast: { text: string; at: number } | null = null;
+/** How long the confirmation stays after "Did it" or "Skipped". */
+export const PLAN_TOAST_MS = 6000;
 
 /** Top-of-Home reminder: today's plans, and earlier plans still waiting for "Did it" or "Skipped". */
 export function PlanReminders({ accent, onXp, preview = false }: { accent: Accent; onXp?: () => void; preview?: boolean }) {
   const { state } = usePlans(!preview);
   const partnerName = useJournalPartner(!preview).name ?? 'your partner';
   const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessageState] = useState(() => (lastToast && Date.now() - lastToast.at < 8000 ? lastToast.text : ''));
-  const setMessage = (text: string) => { lastToast = text ? { text, at: Date.now() } : null; setMessageState(text); };
+  const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
+  /** Plans marked during this visit stay listed with their result, so the card never vanishes under the tap. */
+  const [justMarked, setJustMarked] = useState<Record<string, { status: 'done' | 'skipped'; xp: number }>>({});
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   if (!state) return null;
-  const due = state.plans.filter(p => p.date <= state.today && !p.mark);
-  if (!due.length) return null;
+  const due = state.plans.filter(p => p.date <= state.today && (!p.mark || justMarked[p.id]));
+  if (!due.length && !toast) return null;
+  function show(text: string) {
+    setToast(prev => ({ text, id: (prev?.id ?? 0) + 1 }));
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setToast(null), PLAN_TOAST_MS);
+  }
   async function mark(plan: Plan, status: 'done' | 'skipped') {
-    setBusy(plan.id); setMessage('');
+    setBusy(plan.id);
     const r = await markPlan(plan.id, status);
     setBusy(null);
-    if (!r.ok) { setMessage(r.message.includes('not happened') ? 'You can mark it on the day.' : 'That did not save. Try again.'); return; }
-    setMessage(status === 'done' ? (r.data.xpAwarded ? `+${r.data.xpAwarded} XP. Nice.` : 'Already marked.') : 'Marked skipped. No XP lost.');
+    if (!r.ok) { show(r.message.includes('not happened') ? 'You can mark it on the day.' : 'That did not save. Try again.'); return; }
+    const xp = Math.max(0, r.data.xpAwarded ?? 0);
+    if (r.data.already) show('Already marked.');
+    else if (status === 'done') show(xp ? String.fromCharCode(10003) + ' Did it · +' + xp + ' XP. Nice.' : String.fromCharCode(10003) + ' Did it.');
+    else show('Marked skipped. No XP lost.');
+    setJustMarked(prev => ({ ...prev, [plan.id]: { status: (r.data.status === 'skipped' ? 'skipped' : 'done'), xp } }));
     announcePlansChanged();
-    if (status === 'done') onXp?.();
+    if (status === 'done' && xp) onXp?.();
   }
-  return <section className={`pl-card pl-reminder pl-${accent}`} aria-label="Today's plans" data-testid="plan-reminders">
+  return <section className={'pl-card pl-reminder pl-' + accent} aria-label="Today's plans" data-testid="plan-reminders">
     <p className="pl-kicker"><span aria-hidden="true">⏰</span> Today’s plans</p>
-    <ul className="pl-list">
-      {due.map(p => <PlanRow key={p.id} plan={p} today={state.today} partnerName={partnerName} busy={busy === p.id}
-        onMark={s => void mark(p, s)} />)}
-    </ul>
+    {toast && <p key={toast.id} className="pl-toast pl-toast-pop" role="status" aria-live="polite" data-testid="plan-toast">{toast.text}</p>}
+    {due.length > 0 && <ul className="pl-list">
+      {due.map(p => {
+        const local = justMarked[p.id];
+        const plan = local ? { ...p, mark: local.status, xp: local.xp } : p;
+        return <PlanRow key={p.id} plan={plan} today={state.today} partnerName={partnerName} busy={busy === p.id}
+          onMark={plan.mark ? undefined : s => void mark(p, s)} />;
+      })}
+    </ul>}
     <p className="pl-note">Tap Did it after it happens. Skipping never costs XP.</p>
-    {message && <p className="pl-toast" role="status">{message}</p>}
   </section>;
 }
 

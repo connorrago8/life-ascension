@@ -4,6 +4,7 @@ import { CategoryBoard } from '../../../components/ascension/CategoryBoard';
 import { QuestScheduleBanner } from '../../../components/ascension/QuestScheduleBanner';
 import { SeasonEventCard } from '../../../components/events/SeasonEventCard';
 import { NewQuestForm } from '../../../components/quests/NewQuestForm';
+import { PartnerQuestInbox } from '../../../components/quests/PartnerQuestInbox';
 
 export default function QuestsPage() {
   return (
@@ -12,6 +13,7 @@ export default function QuestsPage() {
         <SeasonEventCard />
         <QuestScheduleBanner />
         <NewQuestForm />
+        <PartnerQuestInbox accent="cyan" />
         <CategoryBoard quietDaysTest={quietDaysTestEnabled() || quietDaysHostedTestEnabled()} />
       </main>
     </Suspense>

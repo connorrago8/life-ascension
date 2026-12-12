@@ -1,4 +1,5 @@
 'use client';
+import { PartnerQuestInbox } from '../../../../components/quests/PartnerQuestInbox';
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -90,6 +91,7 @@ export default function CompanionModeHome() {
           )}
         </div>
       </section>
+      <PartnerQuestInbox accent="magenta" />
       <PlanReminders accent="magenta" onXp={() => void reload()} />
       <SundayRecapCard viewer="companion" />
       {receipt && <p className="message" role="status">{receipt}</p>}
