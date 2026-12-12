@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { CompanionWardrobe } from '../../../../components/companion/CompanionWardrobe';
+import { LookAndLadder } from '../../../../components/izzy/LookAndLadder';
 import { clearCompanionRoleCache } from '../../../../lib/companionAccess';
 import { supabase } from '../../../../lib/supabase';
 import { useCompanionBoard } from '../useCompanionBoard';
@@ -35,6 +36,7 @@ export default function CompanionCharacterPage() {
       <p><Link href="/create-hero">Refine Appearance</Link></p>
       <p>Edit Appearance. Save Changes or Discard Changes. Changes won't affect your progress.</p>
       <CompanionWardrobe />
+      <LookAndLadder />
       <p className="muted">Gear is cosmetic. Logged activities raise the level. Nothing here is for combat.</p>
       {message && <p className="message" role="status">{message}</p>}
     </main>

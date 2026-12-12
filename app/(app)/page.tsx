@@ -20,6 +20,7 @@ import { ReturnBanner } from '../../components/home/ReturnBanner';
 import { useCompanionRole } from '../../components/useCompanionRole';
 import { usePersonalSetup } from '../../components/usePersonalSetup';
 import CompanionModeHome from './companion/home/page';
+import { ConnectPartnerCard } from '../../components/izzy/ConnectPartnerCard';
 
 type HomeState =
   | { status: 'loading' }
@@ -136,6 +137,7 @@ function AdventurerHome() {
     <main className="wrap home-hub">
       {state.preview && <p className="preview-banner" role="status">Layout preview. Sign in to load your adventurer.</p>}
       <ReturnBanner />
+      <ConnectPartnerCard />
       <header className="hub-header">
         <div className="eyebrow">LIFE ASCENSION</div>
         <h1 className="hub-name">{state.name}</h1>
