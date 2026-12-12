@@ -58,5 +58,5 @@ test('creator reloads the current revision, uses reviewed dropdown options, and 
   assert.match(creator, /clearCreatorGateCache\(\)/);
   assert.match(read('components/CreatorGate.tsx'), /cached\?\.userId !== auth\.user\.id/);
   assert.match(read('app/(app)/companion/character/page.tsx'), /href="\/create-hero"/);
-  assert.match(read('app/(app)/character/page.tsx'), /href="\/create-hero"/);
+  assert.match(read('components/character/CharacterMenu.tsx'), /href="\/create-hero"/);
 });

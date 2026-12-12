@@ -83,8 +83,8 @@ test('Character shows the six approved slots and never grants preview gear as au
     assert.ok(slots.includes("key: '" + slot + "'"), slot);
   }
   for (const old of ['Legs', 'Boots', 'Off hand']) assert.ok(!screen.includes("label: '" + old + "'"), old);
-  assert.match(screen, /LEFT_GEAR_SLOTS/);
-  assert.match(screen, /RIGHT_GEAR_SLOTS/);
+  assert.match(screen, /GEAR_SLOTS/);
+  assert.match(screen, /gearRowView\(/);
   assert.match(screen, /characterGearView\(equipmentMode, appearance, verifiedGear\)/);
   assert.match(screen, /gearView\.source === 'verified'/);
   assert.match(screen, /ownedItemsForSlot\(verifiedGear\?\.ownedItemIds, key\)/);

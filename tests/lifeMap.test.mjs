@@ -23,7 +23,7 @@ test('an empty Life Map stays unset and private', () => {
   assert.ok(page.includes("rpc('life_map_save'"));
   assert.ok(page.includes('Every explicit Save adds a dated snapshot.'));
   assert.match(read('app/(app)/more/page.tsx'), /href: '\/life-map'/);
-  assert.match(read('app/(app)/character/page.tsx'), /href="\/life-map"/);
+  assert.match(read('components/character/CharacterMenu.tsx'), /href="\/life-map"/);
   assert.doesNotMatch(read('app/(app)/companion/page.tsx'), /life-map|Life Map/);
   assert.doesNotMatch(read('components/companion/IzzyProfileCard.tsx'), /life-map|Life Map/);
   assert.doesNotMatch(read('supabase/migrations/202612070010_life_map.sql'), /insert into public\.life_maps values/i);

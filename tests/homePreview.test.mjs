@@ -374,9 +374,10 @@ test('character equipment slots open available gear choices', () => {
   assert.match(character, /setSelectedSlot/);
   assert.match(character, /PREVIEW_CATALOG\.filter/);
   assert.match(character, /if \(nextEquipped\) equip\(itemId\); else unequip\(itemId\)/);
-  assert.match(character, /aria-expanded=\{selectedSlot === slot\.key\}/);
-  assert.match(character, /role="dialog"/);
-  assert.match(character, /No items for this slot yet/);
+  assert.match(character, /expandedSlot=\{selectedSlot\}/);
+  assert.match(read('components/character/GearRow.tsx'), /aria-expanded=\{expandedSlot === view\.key\}/);
+  assert.match(read('components/character/GearSheet.tsx'), /role="dialog"/);
+  assert.match(read('components/character/GearSheet.tsx'), /No items for this slot yet/);
 });
 
 test('inventory supports equipment-slot filters', () => {

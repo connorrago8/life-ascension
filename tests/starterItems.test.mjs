@@ -68,8 +68,8 @@ test('unequip fallback: removing real gear returns the slot to its Rusty item, n
   assert.equal(hood.starterArmor, true);
   // /character tiles and Home gear line name the Rusty item instead of Empty / Starter clothes.
   const screen = read('components/preview/CharacterScreen.tsx');
-  assert.match(screen, /const itemName = item\?\.name \?\? starter\?\.name \?\? 'Empty';/);
-  assert.match(screen, /starterItemForSlot\(slot\.key\)/);
+  assert.match(screen, /equippedInSlot\(slot\)\?\.name \?\? starterItemForSlot\(slot\.key\)\?\.name/);
+  assert.match(read('lib/character/gearRow.ts'), /itemName: name \?\? 'Empty'/);
   const home = read('app/(app)/page.tsx');
   assert.match(home, /homeCharacterModel\(/);
   assert.doesNotMatch(home, /Starter clothes/);
