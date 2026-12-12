@@ -245,6 +245,7 @@ export default function CompanionPage() {
       {connected && <nav className="together-tabs" aria-label="Together sections">
         {HUB_TABS.map((tab) => <button key={tab} type="button" aria-pressed={hubTab === tab} onClick={() => setHubTab(tab)}>{tab}{tab === 'Quests' && activeQuests.length > 0 ? ` (${activeQuests.length})` : ''}</button>)}
       </nav>}
+      {connected && <Link className="btn ghost" style={{ display: "block", textAlign: "center", margin: "10px 0" }} href="/chores">Chore board · this week</Link>}
       {message && <p className="message" role="status">{message}</p>}
       {!ready && <p>Loading…</p>}
       {ready && !signedIn && (

@@ -35,6 +35,12 @@ export default function MorePage() {
     <main className="wrap more-page">
       <p className="eyebrow">SETTINGS</p>
       <h1>More</h1>
+      <section aria-label="Home">
+        <h2>Home</h2>
+        <nav className="more-list" aria-label="Home">
+          <Link href="/chores"><strong>Chore board</strong><small>This week's shared chores. Claim one, finish it, clear the board together.</small></Link>
+        </nav>
+      </section>
       <section aria-label="My Space">
         <h2>My Space</h2>
         <nav className="more-list" aria-label="My Space">
