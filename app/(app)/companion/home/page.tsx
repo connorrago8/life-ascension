@@ -15,6 +15,7 @@ import { levelProgress } from '../../../../lib/level';
 import { gameDayParts } from '../../../../lib/questStreak';
 import { supabase } from '../../../../lib/supabase';
 import { useCompanionBoard } from '../useCompanionBoard';
+import { CatCarrierCard } from '../../../../components/cat/CatCarrierCard';
 
 export default function CompanionModeHome() {
   const { board, ready, message, reload } = useCompanionBoard();
@@ -89,6 +90,7 @@ export default function CompanionModeHome() {
           )}
         </div>
       </section>
+      <CatCarrierCard />
       <SundayRecapCard viewer="companion" />
       {receipt && <p className="message" role="status">{receipt}</p>}
       <Link className="btn companion-create" href="/log">Log activity</Link>
