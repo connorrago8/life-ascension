@@ -20,6 +20,8 @@ import { ReturnBanner } from '../../components/home/ReturnBanner';
 import { useCompanionRole } from '../../components/useCompanionRole';
 import { usePersonalSetup } from '../../components/usePersonalSetup';
 import CompanionModeHome from './companion/home/page';
+import { ConnectPartnerCard } from '../../components/izzy/ConnectPartnerCard';
+import { GiveIzzyCredit } from '../../components/izzy/credits';
 
 type HomeState =
   | { status: 'loading' }
@@ -136,6 +138,7 @@ function AdventurerHome() {
     <main className="wrap home-hub">
       {state.preview && <p className="preview-banner" role="status">Layout preview. Sign in to load your adventurer.</p>}
       <ReturnBanner />
+      <ConnectPartnerCard />
       <header className="hub-header">
         <div className="eyebrow">LIFE ASCENSION</div>
         <h1 className="hub-name">{state.name}</h1>
@@ -160,6 +163,7 @@ function AdventurerHome() {
         <p className="hub-next">{progress.xpForNext - progress.xpIntoLevel} XP to the next level</p>
         <Link className="btn ghost hub-upgrades" href="/character">View upgrades & unlocks</Link>
       </section>
+      <GiveIzzyCredit />
       <QuestScheduleBanner />
       <SundayRecapCard viewer="owner" />
       {personal === true && <FinanceBriefing companion={false} />}

@@ -23,6 +23,7 @@ import { IzzyProfileCard } from '../../../components/companion/IzzyProfileCard';
 import { IZZY_TUTORIAL_STORAGE_KEY, izzyTutorialAlreadySeen } from '../../../lib/companionAccess';
 
 import { partnerQuestWindow, partnerWindowLabel } from '../../../lib/ascension/partnerWindow';
+import { GiveIzzyCredit } from '../../../components/izzy/credits';
 
 const HUB_TABS = ['Quests', 'Dates', 'Goals', 'More'] as const;
 type HubTab = typeof HUB_TABS[number];
@@ -558,6 +559,7 @@ export default function CompanionPage() {
       )}
       </div>
       <div className="together-more-section" hidden={moreTab !== 'Activity'}>
+      <GiveIzzyCredit partnerName={board?.bond?.partnerName || 'Izzy'} />
       {board?.bond?.status === 'active' && board.bond.role === 'inviter' && (
         <details className="together-disclosure"><summary>Log their activity</summary><section className="panel companion-card">
           <h2>Log their real-life activity</h2>

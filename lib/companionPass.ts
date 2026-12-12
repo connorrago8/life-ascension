@@ -54,12 +54,12 @@ const PASS_TIER_ROWS: readonly Omit<PassTier, 'rarity'>[] = [
   { id: 'cyber-visor', label: 'Spectral Sight', description: 'A cybernetic visor with a cold blue glow.', slot: 'face', unlockLevel: 24, grantKind: 'level' },
   { id: 'trench-coat', label: 'Nightfall Trench', description: 'A long dark coat that moves like a shadow.', slot: 'jacket', unlockLevel: 26, grantKind: 'level' },
   { id: 'neck-tattoo', label: 'Magenta Oath', description: 'A glowing rune tattoo along her neck.', slot: 'tattoo', unlockLevel: 28, grantKind: 'level' },
-  { id: 'nightcat-headset', label: 'Nightcat Headset', description: 'Black cat-ear audio gear with subtle illuminated edges.', slot: 'head', unlockLevel: 30, grantKind: 'level' },
+  { id: 'nightcat-headset', label: 'Nightwave Headset', description: 'Black audio gear with subtle illuminated edges.', slot: 'head', unlockLevel: 30, grantKind: 'level' },
   { id: 'rune-lantern', label: 'Runebearer’s Lantern', description: 'An ancient lantern containing a synthetic flame.', slot: 'back', unlockLevel: 32, grantKind: 'level' },
   { id: 'armored-corset', label: 'Arcsteel Corset', description: 'Reinforced leather armor with elegant metal detailing.', slot: 'top', unlockLevel: 34, grantKind: 'level' },
   { id: 'hand-tattoos', label: 'Spellbound Hands', description: 'Glowing sigils etched across both hands.', slot: 'tattoo', unlockLevel: 36, grantKind: 'level' },
   { id: 'hooded-cloak', label: 'Eclipse Mantle', description: 'A hooded cloak threaded with faint neon light.', slot: 'jacket', unlockLevel: 38, grantKind: 'level' },
-  { id: 'rune-drone', label: 'Wisp Drone', description: 'A floating rune-powered mechanical companion.', slot: 'companion', unlockLevel: 40, grantKind: 'level' },
+  { id: 'rune-drone', label: 'Wisp Drone', description: 'A floating rune-powered drone that glows beside her.', slot: 'companion', unlockLevel: 40, grantKind: 'level' },
 
   // Obsidian Sovereign (L42–L50)
   { id: 'shoulder-pauldron', label: 'Obsidian Guard', description: 'A dark shoulder pauldron with engraved gold details.', slot: 'back', unlockLevel: 42, grantKind: 'level' },

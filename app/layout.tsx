@@ -7,6 +7,7 @@ import './adventurer-dark.css';
 import './polish.css';
 import './quest-workspace.css';
 import './refero.css';
+import './izzy-companion.css';
 
 const inter = Inter({
   subsets: ['latin'],
