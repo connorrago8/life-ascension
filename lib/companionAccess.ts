@@ -30,6 +30,7 @@ export const COMPANION_HIDDEN_ROUTES = [
   '/health',
   '/finance',
   '/specialists',
+  '/golf',
   '/settings/api-keys',
   '/settings/apple-health',
   '/settings/wellness',

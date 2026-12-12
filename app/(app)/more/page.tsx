@@ -14,6 +14,7 @@ const LINKS = [
   { href: '/more/history', label: 'Activity history', note: 'Your logged activities' },
   { href: '/more/rewards', label: 'Reward notes', note: 'A personal note. Nothing here is redeemed.' },
   { href: '/life-map', label: 'Life Map', note: 'Your map and boss fight. Only you can see it.' },
+  { href: '/golf', label: 'Golf mode', note: 'Log rounds and scorecards, season stats, skills and badges' },
   { href: '/quests/manage', label: 'Manage quests', note: 'Edit and archive your own quests' },
   { href: '/quests/journal', label: 'Quest notes', note: 'Notes on your completions' },
   { href: '/more/notifications', label: 'Notifications', note: 'Push, quiet hours, and the evening reminder' },
