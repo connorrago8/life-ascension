@@ -2,8 +2,34 @@
 // No imports from the app so node --test can load this file directly.
 // Never log tokens, Authorization headers, or raw Oura bodies.
 
-export const OURA_AUTHORIZE_URL = 'https://cloud.ouraring.com/oauth/authorize';
-export const OURA_TOKEN_URL = 'https://api.ouraring.com/oauth/token';
+/**
+ * Oura runs two developer portals with two OAuth stacks.
+ * - New portal (developer.ouraring.com, the only one that still creates apps): authorize via the
+ *   documented universal link, tokens via Oura's "moi" authorization server (undocumented, but
+ *   reported by several integrations; the legacy token endpoint rejects new-portal apps with 400/401).
+ * - Legacy portal (cloud.ouraring.com): https://cloud.ouraring.com/oauth/authorize and
+ *   https://api.ouraring.com/oauth/token.
+ * Both can be overridden with OURA_AUTHORIZE_URL / OURA_TOKEN_URL (see lib/oura/server.ts).
+ */
+export const OURA_AUTHORIZE_URL = 'https://developer.ouraring.com/authorize';
+export const OURA_TOKEN_URL = 'https://moi.ouraring.com/oauth/v2/ext/oauth-token';
+export const OURA_LEGACY_AUTHORIZE_URL = 'https://cloud.ouraring.com/oauth/authorize';
+export const OURA_LEGACY_TOKEN_URL = 'https://api.ouraring.com/oauth/token';
+/**
+ * Optional OAuth URL overrides. Only https URLs on an ouraring.com host are accepted, so a bad
+ * value can never send the client secret or a token to another site. Anything else falls back.
+ */
+export function ouraOAuthUrl(value: string | undefined, fallback: string): string {
+  const raw = value?.trim();
+  if (!raw) return fallback;
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== 'https:' || url.username || url.password || !(host === 'ouraring.com' || host.endsWith('.ouraring.com'))) return fallback;
+    return url.origin + url.pathname;
+  } catch { return fallback; }
+}
+
 export const OURA_API_BASE = 'https://api.ouraring.com';
 /** Sleep periods and daily sleep scores both sit under the "daily" scope. */
 export const OURA_SCOPE = 'daily';
@@ -117,26 +143,63 @@ export async function fetchCollection(fetchImpl: FetchLike, access: string, path
   return rows;
 }
 
-/** Exchanges an auth code or a single-use refresh token for new tokens. */
-export async function requestTokens(fetchImpl: FetchLike, form: Record<string, string>): Promise<OuraTokens> {
+export type TokenEndpoints = {
+  /** Tried first. Defaults to the new-portal token endpoint. */
+  tokenUrl?: string;
+  /** Tried once if the first endpoint rejects the request with 400/401. null disables the fallback. */
+  fallbackTokenUrl?: string | null;
+};
+
+/** The other known Oura token endpoint, used as the default fallback. */
+export function otherTokenUrl(tokenUrl: string): string | null {
+  if (tokenUrl === OURA_TOKEN_URL) return OURA_LEGACY_TOKEN_URL;
+  if (tokenUrl === OURA_LEGACY_TOKEN_URL) return OURA_TOKEN_URL;
+  return null;
+}
+
+type TokenAttempt = { ok: true; tokens: OuraTokens } | { ok: false; status: number; error: OuraError };
+
+async function postToken(fetchImpl: FetchLike, url: string, body: string): Promise<TokenAttempt> {
   let res;
   try {
-    res = await fetchImpl(OURA_TOKEN_URL, {
+    res = await fetchImpl(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams(form).toString(),
+      body,
     });
-  } catch { throw new OuraError('source_failed'); }
-  if (res.status === 400 || res.status === 401) throw new OuraError('sign_in_required');
-  if (!res.ok) throw statusError(res.status);
-  const body = await res.json().catch(() => null) as { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown } | null;
-  if (!body || typeof body.access_token !== 'string' || !body.access_token) throw new OuraError('source_failed');
-  const seconds = typeof body.expires_in === 'number' && body.expires_in > 0 ? Math.min(body.expires_in, 90 * 86400) : 86400;
-  return {
-    access: body.access_token,
-    refresh: typeof body.refresh_token === 'string' && body.refresh_token ? body.refresh_token : null,
+  } catch { return { ok: false, status: 0, error: new OuraError('source_failed') }; }
+  if (res.status === 400 || res.status === 401) return { ok: false, status: res.status, error: new OuraError('sign_in_required') };
+  if (!res.ok) return { ok: false, status: res.status, error: statusError(res.status) };
+  const parsed = await res.json().catch(() => null) as { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown } | null;
+  if (!parsed || typeof parsed.access_token !== 'string' || !parsed.access_token) {
+    return { ok: false, status: res.status, error: new OuraError('source_failed') };
+  }
+  const seconds = typeof parsed.expires_in === 'number' && parsed.expires_in > 0 ? Math.min(parsed.expires_in, 90 * 86400) : 86400;
+  return { ok: true, tokens: {
+    access: parsed.access_token,
+    refresh: typeof parsed.refresh_token === 'string' && parsed.refresh_token ? parsed.refresh_token : null,
     expiresAt: new Date(Date.now() + seconds * 1000),
-  };
+  } };
+}
+
+/**
+ * Exchanges an auth code or a single-use refresh token for new tokens.
+ * A 400/401 means the endpoint refused the request (for example the wrong portal's endpoint), so the
+ * other known endpoint is tried once. A success is never retried, so a single-use code or refresh
+ * token is never spent twice. Retrying after a rejection assumes the refusal did not consume it,
+ * which is what the Home Assistant Oura integration relies on for the same fallback.
+ */
+export async function requestTokens(fetchImpl: FetchLike, form: Record<string, string>, endpoints: TokenEndpoints = {}): Promise<OuraTokens> {
+  const primary = endpoints.tokenUrl || OURA_TOKEN_URL;
+  const fallback = endpoints.fallbackTokenUrl === undefined ? otherTokenUrl(primary) : endpoints.fallbackTokenUrl;
+  const body = new URLSearchParams(form).toString();
+  const first = await postToken(fetchImpl, primary, body);
+  if (first.ok) return first.tokens;
+  if (fallback && fallback !== primary && (first.status === 400 || first.status === 401)) {
+    const second = await postToken(fetchImpl, fallback, body);
+    if (second.ok) return second.tokens;
+  }
+  throw first.error;
 }
 
 export type SyncDeps = {

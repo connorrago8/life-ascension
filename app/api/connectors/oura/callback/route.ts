@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
       grant_type: 'authorization_code', code, code_verifier: verifier,
       redirect_uri: env.redirectUri ?? origin + '/api/connectors/oura/callback',
       client_id: env.clientId, client_secret: env.clientSecret,
-    });
+    }, { tokenUrl: env.tokenUrl, fallbackTokenUrl: env.tokenFallbackUrl });
     await saveOuraTokens(session.client, env, session.user.id, tokens);
     await syncOuraForUser(session.client, env, session.user.id);
     return finish('connected');

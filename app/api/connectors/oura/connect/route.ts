@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createHash, randomBytes } from 'node:crypto';
-import { OURA_AUTHORIZE_URL, OURA_SCOPE } from '../../../../../lib/oura/sleep';
+import { OURA_SCOPE } from '../../../../../lib/oura/sleep';
 import { ouraConfigured, readOuraEnv, saveOuraTokens, syncOuraForUser } from '../../../../../lib/oura/server';
 import { requestOrigin } from '../../../../../lib/requestOrigin';
 import { applyPendingCookies, readSessionUser } from '../../../../../lib/supabaseServer';
@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
   const verifier = randomBytes(48).toString('base64url');
   const challenge = createHash('sha256').update(verifier).digest('base64url');
   const redirectUri = env.redirectUri ?? origin + '/api/connectors/oura/callback';
-  const url = new URL(OURA_AUTHORIZE_URL);
+  const url = new URL(env.authorizeUrl);
   url.search = new URLSearchParams({
     response_type: 'code', client_id: env.clientId ?? '', redirect_uri: redirectUri, scope: OURA_SCOPE,
     state, code_challenge: challenge, code_challenge_method: 'S256',

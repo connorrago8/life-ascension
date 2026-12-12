@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  OURA_AUTHORIZE_URL, OURA_TOKEN_URL, ouraOAuthUrl,
   OuraError, fetchCollection, requestTokens, runOuraSync, syntheticOuraResponses,
   type OuraTokens, type SyncOutcome,
 } from './sleep';
@@ -12,6 +13,10 @@ export type OuraEnv = {
   clientId: string | null;
   clientSecret: string | null;
   redirectUri: string | null;
+  authorizeUrl: string;
+  tokenUrl: string;
+  /** undefined = the other known endpoint; null = no fallback. */
+  tokenFallbackUrl: string | null | undefined;
   fixture: boolean;
 };
 
@@ -28,6 +33,12 @@ export function readOuraEnv(env: Record<string, string | undefined> = process.en
     clientId: env.OURA_CLIENT_ID?.trim() || null,
     clientSecret: env.OURA_CLIENT_SECRET?.trim() || null,
     redirectUri: env.OURA_REDIRECT_URI?.trim() || null,
+    authorizeUrl: ouraOAuthUrl(env.OURA_AUTHORIZE_URL, OURA_AUTHORIZE_URL),
+    tokenUrl: ouraOAuthUrl(env.OURA_TOKEN_URL, OURA_TOKEN_URL),
+    // Unset: the other known Oura token endpoint. "off": no fallback. Invalid: treated as unset.
+    tokenFallbackUrl: !env.OURA_TOKEN_FALLBACK_URL?.trim() ? undefined
+      : env.OURA_TOKEN_FALLBACK_URL.trim().toLowerCase() === 'off' ? null
+      : ouraOAuthUrl(env.OURA_TOKEN_FALLBACK_URL, '') || undefined,
     fixture,
   };
 }
@@ -71,7 +82,8 @@ export async function syncOuraForUser(db: SupabaseClient, env: OuraEnv, ownerId:
     async refresh(refreshToken) {
       if (fixtureConnection) return { access: 'fixture-access', refresh: 'fixture-refresh', expiresAt: new Date(Date.now() + 86400_000) };
       if (!env.clientId || !env.clientSecret) throw new OuraError('not_configured');
-      return requestTokens(fetch, { grant_type: 'refresh_token', refresh_token: refreshToken, client_id: env.clientId, client_secret: env.clientSecret });
+      return requestTokens(fetch, { grant_type: 'refresh_token', refresh_token: refreshToken, client_id: env.clientId, client_secret: env.clientSecret },
+        { tokenUrl: env.tokenUrl, fallbackTokenUrl: env.tokenFallbackUrl });
     },
     saveTokens: (tokens) => saveOuraTokens(db, env, ownerId, tokens, fixtureConnection),
     async fetchSleep(access, window) {

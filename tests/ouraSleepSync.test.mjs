@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-  OURA_SCOPE, OuraError, addDays, chicagoInstant, fetchCollection, mergeNights, ouraGameDay,
+  OURA_AUTHORIZE_URL, OURA_LEGACY_TOKEN_URL, OURA_TOKEN_URL, OURA_SCOPE, ouraOAuthUrl, OuraError, addDays, chicagoInstant, fetchCollection, mergeNights, ouraGameDay,
   requestTokens, runOuraSync, syncWindow, syntheticOuraResponses,
 } from '../lib/oura/sleep.ts';
 import { decryptToken, encryptToken, parseTokenKey } from '../lib/oura/tokenCrypto.ts';
+
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const KEY = Buffer.alloc(32, 7);
@@ -59,16 +60,94 @@ test('fetchCollection paginates and maps HTTP errors without leaking the token',
   }
 });
 
-test('requestTokens posts form data and reads the single-use refresh token', async () => {
+const NEW_TOKEN = 'https://moi.ouraring.com/oauth/v2/ext/oauth-token';
+const LEGACY_TOKEN = 'https://api.ouraring.com/oauth/token';
+const okTokens = (tag) => ({ ok: true, status: 200, json: async () => ({ access_token: 'A-' + tag, refresh_token: 'R-' + tag, expires_in: 86400 }) });
+const fail = (status) => ({ ok: false, status, json: async () => ({ error: 'invalid_client' }) });
+
+test('new-portal defaults: developer.ouraring.com authorize and the moi token endpoint', () => {
+  assert.equal(OURA_AUTHORIZE_URL, 'https://developer.ouraring.com/authorize');
+  assert.equal(OURA_TOKEN_URL, NEW_TOKEN);
+  assert.equal(OURA_LEGACY_TOKEN_URL, LEGACY_TOKEN);
+});
+
+test('requestTokens posts form data to the new-portal endpoint and reads the single-use refresh token', async () => {
+  const urls = [];
   const tokens = await requestTokens(async (url, init) => {
-    assert.equal(url, 'https://api.ouraring.com/oauth/token');
+    urls.push(url);
     assert.equal(init.headers['Content-Type'], 'application/x-www-form-urlencoded');
     assert.match(init.body, /grant_type=refresh_token/);
-    return { ok: true, status: 200, json: async () => ({ access_token: 'A2', refresh_token: 'R2', expires_in: 86400 }) };
+    return okTokens('NEW');
   }, { grant_type: 'refresh_token', refresh_token: 'R1' });
-  assert.equal(tokens.access, 'A2');
-  assert.equal(tokens.refresh, 'R2');
-  await assert.rejects(requestTokens(async () => ({ ok: false, status: 400, json: async () => ({}) }), {}), (e) => e.code === 'sign_in_required');
+  assert.deepEqual(urls, [NEW_TOKEN]);
+  assert.equal(tokens.access, 'A-NEW');
+  assert.equal(tokens.refresh, 'R-NEW');
+  await assert.rejects(requestTokens(async () => fail(400), {}), (e) => e.code === 'sign_in_required');
+});
+
+test('refresh falls back to the legacy token endpoint when the new one rejects with 400 or 401', async () => {
+  for (const status of [400, 401]) {
+    const urls = [];
+    const tokens = await requestTokens(async (url, init) => {
+      urls.push(url);
+      assert.match(init.body, /refresh_token=R1/);
+      return url === NEW_TOKEN ? fail(status) : okTokens('LEGACY');
+    }, { grant_type: 'refresh_token', refresh_token: 'R1' });
+    assert.deepEqual(urls, [NEW_TOKEN, LEGACY_TOKEN]);
+    assert.equal(tokens.access, 'A-LEGACY');
+  }
+});
+
+test('code exchange falls back too, and a legacy primary falls back to the new endpoint', async () => {
+  let urls = [];
+  await requestTokens(async (url) => { urls.push(url); return url === NEW_TOKEN ? fail(401) : okTokens('L'); },
+    { grant_type: 'authorization_code', code: 'C' });
+  assert.deepEqual(urls, [NEW_TOKEN, LEGACY_TOKEN]);
+  urls = [];
+  await requestTokens(async (url) => { urls.push(url); return url === LEGACY_TOKEN ? fail(400) : okTokens('N'); },
+    { grant_type: 'refresh_token', refresh_token: 'R1' }, { tokenUrl: LEGACY_TOKEN });
+  assert.deepEqual(urls, [LEGACY_TOKEN, NEW_TOKEN]);
+});
+
+test('no fallback on success, on 429/5xx/network errors, or when disabled', async () => {
+  let urls = [];
+  await requestTokens(async (url) => { urls.push(url); return okTokens('X'); }, {});
+  assert.deepEqual(urls, [NEW_TOKEN]);
+  for (const status of [429, 500, 503]) {
+    urls = [];
+    await assert.rejects(requestTokens(async (url) => { urls.push(url); return fail(status); }, {}));
+    assert.deepEqual(urls, [NEW_TOKEN], 'status ' + status);
+  }
+  urls = [];
+  await assert.rejects(requestTokens(async (url) => { urls.push(url); throw new Error('offline'); }, {}), (e) => e.code === 'source_failed');
+  assert.deepEqual(urls, [NEW_TOKEN]);
+  urls = [];
+  await assert.rejects(requestTokens(async (url) => { urls.push(url); return fail(400); }, {}, { fallbackTokenUrl: null }), (e) => e.code === 'sign_in_required');
+  assert.deepEqual(urls, [NEW_TOKEN]);
+});
+
+test('when both endpoints reject, the first error is reported and nothing is retried further', async () => {
+  const urls = [];
+  await assert.rejects(requestTokens(async (url) => { urls.push(url); return fail(400); }, { grant_type: 'refresh_token', refresh_token: 'R1' }),
+    (e) => e instanceof OuraError && e.code === 'sign_in_required');
+  assert.deepEqual(urls, [NEW_TOKEN, LEGACY_TOKEN]);
+});
+
+test('OAuth URL env overrides accept only https ouraring.com URLs', () => {
+  const dflt = 'https://developer.ouraring.com/authorize';
+  assert.equal(ouraOAuthUrl(undefined, dflt), dflt);
+  assert.equal(ouraOAuthUrl('  ', dflt), dflt);
+  assert.equal(ouraOAuthUrl('https://cloud.ouraring.com/oauth/authorize?x=1#y', dflt), 'https://cloud.ouraring.com/oauth/authorize');
+  assert.equal(ouraOAuthUrl('https://api.ouraring.com/oauth/token', dflt), 'https://api.ouraring.com/oauth/token');
+  for (const bad of ['http://api.ouraring.com/oauth/token', 'https://evil.example/oauth/token', 'https://ouraring.com.evil.example/t', 'https://u:p@api.ouraring.com/t', 'not a url']) {
+    assert.equal(ouraOAuthUrl(bad, dflt), dflt, bad);
+  }
+  const src = read('lib/oura/server.ts');
+  assert.match(src, /authorizeUrl: ouraOAuthUrl\(env\.OURA_AUTHORIZE_URL, OURA_AUTHORIZE_URL\)/);
+  assert.match(src, /tokenUrl: ouraOAuthUrl\(env\.OURA_TOKEN_URL, OURA_TOKEN_URL\)/);
+  assert.match(src, /OURA_TOKEN_FALLBACK_URL\.trim\(\)\.toLowerCase\(\) === 'off' \? null/);
+  assert.match(read('app/api/connectors/oura/connect/route.ts'), /new URL\(env\.authorizeUrl\)/);
+  assert.match(read('app/api/connectors/oura/callback/route.ts'), /tokenUrl: env\.tokenUrl/);
 });
 
 function deps(overrides = {}) {
