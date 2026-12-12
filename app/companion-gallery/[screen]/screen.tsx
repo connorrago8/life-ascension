@@ -138,7 +138,7 @@ export function GalleryScreen({ screen, completedOpen }: { screen: 'home' | 'que
                   fresh: item.id === 'nightcat-headset',
                 })),
               }}
-              banner={['Nightcat Headset']}
+              banner={['Nightwave Headset']}
               busy={false}
               onWear={() => undefined}
             />

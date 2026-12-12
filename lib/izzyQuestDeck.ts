@@ -3,7 +3,7 @@ export type DeckCard = { id: string; title: string; note: string; suggested: str
 export const IZZY_QUEST_DECK: readonly DeckCard[] = [
   { id: 'D01', title: 'Take out the recycling', note: 'Can you handle this one for us?', suggested: 'Tonight 7:00 PM' },
   { id: 'D02', title: 'Pick a movie for us', note: 'Surprise me with something good.', suggested: 'Friday 6:00 PM' },
-  { id: 'D03', title: 'Bring home our favorite snack', note: 'A little treat would be nice.', suggested: 'Today 7:00 PM' },
+  { id: 'D03', title: 'Bring home our favorite snack', note: 'A little snack run would be nice.', suggested: 'Today 7:00 PM' },
   { id: 'D04', title: 'Water the plants', note: 'Give the plants some love.', suggested: 'Tomorrow 8:00 AM' },
   { id: 'D05', title: 'Put away the clean dishes', note: 'Can you clear the kitchen?', suggested: 'Tonight 8:00 PM' },
   { id: 'D06', title: 'Plan a cozy date at home', note: 'Make it our kind of night.', suggested: 'Saturday 5:00 PM' },

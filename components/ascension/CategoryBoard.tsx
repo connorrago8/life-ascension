@@ -26,6 +26,7 @@ import { usePersonalSetup } from '../usePersonalSetup';
 import { QuietDaysTest } from './QuietDaysTest';
 import { PERSONAL_SECTIONS } from '../../lib/personalSetup';
 import { MysteryCard, RewardRevealDialog, useRewardStates } from '../rewards/IzzyReward';
+import { partnerBadge, withPartnerRows } from '../../lib/ascension/partnerRows';
 
 type Row = {
   key: string;
@@ -40,6 +41,7 @@ type Row = {
   cadence: QuestCadence | null;
   completionPeriod?: string;
   graceUntil?: string;
+  fromPartner?: true;
   availabilityLabel?: string;
   place: 'current' | 'upcoming' | 'missed' | 'history';
 };
@@ -375,7 +377,8 @@ export function CategoryBoard({ only, limit = 2, quietDaysTest = false, hidePayd
         </div>
       )}
       {loaded && categories.map((category) => {
-        const ranked = prioritizeQuests(rows.filter((row) => row.category === category.id && row.place !== 'missed'), today, limit);
+        const inCategory = rows.filter((row) => row.category === category.id && row.place !== 'missed');
+        const ranked = withPartnerRows(prioritizeQuests(inCategory, today, limit), inCategory);
         if (!only && personal === false && PERSONAL_SECTIONS.has(category.id) && ranked.length === 0 && messageCategory !== category.id && !(quietDaysTest && category.id === 'finance')) return null;
         const items = category.id === 'finance' ? ranked.slice(0, 3) : ranked;
         const accent = category.id === 'health' ? 'magenta' : category.id === 'finance' ? 'gold' : category.id === 'companionship' ? 'cyan' : 'muted';
@@ -403,6 +406,7 @@ export function CategoryBoard({ only, limit = 2, quietDaysTest = false, hidePayd
                 <li key={row.key} className="ascension-row">
                   <div>
                     <strong>{row.title}</strong>
+                    {row.fromPartner && <span className="partner-badge" data-testid="from-partner">{partnerBadge(role.mode)}</span>}
                     <span className="muted">{row.kind === 'lights_out' ? 'Syncs from Apple Health' : dueLabel(row, today)}</span>
                   </div>
                   {row.kind === 'payday' && row.due && row.due <= today && (

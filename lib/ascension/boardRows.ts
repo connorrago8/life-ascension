@@ -37,6 +37,8 @@ export type CategoryQuestRow = {
   cadence: QuestCadence;
   place: BoardPlace;
   graceUntil?: string;
+  /** Sent by the linked partner. Always shown on the main board, never capped. */
+  fromPartner?: true;
 };
 
 export function confirmedRowToken(key: string, due: string | null): string {
@@ -89,6 +91,7 @@ export function buildCategoryRows(input: {
         instanceId: original.id, questId: quest.id, couple: false, kind: 'quest',
         category: questCategory({ title: quest.title, domain: quest.domain }), cadence, place,
         graceUntil: window.ends ?? undefined,
+        fromPartner: true,
       });
       continue;
     }

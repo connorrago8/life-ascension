@@ -5,16 +5,16 @@ import { PASS_TIERS, splitCompanionBoard, questGlyph, completedOpenStorageKey } 
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('battle pass uses the dark style track and the tactical Nightcat Headset', () => {
+test('battle pass uses the dark style track and the tactical Nightwave Headset', () => {
   const byId = Object.fromEntries(PASS_TIERS.map((tier) => [tier.id, tier]));
   assert.equal(byId['fingerless-gloves'].unlockLevel, 2);
   assert.equal(byId['fingerless-gloves'].label, 'Nightgrip Gloves');
   assert.equal(byId['fingerless-gloves'].description, 'Fingerless black gloves worn by the city’s wanderers.');
   assert.equal(byId['obsidian-gown'].label, 'Obsidian Empress');
-  assert.equal(byId['nightcat-headset'].description, 'Black cat-ear audio gear with subtle illuminated edges.');
+  assert.equal(byId['nightcat-headset'].description, 'Black audio gear with subtle illuminated edges.');
   assert.equal(byId['leather-jacket'].unlockLevel, 10);
   assert.equal(byId['nightcat-headset'].unlockLevel, 30);
-  assert.equal(byId['nightcat-headset'].label, 'Nightcat Headset');
+  assert.equal(byId['nightcat-headset'].label, 'Nightwave Headset');
   assert.equal(byId['nightcat-headset'].slot, 'head');
   assert.equal(byId['obsidian-gown'].unlockLevel, 50);
   assert.equal(byId['neon-yoga-wrap'].grantKind, 'activity');

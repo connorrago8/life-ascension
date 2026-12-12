@@ -25,7 +25,7 @@ const TITLES = {
     15: 'Silver Thorn',
     20: 'Azure Marked',
     25: 'Neon Drifter',
-    30: 'Nightcat Operative',
+    30: 'Nightwave Operative',
     35: 'Arcsteel Adept',
     40: 'Wisp Arcanist',
     45: 'Obsidian Heiress',

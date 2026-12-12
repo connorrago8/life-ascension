@@ -30,7 +30,7 @@ test('titles show the most recent milestone', () => {
   assert.equal(cosmeticTitle(4, 'izzy'), 'The Unwritten');
   assert.equal(cosmeticTitle(5, 'izzy'), 'Streetborn');
   assert.equal(cosmeticTitle(9, 'izzy'), 'Streetborn');
-  assert.equal(cosmeticTitle(30, 'izzy'), 'Nightcat Operative');
+  assert.equal(cosmeticTitle(30, 'izzy'), 'Nightwave Operative');
   assert.equal(cosmeticTitle(50, 'izzy'), 'Obsidian Sovereign');
   assert.equal(cosmeticTitle(1, 'connor'), 'The Unmarked');
   assert.equal(cosmeticTitle(7, 'connor'), 'Ember Walker');

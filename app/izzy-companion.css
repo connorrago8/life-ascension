@@ -152,6 +152,25 @@
 html body .companion-shell .cq-hero-card { background: linear-gradient(180deg, #1a1626 0%, #15121f 100%); border: 1px solid #2a2440; border-radius: 16px; }
 .companion-shell main.companion-page h1 { letter-spacing: 0.01em; }
 
+/* Round 2: sealed photo toggle, partner badge, credit button, "saw you" notes. */
+.iz-toggle { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 12px; background: #0f0c17; border: 1px dashed rgba(242,193,78,0.45); margin-top: 6px; color: var(--iz-text); }
+.iz-toggle input { width: 20px; height: 20px; margin-top: 2px; accent-color: #f2c14e; }
+.iz-toggle small { display: block; color: var(--iz-mute); font-size: 0.76rem; }
+.partner-badge { display: inline-block; margin: 2px 0; padding: 2px 8px; border-radius: 999px; font: 700 0.68rem/1.4 var(--la-mono, monospace); letter-spacing: 0.06em; color: #ffd6e8; background: rgba(255,126,182,0.16); border: 1px solid rgba(255,126,182,0.45); width: fit-content; }
+.rp-sealed-badge { display: inline-block; margin-right: 8px; padding: 1px 7px; border-radius: 6px; font: 700 0.64rem/1.5 var(--la-mono, monospace); letter-spacing: 0.08em; text-transform: uppercase; color: #2a1a04; background: #f2c14e; }
+.iz-credit { display: grid; gap: 10px; margin: 12px 0; padding: 12px; }
+.iz-credit-cta { min-height: 48px; border-radius: 14px; border: 1px solid rgba(255,126,182,0.55); background: linear-gradient(180deg, #2a1a2e, #1c1220); color: #ffd6e8; font-weight: 800; cursor: pointer; }
+.iz-credit-cta span { color: #f2c14e; margin-right: 6px; }
+.iz-credit-body { display: grid; gap: 8px; }
+.iz-credit .iz-template { background: #0f0c17; border: 1px solid #2a2440; color: #f4eefc; min-height: 44px; border-radius: 12px; font-weight: 600; }
+.iz-credit .iz-input { background: #0f0c17; color: #f4eefc; border: 1px solid #2a2440; border-radius: 10px; min-height: 44px; padding: 0 12px; flex: 1; }
+.iz-credit .iz-btn, .iz-credit .iz-toast { font-weight: 700; }
+.iz-credit .iz-btn { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: #ff8fc0; color: #1a0b14; }
+.iz-credit .iz-toast { margin: 0; padding: 8px 12px; border-radius: 10px; color: #5fe3d0; background: rgba(95,227,208,0.1); }
+.iz-credit .iz-muted { color: #a89fbf; margin: 0; }
+.iz-saw { border-color: rgba(255,126,182,0.45); }
+.iz-quest-list li > span { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
 @media (prefers-reduced-motion: reduce) {
   .iz-hero-sky span, .iz-hero-aura, .iz-reward-chips li[data-kind='mystery'] > span:first-child { animation: none; }
   .iz-xpbar span { transition: none; }

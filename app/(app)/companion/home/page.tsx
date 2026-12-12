@@ -9,6 +9,8 @@ import { HeartsMeter } from '../../../../components/couple/HeartsMeter';
 import { SundayRecapCard } from '../../../../components/couple/SundayRecapCard';
 import { IzzyStoryTutorial } from '../../../../components/companion/IzzyStoryTutorial';
 import { TodaysGames } from '../../../../components/izzy/DailyGames';
+import { ConnorSawYou } from '../../../../components/izzy/credits';
+import { SealedPhotos } from '../../../../components/izzy/SealedPhotos';
 import { SendConnorQuest } from '../../../../components/izzy/SendConnorQuest';
 import { NextRewardCard, StreakCard } from '../../../../components/izzy/RewardPath';
 import { loadDailyStatus, recordDailyPlay, type DailyStatus } from '../../../../components/izzy/dailyClient';
@@ -130,6 +132,8 @@ export default function CompanionModeHome() {
       {banner.length > 0 && <p className="iz-toast iz-fanfare" role="status">✧ New look unlocked: {banner.join(', ')}. <Link href="/character">Try it on</Link></p>}
       {receipt && <p className="iz-toast" role="status">{receipt}</p>}
 
+      <ConnorSawYou partnerName={partnerName} />
+
       <StreakCard streak={daily?.streak ?? 0} checkedIn={(daily?.played ?? []).includes('checkin')} onCheckIn={() => void checkIn()} busy={busy || !daily} />
 
       <SendConnorQuest partnerName={partnerName} onSent={() => void reload()} />
@@ -151,6 +155,8 @@ export default function CompanionModeHome() {
           </ul>
         )}
       </section>
+
+      <SealedPhotos />
 
       <section className="iz-card iz-moments" aria-label="Shared moments">
         <HeartsMeter compact />

@@ -76,6 +76,10 @@ export const STREAK_REWARDS: readonly { days: number; label: string; detail: str
   { days: 30, label: 'Moon Crown frame', detail: 'A silver frame around your portrait.' },
 ];
 
+/** "Give Izzy credit": server copy in _companion_credit_config() (20261211230000). XP is hers only. */
+export const IZZY_CREDIT = { xpPerCredit: 3, dailyCap: 3 } as const;
+export const CREDIT_TEMPLATES: readonly string[] = ['Cooked dinner', 'Went to yoga', 'Cleaned', 'Worked out'];
+
 /** Quick templates for "Send Connor a quest". Uses the existing companion_send_quest RPC. */
 export const SEND_TEMPLATES: readonly { id: string; label: string; glyph: string; title: string; note: string }[] = [
   { id: 'date', label: 'Date night', glyph: '♥', title: 'Plan a date night for us', note: 'Pick the place, I’ll pick the outfit.' },

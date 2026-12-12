@@ -63,9 +63,9 @@ export function useRewardStates(openIds: string[]) {
 /** Generic card for a reward that is not open yet. It is the same for words and for photos. */
 export function MysteryCard() {
   return (
-    <div className="rp-mystery" role="note" aria-label="A surprise from Izzy">
+    <div className="rp-mystery" role="note" aria-label="Sealed reward from Izzy" data-testid="sealed-reward">
       <span className="rp-mystery-icon" aria-hidden="true">🎁</span>
-      <span><strong>A surprise from Izzy</strong><span className="rp-sub">Finish this quest to open it.</span></span>
+      <span><span className="rp-sealed-badge">Sealed reward</span><strong>A surprise from Izzy</strong><span className="rp-sub">Finish this quest to open it.</span></span>
     </div>
   );
 }
