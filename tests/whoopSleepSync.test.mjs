@@ -249,7 +249,7 @@ test('UI: WHOOP row with Connect, Sync now, activity line; Health receipt; More 
   const ui = read('components/ascension/ConnectorStatus.tsx');
   assert.match(ui, /\/api\/connectors\/whoop\/sync/);
   assert.match(ui, /\/api\/connectors\/whoop\/disconnect/);
-  assert.match(ui, /Connect \{row\.label\}/);
+  assert.match(ui, /Connect WHOOP/);
   assert.match(ui, /data-testid="activity-whoop"/);
   assert.match(read('components/ascension/HealthPanel.tsx'), /Auto from WHOOP/);
   assert.match(read('app/(app)/more/page.tsx'), /WHOOP/);
