@@ -80,8 +80,7 @@ function scenario(oldGearPromise, equipPromise = null) {
     parseAuthenticatedGearSnapshot: (value) => value,
     parseCryptProfile: (value) => ({ attributes: value?.attributes ?? null }),
     adventurerName: () => 'Adventurer', loginHref: () => '/login',
-    WELLNESS_READING_COLUMNS: 'reading_date,sleep_hours,steps,source,updated_at',
-    wellnessSnapshot: () => ({ connected: false }),
+    loadWellness: async () => null,
   });
   const equipItem = routeHandler('setItemEquipped', {
     levelForVerifiedXp, canRequestEquip, isSlotUnlocked, slotLockText, SERVER_EQUIPPABLE_ITEMS,

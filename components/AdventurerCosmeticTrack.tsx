@@ -20,11 +20,15 @@ type Props = {
   /** Layout preview only. Wear is not sent to the server. */
   readOnly?: boolean;
   label?: string;
+  /** Controlled wardrobe panel. When set, the parent owns the open/close button. */
+  open?: boolean;
 };
 
-export function AdventurerCosmeticTrack({ level, wornIds = EMPTY_WORN, onWornChange, readOnly = false, label }: Props) {
+export function AdventurerCosmeticTrack({ level, wornIds = EMPTY_WORN, onWornChange, readOnly = false, label, open }: Props) {
   const [busy, setBusy] = useState(false);
-  const [wardrobeOpen, setWardrobeOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const controlled = typeof open === 'boolean';
+  const wardrobeOpen = controlled ? open : ownOpen;
   const [error, setError] = useState('');
   const [levelUp, setLevelUp] = useState<number | null>(null);
   const worn = new Set(wornIds);
@@ -92,15 +96,17 @@ export function AdventurerCosmeticTrack({ level, wornIds = EMPTY_WORN, onWornCha
           onClose={() => setLevelUp(null)}
         />
       )}
-      <button
-        type="button"
-        className="btn ghost"
-        aria-expanded={wardrobeOpen}
-        aria-controls="adventurer-wardrobe-rewards"
-        onClick={() => setWardrobeOpen((open) => !open)}
-      >
-        {wardrobeOpen ? 'Close Wardrobe' : 'Wardrobe'}
-      </button>
+      {!controlled && (
+        <button
+          type="button"
+          className="btn ghost"
+          aria-expanded={wardrobeOpen}
+          aria-controls="adventurer-wardrobe-rewards"
+          onClick={() => setOwnOpen((current) => !current)}
+        >
+          {wardrobeOpen ? 'Close Wardrobe' : 'Wardrobe'}
+        </button>
+      )}
       {wardrobeOpen && (
         <div id="adventurer-wardrobe-rewards">
           <h2 className="cq-section">Currently worn</h2>

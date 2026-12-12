@@ -1,45 +1,28 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { PREVIEW_CATALOG, catalogItem } from '../../lib/preview/catalog';
 import { homeCharacterModel } from '../../lib/preview/characterRender';
 import { characterGearView, type AuthenticatedGearSnapshot, type CharacterEquipmentMode } from '../../lib/preview/characterGearView';
 import { effectsForItems, formatGearEffects } from '../../lib/preview/equipmentEffects';
 import { levelTitle, SAMPLE_PROGRESSION } from '../../lib/preview/progression';
-import {
-  LEFT_GEAR_SLOTS,
-  RIGHT_GEAR_SLOTS,
-  gearSlot,
-  gearSlotForRendererSlot,
-  isSlotUnlocked,
-  ownedItemsForSlot,
-  slotLockText,
-  type GearSlot,
-  type GearSlotKey,
-} from '../../lib/gearSlots';
+import { GEAR_SLOTS, gearSlot, gearSlotForRendererSlot, isSlotUnlocked, ownedItemsForSlot, type GearSlot, type GearSlotKey } from '../../lib/gearSlots';
+import { gearRowView } from '../../lib/character/gearRow';
+import { GearRow } from '../character/GearRow';
+import { GearSheet, type SheetItem } from '../character/GearSheet';
 import { HomeCharacter } from './HomeCharacter';
 import { starterItemForSlot } from '../../lib/starterLook';
 import { usePreviewAppearance } from './usePreviewAppearance';
-
-type SheetItem = { id: string; name: string; boosts: string; equipped: boolean };
-
-function LockIcon() {
-  return (
-    <svg className="character-slot-lock" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
-      <path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" />
-    </svg>
-  );
-}
 
 function boostsFor(id: string): string {
   return formatGearEffects(effectsForItems([id])) || 'No stat boosts';
 }
 
 /**
- * Character equipment. Preview mode equips local sample gear. Verified mode lists
+ * Character avatar and equipment. Preview mode equips local sample gear. Verified mode lists
  * only server-owned items and every change goes through onEquipItem, which calls
  * the owner-checked, level-gated server RPC; this component never grants items.
+ * `renderHero` lets the Character route wrap the avatar in its hero header.
  */
 export function CharacterScreen({
   displayName,
@@ -49,6 +32,7 @@ export function CharacterScreen({
   playerLevel,
   onEquipItem,
   armorBusy = false,
+  renderHero,
 }: {
   displayName?: string;
   hideSampleStats?: boolean;
@@ -58,6 +42,7 @@ export function CharacterScreen({
   playerLevel?: number | null;
   onEquipItem?: (slot: GearSlotKey, itemId: string, equip: boolean) => void;
   armorBusy?: boolean;
+  renderHero?: (avatar: ReactNode) => ReactNode;
 } = {}) {
   const { appearance, equipmentIds, equip, unequip } = usePreviewAppearance();
   const gearView = characterGearView(equipmentMode, appearance, verifiedGear);
@@ -68,7 +53,6 @@ export function CharacterScreen({
   const serverEquip = gearView.source === 'verified' && Boolean(verifiedGear) && Boolean(onEquipItem);
   const interactive = gearView.canChange || serverEquip;
   const [selectedSlot, setSelectedSlot] = useState<GearSlotKey | null>(null);
-  const sheetRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLButtonElement | null>(null);
 
   const closeSheet = useCallback(() => {
@@ -76,24 +60,6 @@ export function CharacterScreen({
     const target = returnFocusRef.current;
     if (target) window.requestAnimationFrame(() => target.focus());
   }, []);
-
-  useEffect(() => {
-    if (!selectedSlot) return;
-    const sheet = sheetRef.current;
-    sheet?.querySelector<HTMLElement>('button:not([disabled])')?.focus();
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') { event.preventDefault(); closeSheet(); return; }
-      if (event.key !== 'Tab' || !sheet) return;
-      const focusable = Array.from(sheet.querySelectorAll<HTMLElement>('button:not([disabled])'));
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    }
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [selectedSlot, closeSheet]);
 
   function equippedInSlot(slot: GearSlot) {
     if (!slot.rendererSlot) return null;
@@ -124,64 +90,41 @@ export function CharacterScreen({
     closeSheet();
   }
 
-  function slotTile(slot: GearSlot) {
-    const item = equippedInSlot(slot);
-    const unlocked = isSlotUnlocked(level, slot.key);
-    // An empty Weapon/Armor slot wears its default Rusty item (0 stats), never "Empty".
-    const starter = item ? null : starterItemForSlot(slot.key);
-    const itemName = item?.name ?? starter?.name ?? 'Empty';
-    const shown = Boolean(item || starter);
-    if (!unlocked) {
-      return (
-        <div key={slot.key} className="character-gear-slot character-slot-locked" role="group"
-          aria-label={`${slot.label}: locked. ${slotLockText(slot.key)}`} data-slot={slot.key}>
-          <span className="character-slot-label">{slot.label}</span>
-          <span className="character-slot-item character-slot-lock-line"><LockIcon /> {slotLockText(slot.key)}</span>
-        </div>
-      );
-    }
-    if (!interactive) {
-      return (
-        <div key={slot.key} className="character-gear-slot character-slot-readonly" role="group"
-          aria-label={`${slot.label}: ${itemName}`} data-slot={slot.key}>
-          <span className="character-slot-label">{slot.label}</span>
-          <span className={shown ? 'character-slot-item' : 'character-slot-item character-slot-empty'}>{itemName}</span>
-        </div>
-      );
-    }
-    return (
-      <button key={slot.key} type="button" className="character-gear-slot character-slot-button" data-slot={slot.key}
-        aria-label={`${slot.label}: ${itemName}. Choose equipment`}
-        aria-haspopup="dialog"
-        aria-expanded={selectedSlot === slot.key}
-        disabled={armorBusy}
-        onClick={(event) => { returnFocusRef.current = event.currentTarget; setSelectedSlot(slot.key); }}>
-        <span className="character-slot-label">{slot.label}</span>
-        <span className={shown ? 'character-slot-item' : 'character-slot-item character-slot-empty'}>{itemName}</span>
-        <span className="character-slot-hint" aria-hidden="true">Change ›</span>
-      </button>
-    );
+  // An empty Weapon/Armor slot wears its default Rusty item (0 stats), never "Empty".
+  const itemNames: Partial<Record<GearSlotKey, string>> = {};
+  for (const slot of GEAR_SLOTS) {
+    const name = equippedInSlot(slot)?.name ?? starterItemForSlot(slot.key)?.name;
+    if (name) itemNames[slot.key] = name;
   }
+  const slotViews = gearRowView({
+    level,
+    ownedItemIds: serverEquip ? verifiedGear?.ownedItemIds : null,
+    equippedItemIds: serverEquip ? verifiedGear?.equippedItemIds : null,
+    itemNames,
+  });
 
   const selected = selectedSlot ? gearSlot(selectedSlot) : null;
   const items = selected ? sheetItems(selected.key) : [];
   const wornItem = items.find((item) => item.equipped) ?? null;
   const selectedStarter = selected && !wornItem ? starterItemForSlot(selected.key) : null;
 
+  const avatar = (
+    <div className="character-avatar" aria-label="Full-body front-facing adventurer">
+      <HomeCharacter model={homeCharacterModel(visibleAppearance)} idPrefix="character" beltPreviewStage={gearView.beltStage} />
+    </div>
+  );
+
   return (
     <div className="preview-screen character-preview character-equipment-screen">
-      <header className="character-header">
-        {/* The signed-in route already titles the page with the player's name; show it once. */}
-        <div>{displayName ? null : <h1 className="status-name">{gearView.appearance.name}</h1>}{/* Sample level title belongs to the standalone demo only; the Character route shows the real Lv bar. */}{!displayName && gearView.canChange && <p className="level-line">{levelTitle(base)}</p>}</div>
-        <h2 className="character-header-note">EQUIPMENT</h2>
-      </header>
-      <section className="character-loadout-stage" aria-label={gearView.canChange ? 'Equipped character and gear preview' : gearView.source === 'verified' ? 'Server-verified equipped character' : 'Character with unverified equipment hidden'}>
-        <div className="character-slot-column">{LEFT_GEAR_SLOTS.map(slotTile)}</div>
-        <div className="character-avatar" aria-label="Full-body front-facing adventurer">
-          <HomeCharacter model={homeCharacterModel(visibleAppearance)} idPrefix="character" beltPreviewStage={gearView.beltStage} />
-        </div>
-        <div className="character-slot-column">{RIGHT_GEAR_SLOTS.map(slotTile)}</div>
-      </section>
+      {renderHero ? renderHero(avatar) : (
+        <header className="character-header">
+          {/* The signed-in route already titles the page with the player's name; show it once. */}
+          <div>{displayName ? null : <h1 className="status-name">{gearView.appearance.name}</h1>}{/* Sample level title belongs to the standalone demo only; the Character route shows the real Lv bar. */}{!displayName && gearView.canChange && <p className="level-line">{levelTitle(base)}</p>}</div>
+          <section className="character-loadout-stage char-demo-stage" aria-label={gearView.canChange ? 'Equipped character and gear preview' : gearView.source === 'verified' ? 'Server-verified equipped character' : 'Character with unverified equipment hidden'}>{avatar}</section>
+        </header>
+      )}
+      <GearRow views={slotViews} interactive={interactive} busy={armorBusy} expandedSlot={selectedSlot}
+        onOpen={(key, trigger) => { returnFocusRef.current = trigger; setSelectedSlot(key); }} />
       <p className="character-gear-note" role={gearView.canChange ? undefined : 'status'}>
         {gearView.canChange
           ? 'Tap an equipment slot to see what you can equip. Gear changes update your character.'
@@ -190,40 +133,8 @@ export function CharacterScreen({
             : 'Equipment is not yet verified for this account. Preview items are hidden and cannot be equipped.'}
       </p>
       {interactive && selected ? (
-        <>
-          <button type="button" className="sheet-backdrop gear-sheet-backdrop" aria-label="Close equipment choices" tabIndex={-1} onClick={closeSheet} />
-          <div ref={sheetRef} className="quest-sheet gear-sheet" role="dialog" aria-modal="true" aria-labelledby="gear-sheet-title">
-            <div className="sheet-handle" aria-hidden="true" />
-            <p className="sheet-kicker">{selected.label}</p>
-            <h2 id="gear-sheet-title">Choose {selected.label.toLowerCase()}</h2>
-            {selectedStarter ? <p className="sheet-area gear-sheet-default" data-starter-item={selectedStarter.id}>{selectedStarter.name} equipped by default · No stat boosts</p> : null}
-            {items.length === 0 ? (
-              <p className="sheet-area gear-sheet-empty">{selectedStarter ? 'No other items for this slot yet' : 'No items for this slot yet'}</p>
-            ) : (
-              <ul className="gear-sheet-list">
-                {items.map((item) => (
-                  <li key={item.id} className="gear-sheet-item">
-                    <span className="gear-sheet-item-text">
-                      <span className="gear-sheet-item-name">{item.name}{item.equipped ? <small className="inventory-equipped-label"> · Equipped</small> : null}</span>
-                      <span className="gear-sheet-boosts">{item.boosts}</span>
-                    </span>
-                    <button type="button" className="mini-action" disabled={item.equipped || armorBusy}
-                      aria-label={item.equipped ? `${item.name} equipped` : `Equip ${item.name}`}
-                      onClick={() => chooseItem(selected.key, item.id, true)}>{item.equipped ? 'Equipped' : 'Equip'}</button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="sheet-actions">
-              {wornItem ? (
-                <button type="button" className="sheet-ghost" disabled={armorBusy}
-                  aria-label={`Unequip ${wornItem.name}`}
-                  onClick={() => chooseItem(selected.key, wornItem.id, false)}>Unequip {wornItem.name}</button>
-              ) : null}
-              <button type="button" className="sheet-ghost" onClick={closeSheet}>Close</button>
-            </div>
-          </div>
-        </>
+        <GearSheet slot={selected} items={items} starter={selectedStarter} wornItem={wornItem} busy={armorBusy}
+          onChoose={(itemId, equipItem) => chooseItem(selected.key, itemId, equipItem)} onClose={closeSheet} />
       ) : null}
       {gearView.canChange && !hideSampleStats && <section className="character-stats" aria-label="Sample character attributes">
         <span>STR <strong>{base.strength}</strong></span><span>AGI <strong>{base.agility}</strong></span>

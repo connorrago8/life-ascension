@@ -98,8 +98,9 @@ test('character and play screens do not invent stats, wellness, or XP', () => {
   // Stats are the real Crypt allocation (read-only RPC) or a dash; no "Coming soon" tiles.
   assert.doesNotMatch(characterSource, /Coming soon/);
   assert.match(characterSource, /client\.rpc\('get_crypt_profile'\)/);
-  assert.match(characterSource, /attributeEntries\(state\.stats\)/);
-  assert.match(characterSource, /WELLNESS_EMPTY|Not connected yet/);
+  assert.match(characterSource, /statBarModel\(state\.stats, progress\.level\)/);
+  assert.match(characterSource, /<WellnessCard status=\{state\.wellness\} \/>/);
+  assert.match(readFileSync(new URL('../components/character/WellnessCard.tsx', import.meta.url), 'utf8'), /WELLNESS_EMPTY/);
   assert.match(characterSource, /equipmentMode=\{state\.preview \? 'preview' : state\.gear \? 'verified' : 'unverified'\}/);
   assert.match(characterSource, /client\.rpc\('get_earned_gear'\)/);
   assert.match(characterSource, /client\.rpc\('get_lifetime_xp'\)/);

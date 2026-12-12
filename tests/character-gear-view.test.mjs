@@ -49,8 +49,10 @@ test('authenticated character route opts out of preview loadout even when previe
   // Compact header: five stats and a slim level bar from verified XP; no big Lifetime XP card.
   assert.doesNotMatch(route, /Lifetime XP: \{state\.xp\}/);
   assert.match(route, /const progress = levelFor\(state\.xp\)/);
-  assert.match(route, /role="progressbar"/);
-  assert.match(route, /Lv \{progress\.level\}/);
+  // The hero shows the level in a labeled progress ring fed by the same verified progress.
+  assert.match(route, /level=\{progress\.level\}/);
+  assert.match(route, /xpIntoLevel=\{progress\.xpIntoLevel\} xpForNext=\{progress\.xpForNext\}/);
+  assert.match(await readFile(new URL('../components/character/LevelRing.tsx', import.meta.url), 'utf8'), /role="progressbar"/);
   assert.match(screen, /characterGearView\(equipmentMode, appearance, verifiedGear\)/);
   assert.match(screen, /visibleAppearance = displayName \? \{ \.\.\.gearView\.appearance, name: displayName \}/);
   assert.match(screen, /homeCharacterModel\(visibleAppearance\)/);
@@ -139,7 +141,8 @@ test('authenticated armor controls call only owner-checked RPC and refresh after
   assert.match(route, /rpc\('equip_earned_armor'/);
   assert.match(route, /await load\(\)/);
   assert.match(screen, /serverEquip = gearView\.source === 'verified' && Boolean\(verifiedGear\) && Boolean\(onEquipItem\)/);
-  assert.match(screen, /disabled=\{armorBusy\}/);
+  assert.match(screen, /busy=\{armorBusy\}/);
+  assert.match(await readFile(new URL('../components/character/GearRow.tsx', import.meta.url), 'utf8'), /disabled=\{busy\}/);
   assert.match(route, /canRequestEquip\(verifiedLevel, state\.gear\.ownedItemIds, slot, itemId\)/);
   assert.doesNotMatch(route, /sessionStorage\\.setItem/);
 });
@@ -179,7 +182,9 @@ test('authenticated Character offers truthful one-line milestone guidance withou
   assert.match(route, /state\.preview \? null : earnedArmorMilestone\(state\.xp, state\.gear\)/);
   assert.match(route, /armorMilestone\.status === 'eligible-unconfirmed'/);
   assert.match(route, /armorMilestone\.status === 'unverified'/);
-  assert.match(route, /armorMilestone\.status === 'owned'/);
+  // An owned (earned, unequipped) hood is a glowing NEW badge on its slot, not a sentence.
+  assert.match(route, /armorMilestone\.status !== 'owned'/);
+  assert.match(await readFile(new URL('../lib/character/gearRow.ts', import.meta.url), 'utf8'), /isNew: waiting/);
   assert.match(route, /armorMilestone\.status === 'earning'/);
   assert.doesNotMatch(route, /Continue your adventure|Go to Quest Board|Enter Forgotten Crypt/);
   assert.doesNotMatch(route, /Armor ownership and equipped state are read from your account|Ownership is granted by your account/);

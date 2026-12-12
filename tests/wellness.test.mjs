@@ -216,12 +216,16 @@ test('display: latest reading with date, otherwise Not connected yet with How to
   assert.equal(WELLNESS_HELP_HREF, '/settings/wellness');
 
   const page = read('app/(app)/character/page.tsx');
-  assert.match(page, /client\.from\('wellness_readings'\)\.select\(WELLNESS_READING_COLUMNS\)\.order\('reading_date', \{ ascending: false \}\)\.limit\(1\)/);
-  assert.match(page, /wellnessSnapshot\(wellnessResult\.data\)/);
+  // The loader still reads the Apple Health Shortcut rows, and now also the connector overview and Oura nights.
+  const loader = read('lib/character/loadWellness.ts');
+  assert.match(page, /loadWellness\(client\)/);
+  assert.match(loader, /client\.from\('wellness_readings'\)\.select\(WELLNESS_READING_COLUMNS\)\.order\('reading_date', \{ ascending: false \}\)\.limit\(1\)/);
   assert.doesNotMatch(page, /wellnessSnapshot\(state\.profile\)/);
-  assert.match(page, /\{WELLNESS_EMPTY\} · <a className="wellness-help" href=\{WELLNESS_HELP_HREF\}>How to connect<\/a>/);
-  assert.match(page, /formatSleep\(wellness\.sleepHours\)/);
-  assert.match(page, /formatWellnessDate\(wellness\.date\)/);
+  const card = read('components/character/WellnessCard.tsx');
+  assert.match(card, /\{WELLNESS_EMPTY\} · /);
+  assert.match(card, /href=\{WELLNESS_HELP_HREF\}/);
+  assert.match(read('lib/character/wellnessStatus.ts'), /formatSleep\(reading\.sleepHours\)/);
+  assert.match(read('lib/character/wellnessStatus.ts'), /formatWellnessDate\(reading\.date\)/);
 
   const guide = read('app/(app)/settings/wellness/page.tsx');
   for (const step of ['Find Health Samples', 'Steps', 'Sleep Analysis', 'Get Contents of URL', '/api/wellness', 'Time of Day, 8:00 AM, Daily', 'Run Immediately', '/settings/api-keys']) {
