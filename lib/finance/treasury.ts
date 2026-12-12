@@ -186,3 +186,6 @@ export const TREASURY_STARTER_DEFINITIONS: readonly Omit<TreasuryQuestDefinition
   { key: 'subscription_audit', name: 'New subscription: keep or cancel?', description: 'Review a recurring charge detected in synced activity.', active: true, cadence: 'event', ruleType: 'new_recurring_charge', params: { lookbackDays: 30 }, xp: 10, streakBonusXp: 0 },
   { key: 'reserve_recovery', name: 'Reserve recovery', description: 'Rebuild the private reserve after it falls below its floor.', active: true, cadence: 'monthly', ruleType: 'balance_up', params: { account: '', floor: 0, recoveryFromFloor: true }, xp: 10, streakBonusXp: 0 },
 ];
+
+/** Quests evaluated in SQL by finance_money_quests_evaluate (Monarch direct sync). TS refresh paths skip them. */
+export const MONEY_QUEST_KEYS = ['quiet_days', 'payment_guardian', 'subscription_hunter'] as const;

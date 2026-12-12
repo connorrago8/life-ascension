@@ -1,7 +1,7 @@
 import { QUIET_DAYS_TEST_KEY } from '../../../../../lib/finance/quietDaysTest';
 import { NextRequest, NextResponse } from 'next/server';
 import { shiftDate } from '../../../../../lib/ascension/dates';
-import { evaluateTreasuryRule } from '../../../../../lib/finance/treasury';
+import { MONEY_QUEST_KEYS, evaluateTreasuryRule } from '../../../../../lib/finance/treasury';
 import { mapTreasuryDefinition, treasuryDataForPeriod, treasuryToday, type TreasuryPeriod } from '../../../../../lib/finance/treasurySync';
 import { applyPendingCookies, readSessionUser } from '../../../../../lib/supabaseServer';
 
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
   if ([defs, txns, balances, coverage, bills].some((row) => row.error)) return reply({ error: 'Treasury preview could not run.' }, 500);
 
   const month = { from: monthStart, through: monthEnd };
-  const results = (defs.data ?? []).map((raw) => {
+  const results = (defs.data ?? []).filter((raw) => !(MONEY_QUEST_KEYS as readonly string[]).includes(String((raw as Record<string, unknown>).quest_key))).map((raw) => {
     const definition = mapTreasuryDefinition(raw as Record<string, unknown>);
     const periods = periodsForPreview(definition.cadence, month);
     let xp = 0;

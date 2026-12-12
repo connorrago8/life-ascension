@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { financeImportStatus, handleMonarchImport, type ImportResult } from '../../../../../lib/finance/monarchImport';
 import { readServerSupabaseConfig } from '../../../../../lib/supabaseRuntimeConfig';
 import { cronSecretMatches } from '../../../../../lib/push/deliver';
-import { evaluateTreasuryRule } from '../../../../../lib/finance/treasury';
+import { MONEY_QUEST_KEYS, evaluateTreasuryRule } from '../../../../../lib/finance/treasury';
 import { mapTreasuryDefinition, treasuryDataForPeriod, treasuryPeriodsToRecheck, treasuryToday } from '../../../../../lib/finance/treasurySync';
 
 export const runtime = 'nodejs';
@@ -92,6 +92,7 @@ async function refreshTreasuryResults(db: SupabaseClient<any>, ownerId: string, 
   if (definitionResult.error || transactionResult.error || snapshotResult.error || coverageResult.error || billResult.error) return false;
   for (const raw of definitionResult.data ?? []) {
     const definition = mapTreasuryDefinition(raw as Record<string, unknown>);
+    if ((MONEY_QUEST_KEYS as readonly string[]).includes(definition.key)) continue;
     const account = typeof definition.params.account === 'string' ? definition.params.account : undefined;
     const periods = treasuryPeriodsToRecheck({ cadence: definition.cadence, today, importedFrom: from, importedThrough: through });
     for (const period of periods) {

@@ -1,0 +1,19 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { sameOrigin } from '../../../../../lib/oura/server';
+import { requestOrigin } from '../../../../../lib/requestOrigin';
+import { applyPendingCookies, readSessionUser } from '../../../../../lib/supabaseServer';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+/** Deletes the stored Monarch token. Synced transactions, quest results and XP stay. */
+export async function POST(request: NextRequest) {
+  const session = await readSessionUser(request);
+  const reply = (body: object, status = 200) =>
+    applyPendingCookies(NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } }), session.pendingCookies);
+  if (!session.user || !session.client) return reply({ error: 'Sign in required' }, 401);
+  if (!sameOrigin(request, requestOrigin(request))) return reply({ error: 'Forbidden' }, 403);
+  const { error } = await session.client.rpc('monarch_disconnect');
+  if (error) return reply({ error: 'Could not disconnect' }, 500);
+  return reply({ ok: true });
+}
