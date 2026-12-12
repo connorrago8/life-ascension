@@ -79,3 +79,42 @@ Example: `update private.oura_sleep_config set lights_out_deadline = '23:30';`
 ## Not in this PR
 - Background sync with no app open (cron or Oura webhooks). Needs a service-role path, which is
   allowed only on Production by design.
+
+## Steps and activity (added with 202612110050_activity_sync.sql)
+Every Oura sync also reads **daily_activity** (steps, active calories, activity score, moderate and
+vigorous minutes) and, if allowed, **workout**. It runs after the sleep step and is best effort: an
+activity error is shown in the sync result and never fails the sleep sync.
+
+| Goal | Default (tunable) | Pays |
+| --- | --- | --- |
+| Steps | 8,000 steps in the game day | 6 XP |
+| Move | a workout of 20+ minutes, or 30+ active minutes | 8 XP |
+
+- Tune without a deploy: `update private.activity_config set step_goal = 10000;` (also steps_xp,
+  active_minutes_goal, workout_min_minutes, move_xp).
+- Each kind pays at most once per owner and game day (primary key on activity_awards). Game day is 5 AM Chicago.
+  Only the last 3 game days can pay. No negative XP. Oura, WHOOP and Apple Health on the same day pay once.
+- Apple Health steps (wellness_readings.steps) count toward the same step goal. Known follow-up: a user with
+  only Apple Health earns when any activity ingest runs, because record_wellness_reading is not changed here.
+- Like Lights Out, activity XP is its own table, added to lifetime XP and the weekly couple recap's own-XP sum.
+  It is not a quest completion, so it never takes first-quest-of-day XP and never touches quest streaks.
+- Same gate as sleep: connector `sleep` mode (disabled stores nothing, shadow stores with 0 XP,
+  active pays from the next game day, no row pays).
+- **Scopes.** Steps and active minutes need only the `daily` scope. Workouts are a separate
+  endpoint that needs the `workout` scope. Without it Oura answers 403, the sync treats workouts as unknown
+  (reported as "unavailable") and Move can still be earned from active minutes. To get true workouts, enable the
+  `workout` scope on the Oura app and have the user reconnect. The app does not request it yet.
+
+### Plugging in another device (for example WHOOP)
+Map the device data to `ActivityDay` rows (lib/activity/days.ts) and call
+`ingestActivityDays(db, 'whoop', days)` (lib/activity/ingest.ts), which calls
+`public.ingest_activity_days(p_source, p_days)`. Allowed sources: oura, whoop, apple_health.
+Per-source rows are kept separately; awards are shared.
+
+### Finding it in the app
+Account settings and the More page both list Connected apps (/settings/connectors). Activity today shows on the
+Health sleep tab under the Oura sync card.
+
+## Rollback of activity
+`supabase/rollbacks/202612110050_activity_sync_down.sql` restores lifetime_xp_total and the couple recap, then drops the
+activity tables. It deletes activity_days and activity_awards, so activity XP earned is removed.

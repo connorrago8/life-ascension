@@ -1,5 +1,5 @@
 // Oura API v2 sleep sync. Pure helpers plus a dependency-injected sync runner.
-// No imports from the app so node --test can load this file directly.
+// No runtime imports from the app so node --test can load this file directly (type imports are erased).
 // Never log tokens, Authorization headers, or raw Oura bodies.
 
 /**
@@ -11,6 +11,9 @@
  *   https://api.ouraring.com/oauth/token.
  * Both can be overridden with OURA_AUTHORIZE_URL / OURA_TOKEN_URL (see lib/oura/server.ts).
  */
+import type { ActivityDay } from '../activity/days';
+import { mergeOuraActivity } from './activity.ts';
+
 export const OURA_AUTHORIZE_URL = 'https://developer.ouraring.com/authorize';
 export const OURA_TOKEN_URL = 'https://moi.ouraring.com/oauth/v2/ext/oauth-token';
 export const OURA_LEGACY_AUTHORIZE_URL = 'https://cloud.ouraring.com/oauth/authorize';
@@ -120,7 +123,7 @@ function statusError(status: number): OuraError {
 }
 
 /** Reads every page (bounded) of one usercollection endpoint. */
-export async function fetchCollection(fetchImpl: FetchLike, access: string, path: 'sleep' | 'daily_sleep',
+export async function fetchCollection(fetchImpl: FetchLike, access: string, path: 'sleep' | 'daily_sleep' | 'daily_activity' | 'workout',
   window: { start_date: string; end_date: string }): Promise<unknown[]> {
   const rows: unknown[] = [];
   let next: string | null = null;
@@ -210,10 +213,17 @@ export type SyncDeps = {
   fetchSleep: (access: string, window: { start_date: string; end_date: string }) => Promise<{ periods: OuraSleepPeriod[]; daily: OuraDailySleep[] }>;
   ingest: (nights: OuraNight[]) => Promise<{ ok: boolean; error?: string; stored?: number; credited?: number; xp_awarded?: number }>;
   recordStatus: (error: SyncError | null, nights: number) => Promise<void>;
+  /** Optional steps/activity step. Failures here never fail the sleep sync. */
+  fetchActivity?: (access: string, window: { start_date: string; end_date: string }) => Promise<{ daily: unknown[]; workouts: unknown[] | null }>;
+  ingestActivity?: (days: ActivityDay[]) => Promise<{ ok: boolean; error?: string; stored?: number; credited?: number; xp_awarded?: number }>;
 };
 
+export type ActivityOutcome =
+  | { status: 'ok'; days: number; credited: number; xpAwarded: number; workouts: 'ok' | 'unavailable' }
+  | { status: 'error'; error: SyncError };
+
 export type SyncOutcome =
-  | { status: 'ok'; nights: number; credited: number; xpAwarded: number }
+  | { status: 'ok'; nights: number; credited: number; xpAwarded: number; activity?: ActivityOutcome }
   | { status: 'error'; error: SyncError };
 
 /** One sync: refresh if needed, read sleep + daily_sleep, ingest, record status. Idempotent by game day in SQL. */
@@ -236,10 +246,26 @@ export async function runOuraSync(deps: SyncDeps): Promise<SyncOutcome> {
     const nights = mergeNights(periods, daily);
     const result = await deps.ingest(nights);
     if (!result.ok) return fail(result.error === 'connector_disabled' ? 'connector_disabled' : 'import_failed');
+    const activity = await syncActivity(deps, tokens.access);
     await deps.recordStatus(null, result.stored ?? 0);
-    return { status: 'ok', nights: result.stored ?? 0, credited: result.credited ?? 0, xpAwarded: Math.max(0, result.xp_awarded ?? 0) };
+    return { status: 'ok', nights: result.stored ?? 0, credited: result.credited ?? 0, xpAwarded: Math.max(0, result.xp_awarded ?? 0), ...(activity ? { activity } : {}) };
   } catch (error) {
     return fail(error instanceof OuraError ? error.code : 'source_failed');
+  }
+}
+
+/** Steps and activity after the sleep step. Best effort: a failure is reported but never fails the sync. */
+async function syncActivity(deps: SyncDeps, access: string): Promise<ActivityOutcome | null> {
+  if (!deps.fetchActivity || !deps.ingestActivity) return null;
+  try {
+    const { daily, workouts } = await deps.fetchActivity(access, syncWindow(deps.now()));
+    const days = mergeOuraActivity(daily, workouts);
+    const result = await deps.ingestActivity(days);
+    if (!result.ok) return { status: 'error', error: result.error === 'connector_disabled' ? 'connector_disabled' : 'import_failed' };
+    return { status: 'ok', days: result.stored ?? 0, credited: result.credited ?? 0, xpAwarded: Math.max(0, result.xp_awarded ?? 0),
+      workouts: workouts === null ? 'unavailable' : 'ok' };
+  } catch (error) {
+    return { status: 'error', error: error instanceof OuraError ? error.code : 'source_failed' };
   }
 }
 

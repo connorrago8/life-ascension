@@ -1,10 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   OURA_AUTHORIZE_URL, OURA_TOKEN_URL, ouraOAuthUrl,
-  OuraError, fetchCollection, requestTokens, runOuraSync, syntheticOuraResponses,
+  OuraError, addDays, ouraGameDay, fetchCollection, requestTokens, runOuraSync, syntheticOuraResponses,
   type OuraTokens, type SyncOutcome,
 } from './sleep';
 import { decryptToken, encryptToken, parseTokenKey } from './tokenCrypto';
+import { syntheticActivityResponses } from './activity';
+import { ingestActivityDays } from '../activity/ingest';
 
 const TEST_HOST = 'njqwwimzrsunheehnnnt.supabase.co';
 
@@ -94,6 +96,17 @@ export async function syncOuraForUser(db: SupabaseClient, env: OuraEnv, ownerId:
       ]);
       return { periods: periods as never[], daily: daily as never[] };
     },
+    async fetchActivity(access, window) {
+      if (fixtureConnection) {
+        const today = ouraGameDay(new Date());
+        return syntheticActivityResponses(today, addDays(today, -1));
+      }
+      const daily = await fetchCollection(fetch, access, 'daily_activity', window);
+      // Workouts need the separate "workout" scope. Without it Oura answers 403: leave workouts unknown.
+      const workouts = await fetchCollection(fetch, access, 'workout', window).catch(() => null);
+      return { daily, workouts };
+    },
+    ingestActivity: (days) => ingestActivityDays(db, 'oura', days),
     async ingest(nights) {
       const { data, error } = await db.rpc('ingest_oura_sleep', { p_nights: nights });
       if (error) { console.error('oura ingest failed', error.code ?? 'unknown'); return { ok: false, error: 'import_failed' }; }

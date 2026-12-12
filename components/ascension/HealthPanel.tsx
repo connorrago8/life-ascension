@@ -14,6 +14,7 @@ import { healthGameDay, healthRecordWindow, lightsOutWeekLabel, rollingLightsOut
 import { BLANK_MEAL, mealIsLogged, type MealFlags } from '../../lib/ascension/meals';
 import { supabase } from '../../lib/supabase';
 import { useCompanionRole } from '../useCompanionRole';
+import { ActivityToday } from './ActivityToday';
 import { ConnectorStatus } from './ConnectorStatus';
 import { NutritionDiary } from './NutritionDiary';
 
@@ -46,6 +47,7 @@ export function HealthPanel({ followUps }: { followUps?: ReactNode }) {
   const today = healthGameDay(new Date());
   const windowDays = healthRecordWindow(today);
   const [night, setNight] = useState(today);
+  const [activityTick, setActivityTick] = useState(0);
   const [recorded, setRecorded] = useState<string[]>([]);
   const [missed, setMissed] = useState<string[]>([]);
   const role = useCompanionRole();
@@ -200,7 +202,8 @@ export function HealthPanel({ followUps }: { followUps?: ReactNode }) {
           </label>
           <button type="button" className="btn" disabled={busy || loggedTonight} onClick={() => { void recordNight(); }}>{loggedTonight ? 'Recorded' : 'Record lights out'}</button>
           {autoReceipt && <p role="status">{autoReceipt}</p>}
-          <ConnectorStatus only="oura" onSynced={() => { void load(); }} />
+          <ConnectorStatus only="oura" onSynced={() => { void load(); setActivityTick((n) => n + 1); }} />
+          <ActivityToday refreshKey={activityTick} />
           <p className="muted"><a href="/settings/connectors">Connect Oura</a> or <a href="/settings/apple-health">Apple Health</a> to record this from last night's sleep. Manual entry still works. Whichever arrives first is the one that counts.</p>
           <section aria-label="Sleep and recovery notes">
             <h3>Sleep and recovery notes</h3>

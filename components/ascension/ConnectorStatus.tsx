@@ -33,7 +33,7 @@ const ERROR_LABEL: Record<string, string> = {
   invalid_token: 'That Monarch token does not look right.',
 };
 const HOW: Record<ConnectorRow['connector'], string> = {
-  oura: 'Reads last night\'s sleep. Asleep by 11 PM earns Lights Out.',
+  oura: 'Reads last night\'s sleep and your steps. Asleep by 11 PM earns Lights Out; steps and active minutes earn small daily XP.',
   apple_health: 'Sends from your iPhone Shortcut each morning.',
   monarch: 'Reads Monarch transactions and bills. Auto-tracks Quiet Days, Payment Guardian and Subscription Hunter.',
 };
@@ -66,10 +66,12 @@ export function ConnectorStatus({ only, onSynced }: { only?: ConnectorRow['conne
     if (!auto) setMessage('Syncing Oura…');
     try {
       const res = await fetch('/api/connectors/oura/sync', { method: 'POST', credentials: 'same-origin' });
-      const body = await res.json().catch(() => ({})) as { status?: string; nights?: number; xpAwarded?: number; error?: string };
+      const body = await res.json().catch(() => ({})) as { status?: string; nights?: number; xpAwarded?: number; error?: string; activity?: { status?: string; xpAwarded?: number } };
       if (body.status === 'ok') {
         const xp = body.xpAwarded ?? 0;
-        setMessage(xp > 0 ? 'Oura synced. Lights Out earned +' + xp + ' XP.' : 'Oura synced. ' + (body.nights ?? 0) + ' night(s) checked.');
+        const act = body.activity?.status === 'ok' ? body.activity.xpAwarded ?? 0 : 0;
+        const parts = [xp > 0 ? 'Lights Out +' + xp + ' XP' : '', act > 0 ? 'Activity +' + act + ' XP' : ''].filter(Boolean);
+        setMessage(parts.length ? 'Oura synced. ' + parts.join(', ') + '.' : 'Oura synced. ' + (body.nights ?? 0) + ' night(s) checked.');
       } else if (!auto) {
         setMessage('Oura sync failed. ' + (ERROR_LABEL[body.error ?? ''] ?? ''));
       }
