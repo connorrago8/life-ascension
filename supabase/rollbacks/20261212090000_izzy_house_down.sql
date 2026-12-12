@@ -1,0 +1,28 @@
+-- Rollback for 20261212090000_izzy_house.sql. Removes Izzy's House entirely (her tokens, items and hearts too).
+drop trigger if exists chore_items_house_tokens on public.chore_items;
+drop function if exists public.house_heart(text);
+drop function if exists public.house_set_finish(text, text, text);
+drop function if exists public.house_place(uuid, text, integer, integer, integer);
+drop function if exists public.house_buy(text);
+drop function if exists public.house_state();
+drop function if exists private.house_effective_level(private.house_catalog, jsonb, private.house_config);
+drop function if exists private.house_room_counts(uuid);
+drop function if exists private.house_require_owner();
+drop function if exists private.house_owner_for_caller();
+drop function if exists private.house_on_chore_change();
+drop function if exists private.house_sync_clears(uuid, uuid, date, text);
+drop function if exists private.house_reverse(uuid, text, text);
+drop function if exists private.house_grant(uuid, text, text, integer, text);
+drop function if exists private.house_balance(uuid);
+drop table if exists public.house_room_hearts;
+drop table if exists public.house_rooms;
+drop table if exists public.house_finishes_owned;
+drop table if exists public.house_items;
+drop table if exists public.house_awards;
+drop table if exists public.house_token_ledger;
+drop function if exists public._house_can_view(uuid);
+drop table if exists private.house_catalog;
+drop table if exists private.house_sets;
+drop table if exists private.house_area_rooms;
+drop table if exists private.house_config;
+notify pgrst, 'reload schema';

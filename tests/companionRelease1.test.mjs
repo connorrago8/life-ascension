@@ -55,9 +55,9 @@ test('old companion and together URLs resolve to the shared homes for every acco
 });
 
 test('both accounts share Home, Quests, and Character, and companions omit Play', () => {
-  assert.deepEqual(COMPANION_NAV.map((item) => item.label), ['Home', 'Quests', 'Character', 'Together', 'History']);
-  assert.equal(COMPANION_NAV[3].href, '/izzy');
-  assert.equal(COMPANION_NAV[4].href, '/more/history');
+  assert.deepEqual(COMPANION_NAV.map((item) => item.label), ['Home', 'Quests', 'Character', 'House', 'Together', 'History']);
+  assert.equal(COMPANION_NAV[4].href, '/izzy');
+  assert.equal(COMPANION_NAV[5].href, '/more/history');
   assert.equal(COMPANION_NAV.some((item) => item.label === 'Play' || item.href === '/play'), false);
   const adventurer = read('app/components/AppNav.tsx');
   assert.match(adventurer, /NAV_ITEMS/);

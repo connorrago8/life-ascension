@@ -16,11 +16,12 @@ export function roleFromCompanionState(input: {
   return 'adventurer';
 }
 
-/** One primary nav. Play stays off this list. The fourth tab is Together; History is how she returns to a log. */
+/** One primary nav. Play stays off this list. House is her decorating game; History is how she returns to a log. */
 export const COMPANION_NAV = [
   { id: 'home', href: '/', label: 'Home' },
   { id: 'quests', href: '/quests', label: 'Quests' },
   { id: 'character', href: '/character', label: 'Character' },
+  { id: 'house', href: '/house', label: 'House' },
   { id: 'izzy', href: '/izzy', label: 'Together' },
   { id: 'history', href: '/more/history', label: 'History' },
 ] as const;
