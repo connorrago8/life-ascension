@@ -26,7 +26,7 @@ export function JournalComposer({ name, preview, onSaved }: {
 
   return <div className="jd-composer">
     <h2>How was your day, {name}?</h2>
-    <p>Write as many entries as you like. Tell me what you got done, what you need to do, or anything worth remembering.</p>
+    <p>Write as many entries as you like. Tell me what you got done, what you need to do, or anything worth remembering. You can use your keyboard’s dictation when safely parked or not driving.</p>
     <label className="daily-journal-input">
       <span className="sr-only">Your journal entry</span>
       <textarea rows={4} maxLength={4000} value={text} placeholder="Today I…" disabled={busy} onChange={e => { setText(e.target.value); setMessage(''); }} />
@@ -36,3 +36,4 @@ export function JournalComposer({ name, preview, onSaved }: {
     {message && <p role="status" className="message">{message}</p>}
   </div>;
 }
+
