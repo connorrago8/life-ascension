@@ -1,5 +1,7 @@
 import { parseMealText } from '../nutrition/parseFood.ts';
 import type { DraftMeal, ParseContext } from '../nutrition/types.ts';
+import { nutritionToday } from '../nutrition/dates.ts';
+import { shiftDate } from '../ascension/dates.ts';
 
 export type JournalFactKind = 'completion' | 'meal' | 'exercise' | 'relationship' | 'work' | 'learning' | 'wellbeing' | 'spending' | 'followup';
 export type JournalFact = {
@@ -72,12 +74,17 @@ export function extractJournalFacts(raw: string, ctx: ExtractionContext): Journa
       if (push) { add('exercise','Push-ups',{quantity:toNum(push[1]),unit:'reps'}); continue; }
       if (/^(?:worked out|lifted|went to (?:the )?gym|stretched|walked|ran|practiced golf|played golf)\b/i.test(body)) { add('exercise',body); continue; }
       const meal = body.match(/^(ate|had|drank|got|ordered|bought)\s+(.+)$/i);
-      if (meal && MEAL_WORDS.test(meal[2])) {
+      if (meal && (MEAL_WORDS.test(meal[2]) || /^(?:ate|drank)$/i.test(meal[1]))) {
         if (mealRetracted || /\b(?:to eat later|for tomorrow|for (?:izzy|my partner|the kids)|for someone else)\b/i.test(body)) continue;
         const consumed = /^(?:ate|had|drank)$/i.test(meal[1]);
-        const drafts = parseMealText(meal[2],ctx).meals.filter(m=>m.kind==='log'||m.kind==='recall');
+        // An unspecified older date is not silently assigned to today.
+        const precisePrior = /\b(?:yesterday|last night)\b/i.test(sentence);
+        const canDate = when !== 'prior' || precisePrior;
+        const drafts = canDate ? parseMealText(meal[2].replace(/(\d+)\s*[-–]\s*(\d+)\s*(?:fl\s*)?oz/gi,'$1 or $2 oz'),ctx).meals
+          .filter(m=>m.kind==='log'||m.kind==='recall')
+          .map(m=>precisePrior ? {...m,diaryDate:shiftDate(nutritionToday(ctx.now),-1)} : m) : [];
         // Preserve the existing nutrition draft format and unknown amounts; no second nutrition table.
-        add('meal',meal[2],{status:consumed?'reported':'needs_confirmation',mealDrafts:drafts}); continue;
+        add('meal',meal[2],{status:consumed&&canDate?'reported':'needs_confirmation',mealDrafts:drafts}); continue;
       }
       if (/^(?:called|texted|visited)\b/i.test(body) || /^(?:watched|spent|went|had|played)\b.*\b(?:with|together)\b/i.test(body)) {
         // No attribution of partner activity or XP; this is the narrator's reported connection.

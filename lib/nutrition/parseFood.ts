@@ -321,6 +321,11 @@ function fromGeneric(
         unit = 'pizza';
         notes.push('Whole pizza counted as 8 typical slices, not one labeled serving.');
       }
+    } else if (['red bull', 'sugar-free red bull'].includes(food.key) && ['oz','ounce','ounces','fl oz'].includes(portion.unit) && food.fluidOz) {
+      quantity = portion.quantity;
+      unit = 'fl oz';
+      factor = portion.quantity / food.fluidOz;
+      notes.push('Estimated from the stated drink volume, not number of cans.');
     } else if (portion.unit === food.servingUnit || (portion.unit === 'oz' && food.servingUnit === 'oz')) {
       quantity = portion.quantity;
       unit = portion.unit;
@@ -700,3 +705,4 @@ function round3(value: number): number {
 function trimNum(value: number): string {
   return String(Math.round(value * 100) / 100);
 }
+

@@ -44,3 +44,17 @@ test('no partner credit, guessed calories, XP or persistence fields',()=>{
  assert.ok(f.every(x=>!('xp' in x)&&!('questId' in x)&&!('ownerId' in x)));
  assert.deepEqual(extractJournalFacts(example,ctx),f);
 });
+test('prior meals get the correct date; vague prior weeks require confirmation',()=>{
+ const yesterday=extract('Yesterday I ate six wings for lunch.')[0];
+ assert.equal(yesterday.mealDrafts[0].diaryDate,'2027-01-09');
+ const old=extract('Last week I ate wings.')[0];
+ assert.equal(old.status,'needs_confirmation');
+ assert.deepEqual(old.mealDrafts,[]);
+});
+test('everyday foods reuse generic estimates and drink ounces are not cans',()=>{
+ const food=extract('I ate two sausage McMuffins for breakfast. I drank 8-12 oz Red Bull. I ate six wings and small potato wedges and two taquitos for lunch.');
+ assert.equal(food[0].mealDrafts[0].items[0].calories,800);
+ assert.ok(food[1].mealDrafts[0].items[0].calories>120&&food[1].mealDrafts[0].items[0].calories<145);
+ assert.equal(food[2].mealDrafts[0].items.length,3);
+ assert.ok(food[2].mealDrafts[0].items.every(x=>x.calories!=null));
+});
