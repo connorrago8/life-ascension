@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { JournalFactReview } from './JournalFactReview';
 import { supabase } from '../../lib/supabase';
 import { matchJournalActivities } from '../../lib/specialists/journalClaim';
 import { suggestJournalAssignments } from '../../lib/journal/assign';
@@ -92,6 +93,7 @@ export function JournalReview({ entryId, text, today, partner, onApplied, onClos
 
   if (state === 'loading') return <p className="jd-empty" role="status">Reading your entry…</p>;
   return <div className="jd-review" aria-label="Review this entry">
+    <JournalFactReview entryId={entryId} text={text} today={today}/>
     {picks.length > 0 && <fieldset className="jd-group" disabled={busy}>
       <legend>Complete these quests?</legend>
       {picks.map(q => <label key={q.quest_id} className="daily-journal-task"><input type="checkbox" checked={q.checked} onChange={e => setPicks(list => list.map(i => i.quest_id === q.quest_id ? { ...i, checked: e.target.checked } : i))} /><span>{q.title}<small className="muted">{q.cadence === 'weekly' ? 'Weekly quest' : 'Quest'}</small></span></label>)}
@@ -109,3 +111,4 @@ export function JournalReview({ entryId, text, today, partner, onApplied, onClos
     <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>Done</button>
   </div>;
 }
+

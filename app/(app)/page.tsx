@@ -16,6 +16,7 @@ import { QuestScheduleBanner } from '../../components/ascension/QuestScheduleBan
 import { FinanceBriefing } from '../../components/ascension/FinanceBriefing';
 import { SundayRecapCard } from '../../components/couple/SundayRecapCard';
 import { DailyJournal } from '../../components/home/DailyJournal';
+import { TodayPlanner } from '../../components/life2027/TodayPlanner';
 import { ReturnBanner } from '../../components/home/ReturnBanner';
 import { useCompanionRole } from '../../components/useCompanionRole';
 import { usePersonalSetup } from '../../components/usePersonalSetup';
@@ -142,6 +143,7 @@ function AdventurerHome() {
         <p className="hub-class">{ADVENTURER_CLASS}</p>
       </header>
 
+      {personal === true && <TodayPlanner preview={state.preview} />}
       <section className="hub-stage" aria-label="Your adventurer">
         <div className="hub-stage-glow" aria-hidden="true" />
         <HomeCharacter model={model} idPrefix="hub" beltPreviewStage={gearView.beltStage} />
@@ -167,3 +169,4 @@ function AdventurerHome() {
     </main>
   );
 }
+

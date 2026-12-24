@@ -34,6 +34,9 @@ export const GENERIC_FOODS: readonly GenericFood[] = [
   { key: 'frozen pizza', aliases: ['frozen pizza'], servingQty: 1, servingUnit: 'pizza', calories: 2280, proteinG: 96, carbsG: 288, fatG: 80, fiberG: 16, fluidOz: null, assumption: 'Whole pizza counted as 8 typical slices, not one labeled serving.' },
   { key: 'pepperoni pizza', aliases: ['pepperoni pizza'], servingQty: 1, servingUnit: 'slice', calories: 300, proteinG: 13, carbsG: 36, fatG: 12, fiberG: 2, fluidOz: null, assumption: 'One typical slice.' },
   { key: 'pizza', aliases: ['pizza'], servingQty: 1, servingUnit: 'slice', calories: 285, proteinG: 12, carbsG: 36, fatG: 10, fiberG: 2, fluidOz: null, assumption: 'One typical slice.' },
+  { key: 'sausage breakfast muffin', aliases: ['sausage mcmuffins', 'sausage mcmuffin', 'sausage breakfast muffin'], servingQty: 1, servingUnit: 'sandwich', calories: 400, proteinG: 14, carbsG: 29, fatG: 25, fiberG: null, fluidOz: null, assumption: 'Rough no-egg sausage muffin estimate, not an official restaurant label. Check whether an egg was included.' },
+  { key: 'potato wedges', aliases: ['potato wedges', 'potato wedge'], servingQty: 1, servingUnit: 'small serving', calories: 250, proteinG: 4, carbsG: 35, fatG: 11, fiberG: null, fluidOz: null, assumption: 'A small deli portion; actual size and cooking oil vary.' },
+  { key: 'taquito or flauta', aliases: ['taquitos', 'taquito', 'flautas', 'flauta'], servingQty: 1, servingUnit: 'piece', calories: 180, proteinG: 6, carbsG: 16, fatG: 10, fiberG: null, fluidOz: null, assumption: 'Rough deli cheese/chicken filling estimate; actual size and filling vary.' },
   { key: 'french fries', aliases: ['french fries', 'fries'], servingQty: 1, servingUnit: 'serving', calories: 370, proteinG: 4, carbsG: 48, fatG: 17, fiberG: 4, fluidOz: null, assumption: 'One typical restaurant serving.' },
   { key: 'hamburger', aliases: ['hamburger', 'burger'], servingQty: 1, servingUnit: 'burger', calories: 550, proteinG: 30, carbsG: 42, fatG: 28, fiberG: 2, fluidOz: null, assumption: 'Restaurant burger with a bun, unless you said otherwise.' },
   { key: 'chicken salad', aliases: ['chicken salad'], servingQty: 1, servingUnit: 'bowl', calories: 350, proteinG: 28, carbsG: 12, fatG: 20, fiberG: 3, fluidOz: null, assumption: 'Chicken salad without dressing added on the side.' },
@@ -99,3 +102,4 @@ export function peelKnownFoods(phrase: string): string[] {
   }
   return found;
 }
+
